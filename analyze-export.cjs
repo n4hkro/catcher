@@ -310,10 +310,10 @@ function mdEscape(value) {
 
   // Best-effort temporal correlation. This does not claim a shared request ID.
   // Binary-search each sorted stream, then cap returned evidence to avoid quadratic work
-  // on large captures (up to 50,000 stored records).
+  // on large captures (up to 100,000 stored records).
   const timeline = records.map((r, i) => ({
     r, i, time: Date.parse(r.time || r.data?.time || r.data?.timestamp || "")
-  })).filter(x => Number.isFinite(x.time));
+  })).filter(x => Number.isFinite(x.time)).sort((a, b) => a.time - b.time || a.i - b.i);
   const snapshotsByTime = timeline.filter(x => x.r.data?.kind === "dom-snapshot");
   const networkByTime = timeline.filter(x => x.r.data?.kind === "network" || x.r.data?.kind === "browser-network-event");
   function firstAtOrAfter(list, t) {

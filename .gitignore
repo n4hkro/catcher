@@ -1,0 +1,7 @@
+# Local captures may contain sensitive information; do not commit them.
+avis_raw_inventory*.json
+avis_raw_capture*.zip
+avis-agent-inventory/
+asset-clues*.json
+raw-payloads/
+payloads/

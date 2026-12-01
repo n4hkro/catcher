@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AVIS Raw Capture",
-  "version": "1.5.0",
+  "version": "1.8.0",
   "description": "AVIS/KARG üçün lokal raw UI/API metadata və statik resurs capture/export.",
   "minimum_chrome_version": "102",
   "permissions": [
