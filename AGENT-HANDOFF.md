@@ -1,5 +1,7 @@
 # AVIS Raw Capture — Agent Handoff & Inventory Specification
 
+> Bu sənəd 1.x versiyasına aiddir. 2.0 üçün [cari təlimata](README.md) baxın.
+
 > Historical handoff through 1.5.0. For current 1.8.0 sensitive-payload mode, limitations, corrections and field procedure see [DEEP-REVIEW.md](DEEP-REVIEW.md) and [README.md](README.md).
 
 **Status:** static code review of `feat/raw-capture-tasktype-label-v1.5` / Raw Capture 1.5.0, 2026-12-01  

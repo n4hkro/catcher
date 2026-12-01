@@ -5,3 +5,13 @@ avis-agent-inventory/
 asset-clues*.json
 raw-payloads/
 payloads/
+
+node_modules/
+.wxt/
+.output/
+*.tsbuildinfo
+test-results/
+coverage/
+raw-capture-*.json
+raw-capture-*.zip
+!dist/raw-capture-*-chrome.zip

@@ -1,5 +1,7 @@
 # İş cihazında yoxlama planı — 1.8.0
 
+> Bu sənəd 1.x versiyasına aiddir. 2.0 üçün [cari təlimata](README.md) baxın.
+
 Yalnız səlahiyyətli mühitdə və təşkilatın qaydalarına uyğun işlət. Raw rejim şifrəsiz token, parol, cookie, şəxsi məlumat və sənədlər toplaya bilər. Bütün faylları yerli təhlükəsiz yerdə saxla, paylaşmazdan əvvəl həm JSON/ZIP-i, həm də çıxarılmış bütün faylları təmizlə. Base64 şifrələmə deyil.
 
 ## Başlamadan əvvəl

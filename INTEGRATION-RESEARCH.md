@@ -1,5 +1,7 @@
 # Raw Capture üçün GitHub inteqrasiya araşdırması
 
+2.0 tətbiqinin əhatə cədvəli, seçilmiş parserlər və quraşdırma [README](README.md) sənədindədir. Aşağıdakı ilkin qiymətləndirmənin baza versiyası 1.8-dir.
+
 **1 dekabr 2026 · Chrome Manifest V3 · raw-capture 1.8.0 · baza commit-i [9ac263c](https://github.com/orkhust/raw-capture/commit/9ac263c03dbba81f648a9d0c06595473b294983c)**
 
 Ən böyük üç qazanc qısaömürlü menyuların vəziyyət tarixçəsini yazmaq, yüklənmiş resursu brauzerin gördüyü cavabla əlaqələndirmək və JavaScript bundle-ını modul və mənbə sətri səviyyəsində izah etməkdir. Məsələn, istifadəçi yalnız ikonu olan düyməni açıb siyahıdan bir bənd seçəndə ixrac düymənin adını, bəndin yarandığı anı, seçilmiş vəziyyəti və həmin vaxt müşahidə edilmiş sorğuları göstərə bilər.
@@ -176,3 +178,13 @@ Aşağıdakı yoxlamalar sintetik, yaddaşdakı girişlər və yuxarıdakı comm
 | Eyni JS URL-i üçün başlanğıc vaxtları 10, 50 və 90 ms olan üç Resource Timing qeydi | Hazırkı `resourceList()` bir qeyd qaytardı. Namizəd modulun sıxışdırma və bərpa funksiyaları hər üç qeydi həmin vaxtlarla qaytardı. Bu nəticə Resource Timing siyahısına aiddir. `webRequest` ayrıca qeydlər yaradır. [Resource Timing · təkrar qeydlər](https://github.com/nicjansma/resourcetiming-compression.js/blob/bcfecc89be2539e240017b72ced010cb4a36372e/src/resourcetiming-compression.js#L1303) · [Resource Timing · dekoder](https://github.com/nicjansma/resourcetiming-compression.js/blob/bcfecc89be2539e240017b72ced010cb4a36372e/src/resourcetiming-decompression.js#L380) |
 | İki sütunlu CSV-də bir xana dırnaq içində vergül, digəri sətirsonu simvolu saxlayır | Papa Parse iki sütun və iki məlumat sətri qaytardı. Hər iki xananın mətni saxlanıldı, parser xətası sıfır oldu. [Papa Parse · CSV parser](https://github.com/PapaParse/PapaParse/blob/ae73d2a96639beec58a83326de6bd8e8ca0c02b3/papaparse.js#L1390) |
 | WebVTT-də iki subtitr 1–3 s və 2,5–4 s göstərilir | Parser iki ayrı mətni və hər iki intervalı qaytardı. 0,5 saniyəlik üst-üstə düşmə saxlanıldı. [WebVTT · parser](https://github.com/w3c/webvtt.js/blob/986949ecadd60411ae889c4520d4d2a9847d9fb7/parser.js#L30) |
+
+## 10. Tətbiq üçün arxitektura seçimləri
+
+| Ehtiyac | Seçim və səbəb | Mənbə |
+| --- | --- | --- |
+| Chrome Manifest V3 yığımı | WXT və strict TypeScript popup, DevTools və service worker-i ayrı girişlər kimi yığır. İstifadəçinin seçdiyi origin üzrə content script qeydiyyatı icra vaxtında aparılır. | MIT · [WXT giriş tipləri](https://github.com/wxt-dev/wxt/blob/6f5531e4fdabe5154270e90b5b2deb9d835e04b8/packages/wxt/src/types.ts#L626) |
+| Proseslər arasında məlumat | Valibot ortaq sxemdən TypeScript tipini çıxarır və gələn mesajı icra vaxtında yoxlayır. Seçilmiş sxemlər brauzer paketinə ayrı-ayrılıqda daxil edilə bilir. Zod da bu ehtiyacı ödəyir. Layihədə bir validator istifadə edilir. | MIT · [Valibot safeParse](https://github.com/open-circle/valibot/blob/1dedcd1fa7e77559192f8104756b37cdec6785c1/library/src/methods/safeParse/safeParse.ts#L20) · [Zod müqayisə mənbəyi](https://github.com/colinhacks/zod/blob/d40c329910436e528d3c26cb1b9179e05abebf05/packages/zod/src/v4/classic/parse.ts#L22) |
+| Sessiya və ixrac | idb yerli IndexedDB tranzaksiyalarını və indekslərini saxlayaraq onlara tip yoxlaması əlavə edir. Sessiya və sübut qeydlərini eyni tranzaksiyada yazmağa uyğundur. Dexie-nin reaktiv sorğularına bu istifadə üçün ehtiyac yoxdur. | ISC · [idb openDB](https://github.com/jakearchibald/idb/blob/654c746bef13f9fe7f5871e03ac58015cebace5a/src/entry.ts#L65) |
+
+Hazırkı tətbiqin imkanları və quraşdırılması üçün [README](README.md) əsas sənəddir. Əvvəlki bölmələrdə araşdırılmış namizədlər və tətbiq edilmiş asılılıqlar həmin sənəddə fərqləndirilir.

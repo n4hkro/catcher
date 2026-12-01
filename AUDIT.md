@@ -1,5 +1,7 @@
 # AVIS Raw Capture — dərin texniki audit
 
+> Bu sənəd 1.x versiyasına aiddir. 2.0 üçün [cari təlimata](README.md) baxın.
+
 > Tarixi auditdir; sonrakı düzəlişlər və hələ qüvvədə olan risklər üçün [DEEP-REVIEW.md](DEEP-REVIEW.md) və [README.md](README.md) sənədlərinə bax.
 
 **Yoxlanmış branch bazası:** `main`, 2026-12-01 tarixli `21c8f6b25b431fab7f286600d03c0f88d41b3eb3` commit-i  

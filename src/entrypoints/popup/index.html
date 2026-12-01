@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="utf-8" />
+    <title>Raw Capture</title>
+    <style>
+      body {
+        font:
+          14px system-ui,
+          sans-serif;
+        width: 360px;
+        margin: 16px;
+        color: #172333;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      input,
+      button,
+      select {
+        font: inherit;
+        padding: 6px;
+        margin: 3px;
+      }
+      button {
+        cursor: pointer;
+      }
+      p {
+        overflow-wrap: anywhere;
+      }
+      select {
+        max-width: 335px;
+      }
+      label {
+        display: block;
+        margin: 8px 0;
+      }
+      #status {
+        min-height: 2em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Raw Capture</h1>
+    <label
+      ><input id="static" type="checkbox" />DevTools açıq olanda statik
+      resursları saxla</label
+    ><button id="start">Başlat</button><button id="snap">Snapshot</button
+    ><button id="stop">Dayandır</button>
+    <label
+      >Əlavə sayt origin-i<input
+        id="origin"
+        placeholder="https://cdn.example" /></label
+    ><button id="allow">İcazə ver</button>
+    <label>Sessiyalar<select id="sessions"></select></label
+    ><button id="json">JSON</button><button id="zip">ZIP</button
+    ><button id="delete">Sil</button>
+    <p id="stats"></p>
+    <p id="status" role="status"></p>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
