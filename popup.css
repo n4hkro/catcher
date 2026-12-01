@@ -2,3 +2,7 @@
 .host-row{display:grid;grid-template-columns:1fr auto;gap:7px;margin:8px 0}
 .host-row input{min-width:0;border:1px solid #cbd5e2;border-radius:7px;padding:9px 8px;font-size:11px;color:#1b2738;background:white}
 #allowedHosts{display:block;line-height:1.4;overflow-wrap:anywhere}
+
+.raw-warning{display:block;background:#fff0df;border:1px solid #dfaa65;border-radius:8px;padding:9px;margin-bottom:10px;color:#6b3510;font-size:11px;line-height:1.4}.raw-warning input{vertical-align:middle}
+
+.diagnostic{margin-top:7px;font-size:10px;line-height:1.4;overflow-wrap:anywhere}

@@ -1,5 +1,7 @@
 # AVIS Raw Capture — Agent Handoff & Inventory Specification
 
+> Historical handoff through 1.5.0. For current 1.8.0 sensitive-payload mode, limitations, corrections and field procedure see [DEEP-REVIEW.md](DEEP-REVIEW.md) and [README.md](README.md).
+
 **Status:** static code review of `feat/raw-capture-tasktype-label-v1.5` / Raw Capture 1.5.0, 2026-12-01  
 **Purpose:** define how a downstream coding agent should turn capture exports into a reliable AVIS/KARG extension specification.  
 **Runtime status:** no live AVIS/KARG browser session was available during this review. Do not treat this document as proof that a route, selector, or endpoint was exercised in production.
