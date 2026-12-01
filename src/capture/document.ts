@@ -303,7 +303,7 @@ export function observeDocument(emit: (e: Evidence) => void) {
     if (nodes.length) emit({ kind: "dom", mode, group, nodes, removed: [] });
     return { seen, complete: stack.length === 0 };
   }
-  const mutations = new MutationObserver((changes) => {
+  function recordMutations(changes: MutationRecord[]) {
     const group = identifier();
     let budget = 1500;
     for (const m of changes) {
@@ -365,7 +365,8 @@ export function observeDocument(emit: (e: Evidence) => void) {
         }
       }
     }
-  });
+  }
+  const mutations = new MutationObserver(recordMutations);
   function snapshot() {
     if (stopped || !document.documentElement) return;
     const group = identifier(),
@@ -490,8 +491,11 @@ export function observeDocument(emit: (e: Evidence) => void) {
     },
     { capture: true, passive: true, signal: abort.signal },
   );
-  const timing = new PerformanceObserver((list) => {
-    for (const item of list.getEntries()) {
+  const observedTiming = new WeakSet<PerformanceEntry>();
+  function recordTiming(entries: PerformanceEntry[]) {
+    for (const item of entries) {
+      if (observedTiming.has(item)) continue;
+      observedTiming.add(item);
       const e = item as PerformanceResourceTiming,
         url = endpoint(e.name);
       if (url)
@@ -507,7 +511,10 @@ export function observeDocument(emit: (e: Evidence) => void) {
           protocol: brief(e.nextHopProtocol, 40),
         });
     }
-  });
+  }
+  const timing = new PerformanceObserver((list) =>
+    recordTiming(list.getEntries()),
+  );
   timing.observe({ type: "resource", buffered: true });
   observe(document);
   if (document.readyState === "loading")
@@ -522,6 +529,9 @@ export function observeDocument(emit: (e: Evidence) => void) {
       stopped = true;
       stopMetrics();
       abort.abort();
+      recordMutations(mutations.takeRecords());
+      recordTiming(timing.takeRecords());
+      recordTiming(performance.getEntriesByType("resource"));
       mutations.disconnect();
       timing.disconnect();
     },

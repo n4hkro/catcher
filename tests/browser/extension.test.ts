@@ -90,10 +90,15 @@ test(
       document.body.append(x);
     });
     await target.evaluate(async () => {
-      await fetch("/style.css");
-      await fetch("/style.css");
+      await (await fetch("/style.css")).text();
+      await (await fetch("/style.css")).text();
     });
 
+    await target.waitForFunction(
+      () =>
+        performance.getEntriesByName(location.origin + "/style.css").length >=
+        3,
+    );
     const stopped = await panel.evaluate(
       (s) => chrome.runtime.sendMessage({ type: "stop", session: s }),
       sid,
@@ -137,7 +142,11 @@ test(
       rows.filter(
         (r) =>
           r.event.kind === "resource" && r.event.url?.path === "/style.css",
-      ).length >= 2,
+      ).length >= 3,
+      JSON.stringify({
+        losses: stopped.value?.losses,
+        resourceRows: rows.filter((r) => r.event.kind === "resource"),
+      }),
     );
     assert(rows.some((r) => r.event.kind === "network"));
     assert(rows.some((r) => r.event.mode === "remove"));
