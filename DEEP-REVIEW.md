@@ -1,5 +1,7 @@
 # Dərin baxış və iş cihazında capture planı — 1.6.0
 
+> Bu sənəd 1.x versiyasına aiddir. 2.0 üçün [cari təlimata](README.md) baxın.
+
 > Bu 1.6.0 auditidir. 1.7.0 həssas raw rejimi API dəyərlərini, DOM və bəzi storage/cookie dəyərlərini də toplaya bilər. Hazırkı davranış və təhlükəsizlik xəbərdarlıqları üçün [README.md](README.md) sənədinin **Həssas raw payload rejimi** bölməsi əsas götürülməlidir.
 
 ## Sərhəd və kontekst

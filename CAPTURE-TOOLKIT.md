@@ -1,5 +1,7 @@
 # Saytdan mümkün olan hər şeyi toplamaq — alət dəstə
 
+> Bu sənəd 1.x versiyasına aiddir. 2.0 üçün [cari təlimata](README.md) baxın.
+
 **Məqsəd:** verilmiş saytdan (AVIS/KARG daxil) əlçatan olan **bütün** məlumatı toplamaq.
 Avtomatlaşdırma, hərəkət icrası, dəyişiklik etmək — **yoxdur**. Yalnız passiv toplama və arxivləşdirmə.
 

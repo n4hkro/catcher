@@ -1,0 +1,106 @@
+import path from "node:path";
+import {
+  array,
+  destination,
+  inventory,
+  json,
+  main,
+  object,
+  string,
+} from "./io";
+import { brief, endpoint } from "../src/core/urls";
+
+export function summarize(doc: Record<string, unknown>) {
+  const counts: Record<string, number> = Object.create(null),
+    surfaces: Record<string, number> = Object.create(null);
+  const pages = new Set<string>(),
+    controls: unknown[] = [],
+    network: unknown[] = [],
+    interactions: unknown[] = [],
+    diagnostics: unknown[] = [];
+  for (const value of array(doc.records)) {
+    const row = object(value),
+      e = object(row.event ?? row.data),
+      kind = string(e.kind) || "unknown";
+    counts[kind] = (counts[kind] ?? 0) + 1;
+    const p = object(e.page ?? row.page);
+    const raw = string(p.origin) + string(p.path);
+    const page = endpoint(raw);
+    if (page) pages.add(page.origin + page.path);
+    if (kind === "surface") {
+      const name = string(e.area);
+      surfaces[name] = (surfaces[name] ?? 0) + 1;
+    }
+    if (kind === "dom" || kind === "dom-snapshot") {
+      for (const entry of array(e.nodes ?? object(e.dom).nodes)) {
+        const n = object(entry),
+          attrs = object(n.attributes);
+        if (
+          n.role ||
+          attrs.role ||
+          ["a", "input", "button", "select", "textarea"].includes(string(n.tag))
+        )
+          controls.push({
+            record: row.id,
+            frame: row.frame ?? row.frameId,
+            document: row.document,
+            id: n.id ?? n.index,
+            tag: n.tag,
+            role: n.role ?? attrs.role,
+            name: brief(string(n.name ?? n.label)),
+            state: n.state ?? null,
+          });
+      }
+    }
+    if (["network", "browser-network-event"].includes(kind)) {
+      const request = object(e.request),
+        url = object(e.url ?? request.url);
+      network.push({
+        record: row.id,
+        source: row.source ?? e.source ?? e.transport,
+        phase: e.phase,
+        requestId: e.requestId,
+        method: e.method ?? request.method,
+        path: url.path,
+        origin: url.origin,
+        status: e.status ?? e.statusCode,
+      });
+    }
+    if (kind === "interaction" || kind === "user-interaction") {
+      const t = object(e.target);
+      interactions.push({
+        record: row.id,
+        at: row.at ?? row.time,
+        frame: row.frame ?? row.frameId,
+        action: e.action ?? e.event,
+        tag: t.tag,
+        name: brief(string(t.name ?? t.label)),
+        state: t.state ?? null,
+      });
+    }
+    if (kind === "diagnostic" || kind === "capture-diagnostic")
+      diagnostics.push({ record: row.id, code: e.code, count: e.count ?? 1 });
+  }
+  return {
+    pages: [...pages],
+    controls,
+    network,
+    interactions,
+    coverage: {
+      counts,
+      surfaces,
+      losses:
+        object(doc.session).losses ?? object(doc.session).diagnostics ?? {},
+      diagnostics,
+    },
+  };
+}
+main(import.meta.url, async () => {
+  const [, , input, dir] = process.argv;
+  if (!input || !dir)
+    throw Error("Usage: npm run analyze -- inventory.json OUTPUT_DIR");
+  const report = summarize(await inventory(input));
+  await destination(dir);
+  for (const [name, data] of Object.entries(report))
+    await json(path.join(dir, name + ".json"), data);
+});
