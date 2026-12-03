@@ -1,0 +1,60 @@
+import { database } from "../storage/database";
+
+export function textStream(
+  iterator: AsyncGenerator<string>,
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        const next = await iterator.next();
+        if (next.done) controller.close();
+        else controller.enqueue(encoder.encode(next.value));
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    async cancel() {
+      await iterator.return(undefined);
+    },
+  });
+}
+export async function artifactBody(
+  session: string,
+  hash: string | null,
+  mimeHint?: string,
+  encoding?: string | null,
+) {
+  if (!hash) return null;
+  const asset = await (await database()).get("assets", [session, hash]);
+  if (!asset) return null;
+  const bytes = new Uint8Array(await asset.data.arrayBuffer());
+  if (
+    /^(text\/|application\/(?:[\w.+-]*\+)?(?:json|xml)|application\/(?:javascript|graphql)|image\/svg\+xml)/i.test(
+      mimeHint ?? asset.mime,
+    )
+  ) {
+    const charset =
+      encoding === "utf8"
+        ? "utf-8"
+        : (/charset\s*=\s*["']?([^;\s"']+)/i.exec(
+            mimeHint ?? asset.mime,
+          )?.[1] ?? "utf-8");
+    try {
+      return {
+        text: new TextDecoder(charset).decode(bytes),
+        size: bytes.length,
+      };
+    } catch {
+      /* unknown encoding: export the bytes as base64 */
+    }
+  }
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return {
+    text: btoa(binary),
+    encoding: "base64" as const,
+    size: bytes.length,
+  };
+}

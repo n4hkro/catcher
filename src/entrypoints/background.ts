@@ -1,4 +1,5 @@
 import { defineBackground } from "wxt/utils/define-background";
+import { DebuggerCapture } from "../capture/debugger";
 import * as v from "valibot";
 import {
   adminMessage,
@@ -26,9 +27,29 @@ import {
   sessions,
   startSession,
   writeBatch,
+  records,
 } from "../storage/database";
 
 const scriptId = "inventory-capture-v2";
+let deepCapture: DebuggerCapture | undefined;
+function timed<T>(promise: Promise<T>, milliseconds: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(Error("Capture API vaxtında cavab vermədi.")),
+      milliseconds,
+    );
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 async function register(s: Session) {
   const spec: chrome.scripting.RegisteredContentScript = {
     id: scriptId,
@@ -58,10 +79,13 @@ async function frames(s: Session, cmd: "begin" | "end" | "snapshot") {
               target: { tabId: s.tab, frameIds: [f.frameId] },
               files: ["content-scripts/capture.js"],
             });
-          const r = await chrome.tabs.sendMessage(
-            s.tab,
-            { command: cmd, session: s.id },
-            { frameId: f.frameId },
+          const r = await timed(
+            chrome.tabs.sendMessage(
+              s.tab,
+              { command: cmd, session: s.id },
+              { frameId: f.frameId },
+            ),
+            8000,
           );
           if (r?.lost) await loss(s.id, "document-delivery", r.lost);
         } catch {
@@ -69,6 +93,74 @@ async function frames(s: Session, cmd: "begin" | "end" | "snapshot") {
         }
       }),
   );
+}
+async function capturePage(s: Session) {
+  let tab: chrome.tabs.Tab;
+  try {
+    tab = await chrome.tabs.get(s.tab);
+  } catch {
+    await loss(s.id, "page-capture-tab-unavailable");
+    return;
+  }
+  if (!tab.url || !allowedOrigin(s.origins, tab.url)) {
+    await loss(s.id, "page-capture-origin-unavailable");
+    return;
+  }
+  try {
+    const archive = await timed(
+      chrome.pageCapture.saveAsMHTML({ tabId: s.tab }),
+      15_000,
+    );
+    if (!archive) {
+      await loss(s.id, "mhtml-unavailable");
+    } else if (archive.size > LIMITS.pageArchive) {
+      await loss(s.id, "mhtml-size");
+    } else {
+      await saveAsset(
+        s.id,
+        tab.url,
+        "multipart/related",
+        new Uint8Array(await archive.arrayBuffer()),
+        s.tab,
+        "extension",
+        LIMITS.pageArchive,
+      );
+    }
+  } catch {
+    await loss(s.id, "mhtml-error");
+  }
+  try {
+    const active = await chrome.tabs.query({
+      active: true,
+      windowId: tab.windowId,
+    });
+    if (active[0]?.id !== s.tab) {
+      await loss(s.id, "screenshot-tab-inactive");
+      return;
+    }
+    const dataUrl = await timed(
+      chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }),
+      10_000,
+    );
+    const encoded = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    const binary = atob(encoded);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    if (bytes.length > LIMITS.screenshot) {
+      await loss(s.id, "screenshot-size");
+      return;
+    }
+    await saveAsset(
+      s.id,
+      tab.url,
+      "image/png",
+      bytes,
+      s.tab,
+      "extension",
+      LIMITS.screenshot,
+    );
+  } catch {
+    await loss(s.id, "screenshot-error");
+  }
 }
 const inFlight = new Set<Promise<void>>();
 function observe(task: Promise<void>) {
@@ -93,6 +185,15 @@ async function end(s: Session) {
   } catch {
     await loss(s.id, "tab-unavailable");
   }
+  if (deepCapture) {
+    const capture = deepCapture;
+    try {
+      await capture.stop();
+    } catch {
+      await loss(s.id, "cdp-stop-error");
+    }
+    deepCapture = undefined;
+  }
   await chrome.scripting
     .unregisterContentScripts({ ids: [scriptId] })
     .catch(() => {});
@@ -103,8 +204,29 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
   if (sender.id !== chrome.runtime.id) throw Error("Naməlum göndərən.");
   if (sender.url?.startsWith(chrome.runtime.getURL(""))) {
     const msg = v.parse(adminMessage, raw);
-    if (msg.type === "state")
-      return { active: await active(), sessions: await sessions() };
+    if (msg.type === "state") {
+      const s = await active(),
+        observed = new Set<string>();
+      if (s)
+        for await (const row of records(s.id)) {
+          const event = row.event;
+          if (!("url" in event) || !event.url) continue;
+          try {
+            const url = new URL(event.url.origin);
+            if (url.protocol === "wss:") url.protocol = "https:";
+            if (url.protocol === "ws:") url.protocol = "http:";
+            if (!s.origins.includes(url.origin))
+              observed.add(webOrigin(url.href));
+          } catch {
+            /* non-HTTP resource */
+          }
+        }
+      return {
+        active: s,
+        sessions: await sessions(),
+        observedOrigins: [...observed].sort().slice(0, 48),
+      };
+    }
     if (msg.type === "asset-policy") {
       const s = await active();
       return s?.status === "active" &&
@@ -155,9 +277,18 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
           }))
         )
           throw Error("Sayt icazəsi tələb olunur.");
-        const s = await startSession(msg.tab, msg.origin, msg.staticContent);
+        const s = await startSession(
+          msg.tab,
+          msg.origin,
+          msg.staticContent,
+          msg.deepCapture,
+        );
         try {
           await register(s);
+          if (s.deepCapture) {
+            deepCapture = new DebuggerCapture(s);
+            await deepCapture.start();
+          }
           await frames(s, "begin");
         } catch (e) {
           await end(s);
@@ -172,7 +303,12 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
       const s = await active();
       if (!s || msg.session !== s.id) throw Error("Aktiv sessiya tapılmadı.");
       if (msg.type === "stop") return end(s);
-      if (msg.type === "snapshot") return frames(s, "snapshot");
+      if (msg.type === "snapshot") {
+        await frames(s, "snapshot");
+        if (deepCapture) await deepCapture.checkpoint();
+        else await capturePage(s);
+        return;
+      }
       const origin = webOrigin(msg.origin);
       if (
         origin !== msg.origin ||
@@ -185,6 +321,7 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
         if (!x.origins.includes(origin)) x.origins.push(origin);
       });
       await register(changed);
+      deepCapture?.update(changed);
       await frames(changed, "begin");
     });
   }
@@ -211,6 +348,13 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
     throw Error("Sessiya bitib.");
 }
 export default defineBackground(() => {
+  chrome.debugger.onEvent.addListener((source, method, params) =>
+    deepCapture?.handle(source, method, params),
+  );
+  chrome.debugger.onDetach.addListener((source, reason) => {
+    if (deepCapture && source.tabId !== undefined)
+      observe(deepCapture.detached(source.tabId, reason));
+  });
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     void handle(msg, sender).then(
       (value) => reply({ ok: true, value }),
@@ -224,9 +368,42 @@ export default defineBackground(() => {
       if (s?.tab === tab) await end(s);
     });
   });
+  chrome.permissions.onRemoved.addListener(() => {
+    void serial(async () => {
+      const s = await active();
+      if (!s) return;
+      const origins: string[] = [];
+      for (const origin of s.origins)
+        if (
+          await chrome.permissions.contains({
+            origins: [permissionPattern(origin)],
+          })
+        )
+          origins.push(origin);
+      if (!origins.includes(s.origin)) {
+        await end(s);
+        return;
+      }
+      if (origins.length !== s.origins.length) {
+        const changed = await changeSession(s.id, (x) => {
+          x.origins = origins;
+        });
+        deepCapture?.update(changed);
+        await register(changed);
+      }
+    }).catch(console.error);
+  });
   void serial(async () => {
     const s = await active();
     if (s?.status === "stopping") await end(s);
+    else if (s?.deepCapture && s.status === "active") {
+      deepCapture = new DebuggerCapture(s);
+      try {
+        await deepCapture.start();
+      } catch {
+        await loss(s.id, "cdp-recovery-unavailable");
+      }
+    }
   });
   async function record(
     tab: number,

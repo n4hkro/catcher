@@ -8,10 +8,9 @@ import { chromium } from "playwright-core";
 
 test(
   "unpacked MV3 observes only the selected tab, persists changes and drains typed records",
-  { timeout: 60000 },
+  { timeout: 20000 },
   async (t) => {
     const dir = await mkdtemp(path.join(tmpdir(), "site-inventory-"));
-    t.after(() => rm(dir, { recursive: true, force: true }));
     const ext = path.join(dir, "extension");
     await cp(".output/chrome-mv3", ext, { recursive: true });
     const mf = path.join(ext, "manifest.json"),
@@ -55,6 +54,9 @@ test(
       },
     );
     t.after(() => ctx.close());
+    t.after(() =>
+      rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }),
+    );
     const sw =
       ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
     const workerUrl = new URL(sw.url());
@@ -78,6 +80,7 @@ test(
       if (!res.ok) throw Error(res.error);
       return res.value.id as string;
     }, origin);
+    console.log("started");
     await target.evaluate(() => {
       const el = document.createElement("aside");
       el.id = "transient";
@@ -93,16 +96,20 @@ test(
       await (await fetch("/style.css")).text();
       await (await fetch("/style.css")).text();
     });
+    console.log("requests made");
 
     await target.waitForFunction(
       () =>
         performance.getEntriesByName(location.origin + "/style.css").length >=
         3,
     );
+    console.log("requests observed");
+    await target.bringToFront();
     const stopped = await panel.evaluate(
       (s) => chrome.runtime.sendMessage({ type: "stop", session: s }),
       sid,
     );
+    console.log("stopped");
     assert.equal(stopped.ok, true);
     const rows = await panel.evaluate(async (sid) => {
       const db = await new Promise<IDBDatabase>((ok, no) => {
@@ -117,6 +124,7 @@ test(
             mode?: string;
             nodes?: Array<{ zone: string; attributes: { id?: string } }>;
             url?: { path: string };
+            mime?: string;
           };
         }>
       >((ok, no) => {
@@ -131,6 +139,22 @@ test(
       db.close();
       return result;
     }, sid);
+    console.log("rows read", rows.length);
+    console.log("checks", {
+      template: rows.some((r) =>
+        r.event.nodes?.some((n) => n.zone === "template"),
+      ),
+      transient: rows.some((r) =>
+        r.event.nodes?.some((n) => n.attributes.id === "transient"),
+      ),
+      otherTab: JSON.stringify(rows).includes("other-tab-only"),
+      resources: rows.filter(
+        (r) =>
+          r.event.kind === "resource" && r.event.url?.path === "/style.css",
+      ).length,
+      network: rows.some((r) => r.event.kind === "network"),
+      removal: rows.some((r) => r.event.mode === "remove"),
+    });
     assert(rows.some((r) => r.event.nodes?.some((n) => n.zone === "template")));
     assert(
       rows.some((r) =>

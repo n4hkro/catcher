@@ -1,7 +1,11 @@
 import { identifier } from "../core/identifier";
 import { isTabbable } from "tabbable";
 import { browserState, metrics } from "./runtime";
-import { computeAccessibleName, getRole } from "dom-accessibility-api";
+import {
+  computeAccessibleName,
+  computeAccessibleDescription,
+  getRole,
+} from "dom-accessibility-api";
 import { brief, endpoint } from "../core/urls";
 import {
   LIMITS,
@@ -14,7 +18,7 @@ import {
 export function observeDocument(emit: (e: Evidence) => void) {
   const ids = new WeakMap<Node, number>(),
     hosts = new WeakMap<Node, Element>(),
-    roots = new WeakSet<Node>();
+    roots = new Map<Node, MutationObserver>();
   let next = 1,
     stopped = false;
   const stopMetrics = metrics(emit);
@@ -61,8 +65,25 @@ export function observeDocument(emit: (e: Evidence) => void) {
       "alt",
       "lang",
       "rel",
+      "aria-labelledby",
+      "aria-describedby",
+      "aria-rowindex",
+      "aria-colindex",
+      "aria-rowcount",
+      "aria-colcount",
+      "aria-rowspan",
+      "aria-colspan",
+      "headers",
+      "scope",
+      "rowspan",
+      "colspan",
+      "popover",
+      "popovertarget",
+      "slot",
+      "part",
     ]) {
-      if (el.hasAttribute(k)) attributes[k] = brief(el.getAttribute(k), 220);
+      if (el.hasAttribute(k) && Object.keys(attributes).length < 40)
+        attributes[k] = brief(el.getAttribute(k), 220);
     }
     const role = getRole(el)?.slice(0, 80) ?? null;
     const editable = el.closest(
@@ -74,7 +95,6 @@ export function observeDocument(emit: (e: Evidence) => void) {
         el.getAttribute("title"),
     );
     if (
-      !name &&
       !editable &&
       role &&
       [
@@ -121,6 +141,30 @@ export function observeDocument(emit: (e: Evidence) => void) {
       state.required = el.matches(":required");
     }
     state.hidden = el.hasAttribute("hidden");
+    state.inert = el.closest("[inert]") !== null;
+    if (el.hasAttribute("popover"))
+      state.popoverOpen = el.matches(":popover-open");
+    if (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth) {
+      state.scrollTop = el.scrollTop;
+      state.scrollLeft = el.scrollLeft;
+    }
+    const text =
+      !editable && !el.matches("script,style,input,textarea,select,template")
+        ? brief(
+            Array.from(el.childNodes)
+              .filter((n) => n.nodeType === Node.TEXT_NODE)
+              .map((n) => n.textContent)
+              .join(" "),
+            360,
+          )
+        : "";
+    const description =
+      !editable &&
+      role &&
+      (el.hasAttribute("aria-describedby") ||
+        el.hasAttribute("aria-description"))
+        ? brief(computeAccessibleDescription(el), 360)
+        : "";
     return {
       id: id(el),
       parent: parent ? id(parent) : null,
@@ -139,6 +183,11 @@ export function observeDocument(emit: (e: Evidence) => void) {
         el.getAttribute("href") ?? el.getAttribute("src"),
         el.baseURI,
       ),
+      previous: el.previousElementSibling
+        ? id(el.previousElementSibling)
+        : null,
+      text: text || null,
+      description: description || null,
     };
   }
   function surface(el: Element) {
@@ -156,7 +205,13 @@ export function observeDocument(emit: (e: Evidence) => void) {
       template: "template",
       svg: "svg",
     };
-    const type = area[el.localName];
+    const type =
+      area[el.localName] ??
+      (el.matches(
+        '[role="grid"],[role="treegrid"],[role="table"],[role="listbox"]',
+      )
+        ? "table"
+        : undefined);
     if (!type) return;
     const meta: Props = {};
     let url = el.getAttribute("src") ?? el.getAttribute("href");
@@ -174,6 +229,20 @@ export function observeDocument(emit: (e: Evidence) => void) {
     if (el instanceof HTMLTableElement) {
       meta.rows = el.rows.length;
       meta.headers = el.querySelectorAll("th").length;
+    }
+    if (type === "table") {
+      meta.declaredRows = Number(el.getAttribute("aria-rowcount")) || null;
+      meta.declaredColumns = Number(el.getAttribute("aria-colcount")) || null;
+      const rows = Array.from(
+        el.querySelectorAll('tr,[role="row"],[role="option"]'),
+      ).slice(0, LIMITS.nodes);
+      meta.observedRows = rows.length;
+      meta.visibleRows = rows.filter((row) => {
+        const r = row.getBoundingClientRect();
+        return (
+          r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight
+        );
+      }).length;
     }
     if (el instanceof HTMLScriptElement) {
       meta.type = brief(el.type) || "classic";
@@ -235,8 +304,9 @@ export function observeDocument(emit: (e: Evidence) => void) {
   }
   function observe(root: Node) {
     if (roots.has(root)) return;
-    roots.add(root);
-    mutations.observe(root, {
+    const observer = new MutationObserver(recordMutations);
+    roots.set(root, observer);
+    observer.observe(root, {
       subtree: true,
       childList: true,
       attributes: true,
@@ -263,6 +333,21 @@ export function observeDocument(emit: (e: Evidence) => void) {
         "alt",
         "src",
         "href",
+        "style",
+        "aria-labelledby",
+        "aria-describedby",
+        "aria-description",
+        "aria-rowcount",
+        "aria-colcount",
+        "aria-rowindex",
+        "aria-colindex",
+        "aria-rowspan",
+        "aria-colspan",
+        "rowspan",
+        "colspan",
+        "headers",
+        "scope",
+        "popover",
       ],
     });
   }
@@ -271,6 +356,7 @@ export function observeDocument(emit: (e: Evidence) => void) {
     mode: "snapshot" | "add",
     group: string,
     limit: number,
+    placement?: Pick<InventoryNode, "parent" | "previous" | "zone">,
   ) {
     let seen = 0;
     const stack = [{ node: start, siblings: false }];
@@ -280,7 +366,16 @@ export function observeDocument(emit: (e: Evidence) => void) {
       if (siblings && el.nextElementSibling)
         stack.push({ node: el.nextElementSibling, siblings: true });
       seen++;
-      nodes.push(describe(el));
+      const node = describe(el);
+      if (placement) {
+        if (el === start) {
+          node.parent = placement.parent;
+          node.previous = placement.previous;
+        }
+        // A synchronously detached subtree no longer has its original shadow/template root.
+        if (el.getRootNode() === start) node.zone = placement.zone;
+      }
+      nodes.push(node);
       surface(el);
       if (nodes.length === LIMITS.chunk) {
         emit({ kind: "dom", mode, group, nodes, removed: [] });
@@ -312,9 +407,10 @@ export function observeDocument(emit: (e: Evidence) => void) {
         break;
       }
       if (m.type === "characterData" && m.target.parentElement) {
-        const owner = m.target.parentElement.closest(
-          "a,button,option,label,h1,h2,h3,h4,h5,h6,[role]",
-        );
+        const owner =
+          m.target.parentElement.closest(
+            "a,button,option,label,h1,h2,h3,h4,h5,h6,[role]",
+          ) ?? m.target.parentElement;
         if (owner) {
           budget--;
           emit({
@@ -327,6 +423,22 @@ export function observeDocument(emit: (e: Evidence) => void) {
         }
       }
       if (m.type === "attributes" && m.target instanceof Element) {
+        budget--;
+        emit({
+          kind: "dom",
+          mode: "update",
+          group,
+          nodes: [describe(m.target)],
+          removed: [],
+        });
+      }
+      if (
+        m.type === "childList" &&
+        m.target instanceof Element &&
+        [...m.addedNodes, ...m.removedNodes].some(
+          (n) => n.nodeType === Node.TEXT_NODE,
+        )
+      ) {
         budget--;
         emit({
           kind: "dom",
@@ -352,13 +464,33 @@ export function observeDocument(emit: (e: Evidence) => void) {
           });
         }
       }
+      const root = m.target.getRootNode();
+      const parent =
+        m.target instanceof Element
+          ? m.target
+          : (hosts.get(m.target) ??
+            (m.target instanceof ShadowRoot ? m.target.host : null));
+      let preceding = m.previousSibling;
+      while (preceding && !(preceding instanceof Element))
+        preceding = preceding.previousSibling;
+      let previous = preceding ? id(preceding) : null;
       for (const n of m.addedNodes) {
         if (budget <= 0) {
           emit({ kind: "diagnostic", code: "mutation-budget", count: 1 });
           return;
         }
         if (n instanceof Element) {
-          const r = walk(n, "add", group, budget);
+          const r = walk(n, "add", group, budget, {
+            parent: parent ? id(parent) : null,
+            previous,
+            zone:
+              root instanceof ShadowRoot
+                ? "shadow"
+                : root instanceof DocumentFragment
+                  ? "template"
+                  : "document",
+          });
+          previous = id(n);
           budget -= r.seen;
           if (!r.complete)
             emit({ kind: "diagnostic", code: "subtree-budget", count: 1 });
@@ -366,7 +498,57 @@ export function observeDocument(emit: (e: Evidence) => void) {
       }
     }
   }
-  const mutations = new MutationObserver(recordMutations);
+  // attachShadow on a connected host does not produce a light-DOM mutation.
+  // Discover new open roots without patching the site's JavaScript prototypes.
+  function discoverRoots() {
+    if (stopped || !document.documentElement) return;
+    const stack: Element[] = [document.documentElement];
+    let seen = 0;
+    while (stack.length && seen++ < LIMITS.nodes) {
+      const el = stack.pop()!;
+      for (const root of [
+        el.shadowRoot,
+        el instanceof HTMLTemplateElement ? el.content : null,
+      ]) {
+        if (!root) continue;
+        if (!roots.has(root)) {
+          hosts.set(root, el);
+          observe(root);
+          let budget = LIMITS.nodes;
+          const group = identifier();
+          for (const child of root.children) {
+            if (budget <= 0) {
+              emit({
+                kind: "diagnostic",
+                code: "shadow-discovery-budget",
+                count: 1,
+              });
+              break;
+            }
+            const result = walk(child, "add", group, budget);
+            budget -= result.seen;
+            if (!result.complete)
+              emit({
+                kind: "diagnostic",
+                code: "shadow-discovery-budget",
+                count: 1,
+              });
+          }
+        }
+        for (const child of root.children) stack.push(child);
+      }
+      for (const child of el.children) stack.push(child);
+    }
+    for (const [root, observer] of roots) {
+      const host = hosts.get(root);
+      if (host && !host.isConnected) {
+        recordMutations(observer.takeRecords());
+        observer.disconnect();
+        roots.delete(root);
+      }
+    }
+  }
+  const discovery = setInterval(discoverRoots, 1000);
   function snapshot() {
     if (stopped || !document.documentElement) return;
     const group = identifier(),
@@ -529,10 +711,13 @@ export function observeDocument(emit: (e: Evidence) => void) {
       stopped = true;
       stopMetrics();
       abort.abort();
-      recordMutations(mutations.takeRecords());
+      clearInterval(discovery);
+      for (const observer of roots.values())
+        recordMutations(observer.takeRecords());
       recordTiming(timing.takeRecords());
       recordTiming(performance.getEntriesByType("resource"));
-      mutations.disconnect();
+      for (const observer of roots.values()) observer.disconnect();
+      roots.clear();
       timing.disconnect();
     },
   };

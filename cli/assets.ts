@@ -11,7 +11,7 @@ import {
   object,
   string,
 } from "./io";
-import { brief, staticExtension } from "../src/core/urls";
+import { brief, representationExtension } from "../src/core/urls";
 const MAX = 32 * 1024 * 1024;
 function schema(x: unknown, depth = 0): unknown {
   if (depth > 4) return "…";
@@ -45,18 +45,42 @@ export async function inspect(
       plugins: ["typescript", "jsx"],
       errorRecovery: true,
     }).program;
+    const candidates = new Map<
+      string,
+      { value: string; line: number | undefined }
+    >();
+    const queue: unknown[] = [program];
+    let visited = 0;
+    while (queue.length && visited++ < 200_000) {
+      const node = object(queue.pop());
+      if (
+        node.type === "StringLiteral" &&
+        typeof node.value === "string" &&
+        /^(?:https?:\/\/|wss?:\/\/|\/(?![/*]))/.test(node.value) &&
+        node.value.length <= 2048
+      )
+        candidates.set(node.value, {
+          value: node.value,
+          line: object(object(node.loc).start).line as number | undefined,
+        });
+      for (const [key, value] of Object.entries(node)) {
+        if (["loc", "tokens", "comments", "extra"].includes(key)) continue;
+        if (Array.isArray(value)) {
+          for (const item of value)
+            if (item && typeof item === "object") queue.push(item);
+        } else if (value && typeof value === "object") queue.push(value);
+      }
+    }
     let imports: unknown[] = [],
       exports: string[] = [];
     let moduleError = false;
     try {
       const [im, ex] = parse(source);
-      imports = im
-        .slice(0, 10000)
-        .map((x) => ({
-          specifier: "specifier" in x ? (x.specifier ?? null) : null,
-          dynamic: x.type === "dynamic",
-          offset: x.start,
-        }));
+      imports = im.slice(0, 10000).map((x) => ({
+        specifier: "specifier" in x ? (x.specifier ?? null) : null,
+        dynamic: x.type === "dynamic",
+        offset: x.start,
+      }));
       exports = ex.slice(0, 10000).map((x) => ("name" in x ? x.name : "*"));
     } catch {
       moduleError = true;
@@ -65,6 +89,10 @@ export async function inspect(
       imports,
       exports,
       moduleError,
+      endpointCandidates: [...candidates.values()].slice(0, 10000),
+      candidateMeaning:
+        "Static string literals only; these are not proof of requests or existing routes.",
+      astTraversalTruncated: queue.length > 0,
       statements: program.body
         .slice(0, 10000)
         .map((n) => ({ type: n.type, line: n.loc?.start.line })),
@@ -125,6 +153,7 @@ export async function inspect(
               title: article.title,
               byline: article.byline,
               length: article.length,
+              text: article.textContent,
             }
           : null,
       };
@@ -305,7 +334,10 @@ main(import.meta.url, async () => {
   for (const row of array(doc.records)) {
     const event = object(object(row).event);
     if (event.kind === "asset")
-      paths.set(string(event.hash), string(object(event.url).path));
+      paths.set(
+        string(event.hash),
+        string(event.rawUrl) || string(object(event.url).path),
+      );
   }
   for (const item of array(doc.assets).slice(0, 1000)) {
     const a = object(item),
@@ -325,9 +357,7 @@ main(import.meta.url, async () => {
       if (hash && hash !== sha) throw Error("Content hash mismatch");
       const source = paths.get(hash) || string(a.url) || rel;
       const hint = new URL(source, "https://asset.invalid");
-      const ext =
-        staticExtension(hint.href, string(a.mime)) ??
-        path.extname(hint.pathname).slice(1);
+      const ext = representationExtension(hint.href, string(a.mime));
       results.push({
         file: rel,
         sha256: sha,

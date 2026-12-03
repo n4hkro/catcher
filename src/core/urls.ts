@@ -121,3 +121,50 @@ export function staticExtension(raw: string, mime: string): string | null {
     return null;
   }
 }
+
+/** Offline interpretation accepts API and document bodies regardless of URL path. */
+export function representationExtension(raw: string, mime: string): string {
+  const type = mime.split(";")[0]!.trim().toLowerCase();
+  const binary = new Map([
+    ["application/pdf", "pdf"],
+    ["application/cbor", "cbor"],
+    ["application/msgpack", "msgpack"],
+    ["application/x-msgpack", "msgpack"],
+    ["application/vnd.apache.arrow.stream", "arrow"],
+    ["application/vnd.apache.arrow.file", "arrow"],
+    ["application/vnd.apache.parquet", "parquet"],
+    ["application/x-parquet", "parquet"],
+    [
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "xlsx",
+    ],
+    [
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "docx",
+    ],
+    ["application/vnd.apple.mpegurl", "m3u8"],
+    ["application/x-mpegurl", "m3u8"],
+    ["application/dash+xml", "mpd"],
+    ["text/csv", "csv"],
+    ["text/tab-separated-values", "tsv"],
+    ["text/calendar", "ics"],
+    ["application/wasm", "wasm"],
+  ]);
+  if (binary.has(type)) return binary.get(type)!;
+  if (type === "application/x-ndjson" || type === "application/ndjson")
+    return "ndjson";
+  if (type === "application/json" && /\.map(?:[?#]|$)/i.test(raw)) return "map";
+  if (type === "application/json" || type.endsWith("+json")) return "json";
+  if (type === "text/html" || type === "application/xhtml+xml") return "html";
+  if (type === "application/xml" || type === "text/xml") return "xml";
+  if (staticMimes.has(type)) return staticMimes.get(type)!;
+  try {
+    return (
+      new URL(raw, "https://asset.invalid").pathname.match(
+        /\.([A-Za-z0-9]+)$/,
+      )?.[1] ?? ""
+    );
+  } catch {
+    return "";
+  }
+}

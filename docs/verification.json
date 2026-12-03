@@ -1,0 +1,52 @@
+{
+  "version": "2.2.0",
+  "date": "2026-12-03",
+  "checks": {
+    "typecheck": "passed",
+    "unitFormatStorage": {
+      "passed": 17,
+      "failed": 0
+    },
+    "chromium": {
+      "passed": 3,
+      "failed": 0,
+      "version": "159.0.8154.6",
+      "headless": true,
+      "includesBrowserZipDownloadAndReadback": true,
+      "deepFixture": {
+        "httpExchanges": 12,
+        "cacheEntries": 105,
+        "verifies": [
+          "IndexedDB records, index schema, count and readonly preservation",
+          "Date, BigInt, Map, Set, typed arrays, Blob and cyclic references",
+          "record/value/time budget truncation",
+          "renderer recovery of pre-session image without refetch",
+          "CacheStorage pagination and binary body readback without HTTP requests",
+          "dedicated worker API response",
+          "HttpOnly cookie and runtime WASM bytecode",
+          "ZIP site files and URL/version manifest"
+        ],
+        "expectedCoverageGaps": {
+          "cdp-frame-origin-unavailable": 1,
+          "cdp-request-unfinished": 1
+        }
+      }
+    },
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "researchRowsUniqueAndComplete": "passed"
+  },
+  "research": {
+    "repositories": 85,
+    "primarySourceFiles": 190,
+    "automatedImportContextFiles": 1350,
+    "repositoryFilesInventoried": 104584,
+    "scope": "Selected-module architecture assessment for every repository, plus automated static import/package/test inventory. Not a complete line-by-line source/history/dependency security audit; external repo test suites were not run."
+  },
+  "extension": {
+    "file": "dist/raw-capture-2.2.0-chrome.zip",
+    "bytes": 154646,
+    "files": 11,
+    "sha256": "20de2b123403c6365a97c32df71aa5d9caccac98e613960165c3b6c94fb89e56"
+  }
+}

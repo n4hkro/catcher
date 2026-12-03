@@ -2,12 +2,13 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import {
   LIMITS,
   type Asset,
+  type ArtifactPurpose,
   type Batch,
   type Session,
   type SourceContext,
   type StoredSample,
 } from "../core/protocol";
-import { endpoint } from "../core/urls";
+import { allowedOrigin, endpoint } from "../core/urls";
 
 interface InventoryDB extends DBSchema {
   config: { key: string; value: string };
@@ -66,6 +67,7 @@ export async function startSession(
   tab: number,
   origin: string,
   staticContent: boolean,
+  deepCapture = false,
 ): Promise<Session> {
   const db = await database(),
     tx = db.transaction(["config", "sessions"], "readwrite");
@@ -80,6 +82,7 @@ export async function startSession(
     ended: null,
     status: "active",
     staticContent,
+    deepCapture,
     count: 0,
     assetBytes: 0,
     assetCount: 0,
@@ -169,6 +172,14 @@ export async function saveAsset(
   mime: string,
   bytes: Uint8Array<ArrayBuffer>,
   frameTab: number,
+  source: SourceContext["source"] = "devtools",
+  maxBytes = LIMITS.asset,
+  details?: {
+    purpose: ArtifactPurpose;
+    requestId?: string;
+    label?: string;
+    document?: string;
+  },
 ) {
   const hash = Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
@@ -183,14 +194,20 @@ export async function saveAsset(
     s = await ss.get(id);
   if (
     !s ||
-    s.status !== "active" ||
+    s.status === "completed" ||
+    (s.status === "stopping" &&
+      source !== "debugger" &&
+      source !== "extension") ||
     s.tab !== frameTab ||
-    !s.staticContent ||
-    !s.origins.includes(u.origin)
+    (source === "devtools" && !s.staticContent) ||
+    (source === "debugger" && !s.deepCapture) ||
+    !allowedOrigin(s.origins, url)
   )
-    return;
+    return null;
   const exists = await files.getKey([id, hash]);
+  let saved: string | null = null;
   if (
+    bytes.length > maxBytes ||
     s.count >= LIMITS.events ||
     (!exists &&
       (s.assetCount >= LIMITS.files ||
@@ -198,6 +215,7 @@ export async function saveAsset(
   ) {
     countLoss(s, "asset-budget");
   } else {
+    saved = hash;
     if (!exists) {
       await files.put({
         session: id,
@@ -209,21 +227,34 @@ export async function saveAsset(
       s.assetCount++;
       s.assetBytes += bytes.length;
     }
-    await tx
-      .objectStore("events")
-      .add({
-        session: id,
-        at: Date.now(),
-        source: "devtools",
-        document: "",
-        frame: -1,
-        page: null,
-        event: { kind: "asset", url: u, hash, bytes: bytes.length, mime },
-      });
+    await tx.objectStore("events").add({
+      session: id,
+      at: Date.now(),
+      source,
+      document: details?.document ?? "",
+      frame: -1,
+      page: null,
+      event: {
+        kind: "asset",
+        url: u,
+        hash,
+        bytes: bytes.length,
+        mime,
+        ...(source === "debugger"
+          ? {
+              rawUrl: url,
+              purpose: details?.purpose ?? "resource",
+              requestId: details?.requestId,
+              label: details?.label,
+            }
+          : {}),
+      },
+    });
     s.count++;
   }
   await ss.put(s);
   await tx.done;
+  return saved;
 }
 export async function* records(id: string) {
   const db = await database();

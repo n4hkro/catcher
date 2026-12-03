@@ -12,14 +12,32 @@ import {
   startSession,
   writeBatch,
 } from "../src/storage/database";
-import { endpoint, permissionPattern, staticExtension } from "../src/core/urls";
+import {
+  endpoint,
+  permissionPattern,
+  staticExtension,
+  representationExtension,
+} from "../src/core/urls";
 import { contentMessage, type SourceContext } from "../src/core/protocol";
 import { inspect } from "../cli/assets";
 import { summarize } from "../cli/analyze";
 import { exportTo } from "../src/export/archive";
-import { ZipReader, Uint8ArrayReader, TextWriter } from "@zip.js/zip.js";
+import {
+  ZipReader,
+  Uint8ArrayReader,
+  Uint8ArrayWriter,
+  TextWriter,
+} from "@zip.js/zip.js";
+import { WARCParser } from "warcio";
 
 test("origin, query and record boundaries", () => {
+  assert.equal(
+    representationExtension(
+      "https://test.invalid/api/result",
+      "application/json",
+    ),
+    "json",
+  );
   assert.equal(
     permissionPattern("http://localhost:3000"),
     "http://localhost/*",
@@ -91,7 +109,27 @@ test("atomic sessions, acknowledgements, quota-independent content identity and 
   );
   const entries = await reader.getEntries();
   const manifest = entries.find((x) => x.filename === "inventory.json");
+  const network = entries.find((x) => x.filename === "network.har");
+  const warc = entries.find((x) => x.filename === "archive.warc");
   assert(manifest && !manifest.directory);
+  assert(network && !network.directory);
+  assert(warc && !warc.directory);
+  const har = JSON.parse(await network.getData(new TextWriter()));
+  assert.equal(har.log.version, "1.2");
+  const warcBytes = await warc.getData(new Uint8ArrayWriter());
+  const warcRecords = [];
+  for await (const record of WARCParser.iterRecords(
+    new Blob([warcBytes]).stream(),
+  ))
+    warcRecords.push(record);
+  assert.deepEqual(
+    warcRecords.map((record) => record.warcType),
+    ["warcinfo", "resource", "resource"],
+  );
+  assert.equal(
+    warcRecords[1]?.warcHeader("WARC-Target-URI"),
+    "https://test.invalid/a.js",
+  );
   const doc = JSON.parse(await manifest.getData(new TextWriter()));
   assert.equal(doc.records.length, 3);
   assert.equal(doc.assets.length, 1);
@@ -107,6 +145,11 @@ test("offline parser identifies declarations without running imported code", asy
   )) as { imports: { specifier: string }[]; exports: string[] };
   assert.equal(r.imports[0]?.specifier, "./a.js");
   assert.deepEqual(r.exports, ["y"]);
+  const candidate = (await inspect(
+    Buffer.from('fetch("/api/items");'),
+    "js",
+  )) as { endpointCandidates: Array<{ value: string }> };
+  assert(candidate.endpointCandidates.some((c) => c.value === "/api/items"));
   const t = (await inspect(Buffer.from('a,b\n1,"two, words"'), "csv")) as {
     rows: number;
   };

@@ -14,7 +14,7 @@ test("built collector observes transient DOM, accessibility, open shadows, templ
     res.end(
       req.url === "/asset.css"
         ? "p { color: teal }"
-        : '<!doctype html><html lang="az"><title>Nümunə</title><template><i></i></template><main></main><button aria-label="Məlumat"></button><input value="fixture-private-value"></html>',
+        : '<!doctype html><html lang="az"><title>Nümunə</title><template><i></i></template><main></main><button aria-label="Məlumat"></button><input value="fixture-private-value"><section id="late-root"></section><p id="copy">Before copy</p><span id="label">Linked name</span><span id="hint">Useful description</span><button aria-label="Lower priority" aria-labelledby="label" aria-describedby="hint"></button><div role="grid" aria-rowcount="1000" aria-colcount="3"><div role="row" aria-rowindex="17"><span role="gridcell" aria-colindex="2">Cell</span></div></div></html>',
     );
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -65,6 +65,15 @@ test("built collector observes transient DOM, accessibility, open shadows, templ
     el.id = "temporary";
     document.body.append(el);
     queueMicrotask(() => el.remove());
+    const burst = document.createElement("aside");
+    burst.id = "synchronous-burst";
+    document.getElementById("copy")!.after(burst);
+    burst.remove();
+    document
+      .getElementById("late-root")!
+      .attachShadow({ mode: "open" }).innerHTML =
+      "<i>late-first</i><b>late-second</b>";
+    document.getElementById("copy")!.firstChild!.nodeValue = "Changed copy";
     await fetch("/asset.css");
     await fetch("/asset.css");
   });
@@ -77,11 +86,50 @@ test("built collector observes transient DOM, accessibility, open shadows, templ
       ),
     { timeout: 4000 },
   );
+  await t.waitFor(
+    () =>
+      assert(
+        events.some(
+          (e) =>
+            e.kind === "dom" &&
+            e.nodes.some(
+              (n) => n.zone === "shadow" && n.text === "late-second",
+            ),
+        ),
+      ),
+    { timeout: 4000 },
+  );
   const nodes = events.flatMap((e) => (e.kind === "dom" ? e.nodes : []));
   assert(nodes.some((n) => n.zone === "template" && n.tag === "i"));
   assert(nodes.some((n) => n.zone === "shadow" && n.tag === "kbd"));
   assert(nodes.some((n) => n.role === "button" && n.name === "Məlumat"));
+  assert(
+    nodes.some(
+      (n) =>
+        n.role === "button" &&
+        n.name === "Linked name" &&
+        n.description === "Useful description",
+    ),
+  );
+  assert(nodes.some((n) => n.text === "Changed copy"));
+  assert(nodes.some((n) => n.zone === "shadow" && n.text === "late-first"));
+  assert(
+    events.some(
+      (e) =>
+        e.kind === "surface" &&
+        e.area === "table" &&
+        e.meta.declaredRows === 1000 &&
+        e.meta.observedRows === 1,
+    ),
+  );
   const transient = nodes.find((n) => n.attributes.id === "temporary");
+  const burst = nodes.find((n) => n.attributes.id === "synchronous-burst");
+  assert(burst);
+  assert.equal(burst.parent, nodes.find((n) => n.tag === "body")?.id);
+  assert.equal(
+    burst.previous,
+    nodes.find((n) => n.attributes.id === "copy")?.id,
+  );
   assert(transient);
   assert(
     events.some(

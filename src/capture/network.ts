@@ -1,0 +1,519 @@
+import type { Protocol } from "devtools-protocol";
+import {
+  LIMITS,
+  type ArtifactPurpose,
+  type Evidence,
+  type HttpExchange,
+} from "../core/protocol";
+import { endpoint } from "../core/urls";
+
+export type CDPSend = <T = unknown>(
+  method: string,
+  params?: object,
+  target?: string,
+) => Promise<T>;
+export interface CaptureIO {
+  send: CDPSend;
+  allows(url: string): boolean;
+  emit(event: Evidence, document?: string, at?: number): Promise<void>;
+  save(
+    url: string,
+    mime: string,
+    bytes: Uint8Array<ArrayBuffer>,
+    purpose: ArtifactPurpose,
+    requestId: string,
+    label?: string,
+  ): Promise<string | null>;
+  loss(code: string, count?: number): Promise<void>;
+}
+type BodyState = HttpExchange["responseBodyState"];
+type Body = {
+  hash: string | null;
+  state: BodyState;
+  bytes: number | null;
+  encoding: "utf8" | "binary" | null;
+};
+type Request = {
+  id: string;
+  rawId: string;
+  target: string;
+  request: Protocol.Network.Request;
+  response?: Protocol.Network.Response;
+  frame: string;
+  type: string;
+  started: number;
+  timestamp: number;
+  initiator: string;
+  cached: boolean;
+  post: Promise<Body>;
+};
+const none = (state: BodyState): Body => ({
+  hash: null,
+  state,
+  bytes: null,
+  encoding: null,
+});
+export function decodeBody(
+  body: string,
+  base64: boolean,
+  limit = LIMITS.asset,
+): Uint8Array<ArrayBuffer> | null {
+  if (body.length > (base64 ? Math.ceil((limit * 4) / 3) + 4 : limit))
+    return null;
+  const bytes = base64
+    ? Uint8Array.from(atob(body), (c) => c.charCodeAt(0))
+    : new TextEncoder().encode(body);
+  return bytes.length <= limit ? bytes : null;
+}
+export function headerList(headers: Protocol.Network.Headers = {}) {
+  return Object.entries(headers)
+    .slice(0, 128)
+    .flatMap(([name, value]) =>
+      String(value)
+        .split("\n")
+        .map((v) => ({ name: name.slice(0, 256), value: v.slice(0, 8192) })),
+    )
+    .slice(0, 128);
+}
+function mime(headers: Protocol.Network.Headers = {}) {
+  return String(
+    Object.entries(headers).find(
+      ([k]) => k.toLowerCase() === "content-type",
+    )?.[1] ?? "application/octet-stream",
+  )
+    .split(";")[0]!
+    .trim()
+    .toLowerCase()
+    .slice(0, 120);
+}
+
+/** Correlates events synchronously; only reading and storing payloads is asynchronous. */
+export class NetworkCapture {
+  private pending = new Map<string, Request>();
+  private sockets = new Map<string, { url: string; id: string }>();
+  private tasks = new Set<Promise<void>>();
+  private closed = false;
+  private sequence = 0;
+  private readonly epoch = crypto.randomUUID();
+  constructor(private io: CaptureIO) {}
+  private key(target: string, id: string) {
+    return target + "\0" + id;
+  }
+  private track(task: Promise<void>) {
+    const guarded = task
+      .catch(() => this.io.loss("cdp-storage-error"))
+      .catch(() => {});
+    this.tasks.add(guarded);
+    void guarded.finally(() => this.tasks.delete(guarded));
+  }
+  private report(code: string) {
+    this.track(this.io.loss(code));
+  }
+  private async body(
+    request: Request,
+    data: string,
+    base64: boolean,
+    purpose: "request" | "response" | "stream",
+    contentType: string,
+    partial = false,
+  ): Promise<Body> {
+    const bytes = decodeBody(
+      data,
+      base64,
+      purpose === "stream" ? LIMITS.stream : LIMITS.asset,
+    );
+    if (!bytes) {
+      await this.io.loss("cdp-" + purpose + "-size");
+      return none("oversize");
+    }
+    const hash = await this.io.save(
+      request.request.url,
+      contentType,
+      bytes,
+      purpose,
+      request.id,
+    );
+    return {
+      hash,
+      state: hash
+        ? partial
+          ? "partial"
+          : bytes.length
+            ? "captured"
+            : "empty"
+        : "budget",
+      bytes: hash ? bytes.length : null,
+      encoding: hash ? (base64 ? "binary" : "utf8") : null,
+    };
+  }
+  private async post(request: Request): Promise<Body> {
+    const r = request.request;
+    const type = mime(r.headers);
+    const partial = type.startsWith("multipart/");
+    try {
+      if (
+        r.postDataEntries?.length &&
+        r.postDataEntries.every((e) => typeof e.bytes === "string")
+      ) {
+        const parts = r.postDataEntries.map((e) => decodeBody(e.bytes!, true));
+        const size = parts.reduce(
+          (n, p) => n + (p?.length ?? LIMITS.asset + 1),
+          0,
+        );
+        if (size > LIMITS.asset) {
+          await this.io.loss("cdp-request-size");
+          return none("oversize");
+        }
+        const bytes = new Uint8Array(size);
+        let at = 0;
+        for (const p of parts) {
+          bytes.set(p!, at);
+          at += p!.length;
+        }
+        const hash = await this.io.save(
+          r.url,
+          type,
+          bytes,
+          "request",
+          request.id,
+        );
+        return {
+          hash,
+          state: hash ? (partial ? "partial" : "captured") : "budget",
+          bytes: hash ? size : null,
+          encoding: hash ? "binary" : null,
+        };
+      }
+      if (typeof r.postData === "string")
+        return await this.body(
+          request,
+          r.postData,
+          false,
+          "request",
+          type,
+          partial,
+        );
+      if (!r.hasPostData) return none("empty");
+      const result =
+        await this.io.send<Protocol.Network.GetRequestPostDataResponse>(
+          "Network.getRequestPostData",
+          { requestId: request.rawId },
+          request.target,
+        );
+      return await this.body(
+        request,
+        result.postData,
+        result.base64Encoded ?? false,
+        "request",
+        type,
+        partial,
+      );
+    } catch {
+      await this.io.loss("cdp-request-body-unavailable");
+      return none("unavailable");
+    }
+  }
+  private finish(
+    r: Request,
+    requestId: string,
+    timestamp: number,
+    state: BodyState,
+    encoded: number | null,
+    error: string | null = null,
+  ) {
+    if (!this.io.allows(r.request.url)) return;
+    const saturated = this.tasks.size >= LIMITS.captureTasks;
+    if (saturated) {
+      state = "budget";
+      this.report("cdp-body-backpressure");
+    }
+    const finalState = state;
+    this.track(
+      (async () => {
+        let response = none(finalState);
+        const status = r.response?.status;
+        const noBody =
+          r.request.method === "HEAD" ||
+          status === 204 ||
+          status === 205 ||
+          status === 304;
+        if (finalState === "captured" && noBody) response = none("empty");
+        else if (finalState === "captured") {
+          try {
+            const result =
+              await this.io.send<Protocol.Network.GetResponseBodyResponse>(
+                "Network.getResponseBody",
+                { requestId },
+                r.target,
+              );
+            response = await this.body(
+              r,
+              result.body,
+              result.base64Encoded,
+              "response",
+              r.response?.mimeType || mime(r.response?.headers),
+            );
+          } catch {
+            response = none("unavailable");
+            await this.io.loss("cdp-response-body-unavailable");
+          }
+        }
+        const requestBody = await r.post;
+        const url = endpoint(r.request.url);
+        if (!url) return;
+        const timing: HttpExchange["timing"] = {};
+        for (const [k, v] of Object.entries(r.response?.timing ?? {}))
+          if (typeof v === "number" && Number.isFinite(v)) timing[k] = v;
+        if (r.response?.timing)
+          timing.startOffset = Math.max(
+            0,
+            (r.response.timing.requestTime - r.timestamp) * 1000,
+          );
+        await this.io.emit(
+          {
+            kind: "http",
+            requestId: r.id,
+            rawUrl: r.request.url,
+            url,
+            method: r.request.method.slice(0, 32),
+            resourceType: r.type.slice(0, 64),
+            frameId: r.frame,
+            requestHeaders: headerList(r.request.headers),
+            responseHeaders: headerList(r.response?.headers),
+            status: status ?? null,
+            statusText: (r.response?.statusText ?? "").slice(0, 240),
+            protocol: (r.response?.protocol ?? "unknown").slice(0, 40),
+            mime: (r.response?.mimeType || mime(r.response?.headers)).slice(
+              0,
+              120,
+            ),
+            requestBody: requestBody.hash,
+            responseBody: response.hash,
+            requestBodyEncoding: requestBody.encoding,
+            responseBodyEncoding: response.encoding,
+            requestBodyState: requestBody.state,
+            responseBodyState: response.state,
+            started: r.started,
+            duration: Math.max(0, (timestamp - r.timestamp) * 1000),
+            encoded,
+            decoded: response.bytes,
+            fromCache: r.cached || !!r.response?.fromDiskCache,
+            fromServiceWorker: !!r.response?.fromServiceWorker,
+            timing,
+            initiator: r.initiator,
+            error: error?.slice(0, 360) ?? null,
+          },
+          r.frame,
+          r.started + Math.max(0, (timestamp - r.timestamp) * 1000),
+        );
+      })(),
+    );
+  }
+  handle(method: string, raw: unknown, target = "") {
+    if (this.closed) return;
+    const p = raw as { requestId?: string };
+    const requestId = p.requestId ?? "";
+    const key = this.key(target, requestId);
+    if (method === "Network.requestWillBeSent") {
+      const p = raw as Protocol.Network.RequestWillBeSentEvent;
+      const previous = this.pending.get(key);
+      if (previous) {
+        this.pending.delete(key);
+        previous.response = p.redirectResponse;
+        this.finish(
+          previous,
+          requestId,
+          p.timestamp,
+          p.redirectResponse ? "redirect" : "unavailable",
+          null,
+        );
+      }
+      if (!this.io.allows(p.request.url) || p.request.url.length > 8192) return;
+      if (this.pending.size >= LIMITS.requests) {
+        this.report("cdp-request-limit");
+        return;
+      }
+      const r: Request = {
+        id: `${this.epoch}:${++this.sequence}:${requestId}`.slice(0, 240),
+        rawId: requestId,
+        target,
+        request: p.request,
+        frame: (p.frameId ?? "").slice(0, 120),
+        type: p.type ?? "Other",
+        started: p.wallTime * 1000,
+        timestamp: p.timestamp,
+        initiator: JSON.stringify(p.initiator).slice(0, 8192),
+        cached: false,
+        post: Promise.resolve(none("empty")),
+      };
+      this.pending.set(key, r);
+      if (
+        r.request.hasPostData ||
+        r.request.postData !== undefined ||
+        r.request.postDataEntries?.length
+      ) {
+        if (this.tasks.size < LIMITS.captureTasks) {
+          r.post = this.post(r);
+          this.track(r.post.then(() => {}));
+        } else {
+          r.post = Promise.resolve(none("budget"));
+          this.report("cdp-body-backpressure");
+        }
+      }
+      return;
+    }
+    const r = this.pending.get(key);
+    if (method === "Network.responseReceived" && r) {
+      r.response = (raw as Protocol.Network.ResponseReceivedEvent).response;
+      return;
+    }
+    if (method === "Network.requestServedFromCache" && r) {
+      r.cached = true;
+      return;
+    }
+    if (
+      (method === "Network.loadingFinished" ||
+        method === "Network.loadingFailed") &&
+      r
+    ) {
+      this.pending.delete(key);
+      const p = raw as Protocol.Network.LoadingFinishedEvent &
+        Partial<Protocol.Network.LoadingFailedEvent>;
+      this.finish(
+        r,
+        requestId,
+        p.timestamp,
+        p.errorText ? "failed" : "captured",
+        p.encodedDataLength ?? null,
+        p.errorText ?? null,
+      );
+      return;
+    }
+    if (method === "Network.webSocketCreated") {
+      const p = raw as Protocol.Network.WebSocketCreatedEvent;
+      if (!this.io.allows(p.url) || p.url.length > 8192) return;
+      if (this.sockets.size >= LIMITS.requests) {
+        this.report("cdp-socket-limit");
+        return;
+      }
+      this.sockets.set(key, {
+        url: p.url,
+        id: `${this.epoch}:ws:${++this.sequence}`,
+      });
+    }
+    const socket = this.sockets.get(key);
+    const sse = method === "Network.eventSourceMessageReceived" && r;
+    if (!socket && !sse) return;
+    if (method === "Network.webSocketClosed") this.sockets.delete(key);
+    const url = socket?.url ?? r!.request.url;
+    const u = endpoint(url);
+    if (!u) return;
+    const frame = (raw as Protocol.Network.WebSocketFrameReceivedEvent)
+      .response;
+    const sseData = raw as Protocol.Network.EventSourceMessageReceivedEvent;
+    const message =
+      method === "Network.eventSourceMessageReceived" ||
+      method === "Network.webSocketFrameReceived" ||
+      method === "Network.webSocketFrameSent";
+    if (
+      !message &&
+      ![
+        "Network.webSocketCreated",
+        "Network.webSocketClosed",
+        "Network.webSocketFrameError",
+      ].includes(method)
+    )
+      return;
+    const id = socket?.id ?? r!.id;
+    const data = message ? (sse ? sseData.data : frame.payloadData) : "";
+    const at = Date.now();
+    const sequence = ++this.sequence;
+    if (this.tasks.size >= LIMITS.captureTasks) {
+      this.report("cdp-stream-backpressure");
+      return;
+    }
+    this.track(
+      (async () => {
+        const bytes = message
+          ? decodeBody(data, !sse && frame.opcode !== 1, LIMITS.stream)
+          : new Uint8Array();
+        if (!bytes) await this.io.loss("cdp-stream-size");
+        const hash =
+          bytes && message
+            ? await this.io.save(
+                url,
+                !sse && frame.opcode !== 1
+                  ? "application/octet-stream"
+                  : "text/plain",
+                bytes,
+                "stream",
+                id,
+              )
+            : null;
+        await this.io.emit(
+          {
+            kind: "stream",
+            requestId: id,
+            transport: sse ? "eventsource" : "websocket",
+            action: message
+              ? "message"
+              : method.endsWith("Created")
+                ? "open"
+                : method.endsWith("Closed")
+                  ? "close"
+                  : "error",
+            direction: message
+              ? method.endsWith("Sent")
+                ? "sent"
+                : "received"
+              : "none",
+            url: u,
+            rawUrl: url,
+            opcode: frame?.opcode ?? null,
+            name: sse ? sseData.eventName.slice(0, 240) : "",
+            eventId: sse ? sseData.eventId.slice(0, 240) : "",
+            body: hash,
+            bytes: bytes?.length ?? data.length,
+            complete: !message || !!hash,
+            sequence,
+          },
+          r?.frame,
+          at,
+        );
+      })(),
+    );
+  }
+  async stop() {
+    this.closed = true;
+    const pending = [...this.pending.values()];
+    this.pending.clear();
+    this.sockets.clear();
+    if (pending.length)
+      this.track(this.io.loss("cdp-request-unfinished", pending.length));
+    for (const r of pending)
+      this.finish(
+        r,
+        "",
+        r.timestamp + Math.max(0, Date.now() - r.started) / 1000,
+        "pending",
+        null,
+      );
+    while (this.tasks.size) await Promise.allSettled([...this.tasks]);
+  }
+  detach(target: string) {
+    for (const [key, r] of this.pending)
+      if (r.target === target) {
+        this.pending.delete(key);
+        this.finish(
+          r,
+          r.rawId,
+          r.timestamp + Math.max(0, Date.now() - r.started) / 1000,
+          "unavailable",
+          null,
+          "Frame target detached",
+        );
+      }
+    for (const key of this.sockets.keys())
+      if (key.startsWith(target + "\0")) this.sockets.delete(key);
+  }
+}

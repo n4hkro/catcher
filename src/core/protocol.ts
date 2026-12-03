@@ -8,8 +8,18 @@ export const LIMITS = {
   queue: 2_048,
   batch: 24,
   asset: 8 * 1024 * 1024,
+  pageArchive: 64 * 1024 * 1024,
+  screenshot: 16 * 1024 * 1024,
   totalAssets: 128 * 1024 * 1024,
   files: 1_000,
+  requests: 2_048,
+  captureTasks: 64,
+  stream: 1024 * 1024,
+  storageBytes: 4 * 1024 * 1024,
+  storageValue: 1024 * 1024,
+  storageRecords: 5_000,
+  cacheEntries: 1_000,
+  resourceEntries: 1_000,
 } as const;
 const text = (max = 240) => v.pipe(v.string(), v.maxLength(max));
 const num = v.pipe(v.number(), v.finite());
@@ -21,6 +31,37 @@ const props = v.pipe(
   v.check((o) => Object.keys(o).length <= 40),
 );
 const shortList = v.pipe(v.array(text(80)), v.maxLength(48));
+const hash = maybe(text(64));
+const headers = v.pipe(
+  v.array(v.strictObject({ name: text(256), value: text(8192) })),
+  v.maxLength(128),
+);
+const bodyState = v.picklist([
+  "captured",
+  "empty",
+  "unavailable",
+  "oversize",
+  "budget",
+  "redirect",
+  "failed",
+  "pending",
+  "partial",
+]);
+export const artifactPurposes = [
+  "resource",
+  "request",
+  "response",
+  "cache-response",
+  "stream",
+  "dom",
+  "accessibility",
+  "stylesheet",
+  "script",
+  "storage",
+  "console",
+  "mhtml",
+  "screenshot",
+] as const;
 export const endpointSchema = v.strictObject({
   origin: text(300),
   path: text(600),
@@ -39,6 +80,9 @@ export const nodeSchema = v.strictObject({
   attributes: props,
   state: props,
   link: maybe(endpointSchema),
+  previous: v.optional(maybe(id)),
+  text: v.optional(maybe(text(360))),
+  description: v.optional(maybe(text(360))),
 });
 export type InventoryNode = v.InferOutput<typeof nodeSchema>;
 export const areas = [
@@ -153,8 +197,63 @@ export const evidenceSchema = v.variant("kind", [
     hash: text(64),
     mime: text(120),
     bytes: id,
+    rawUrl: v.optional(text(8192)),
+    purpose: v.optional(v.picklist(artifactPurposes)),
+    requestId: v.optional(text(240)),
+    label: v.optional(text(240)),
   }),
-  v.strictObject({ kind: v.literal("diagnostic"), code: text(80), count: id }),
+  v.strictObject({
+    kind: v.literal("http"),
+    requestId: text(240),
+    url: endpointSchema,
+    rawUrl: text(8192),
+    method: text(32),
+    resourceType: text(64),
+    frameId: text(120),
+    requestHeaders: headers,
+    responseHeaders: headers,
+    status: maybe(num),
+    statusText: text(240),
+    protocol: text(40),
+    mime: text(120),
+    requestBody: hash,
+    responseBody: hash,
+    requestBodyEncoding: v.optional(maybe(v.picklist(["utf8", "binary"]))),
+    responseBodyEncoding: v.optional(maybe(v.picklist(["utf8", "binary"]))),
+    requestBodyState: bodyState,
+    responseBodyState: bodyState,
+    started: num,
+    duration: num,
+    encoded: maybe(num),
+    decoded: maybe(num),
+    fromCache: v.boolean(),
+    fromServiceWorker: v.boolean(),
+    timing: props,
+    initiator: text(8192),
+    error: maybe(text(360)),
+  }),
+  v.strictObject({
+    kind: v.literal("stream"),
+    requestId: text(240),
+    transport: v.picklist(["websocket", "eventsource"]),
+    action: v.picklist(["open", "message", "close", "error"]),
+    direction: v.picklist(["sent", "received", "none"]),
+    url: endpointSchema,
+    rawUrl: text(8192),
+    opcode: maybe(num),
+    name: text(240),
+    eventId: text(240),
+    body: hash,
+    bytes: id,
+    complete: v.boolean(),
+    sequence: id,
+  }),
+  v.strictObject({
+    kind: v.literal("diagnostic"),
+    code: text(80),
+    count: id,
+    detail: v.optional(text(360)),
+  }),
 ]);
 export type Evidence = v.InferOutput<typeof evidenceSchema>;
 export type Props = InventoryNode["attributes"];
@@ -168,7 +267,11 @@ export type Source =
   | "webRequest"
   | "webNavigation"
   | "devtools"
+  | "debugger"
   | "extension";
+export type HttpExchange = Extract<Evidence, { kind: "http" }>;
+export type StreamMessage = Extract<Evidence, { kind: "stream" }>;
+export type ArtifactPurpose = (typeof artifactPurposes)[number];
 export interface SourceContext {
   source: Source;
   frame: number;
@@ -188,6 +291,7 @@ export interface Session {
   ended: number | null;
   status: "active" | "stopping" | "completed";
   staticContent: boolean;
+  deepCapture?: boolean;
   count: number;
   assetBytes: number;
   assetCount: number;
@@ -224,6 +328,7 @@ export const adminMessage = v.variant("type", [
     tab: id,
     origin: text(300),
     staticContent: v.boolean(),
+    deepCapture: v.optional(v.boolean(), false),
   }),
   v.strictObject({
     type: v.literal("allow"),

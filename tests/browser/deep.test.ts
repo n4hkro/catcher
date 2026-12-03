@@ -1,0 +1,487 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import type { Evidence } from "../../src/core/protocol";
+import { ZipReader, Uint8ArrayReader, TextWriter } from "@zip.js/zip.js";
+
+test(
+  "MV3 deep capture records real API versions, binary, redirects, closed shadow content, storage and named live messages",
+  { timeout: 90000 },
+  async (t) => {
+    const dir = await mkdtemp(path.join(tmpdir(), "catcher-deep-"));
+    const ext = path.join(dir, "extension");
+    await cp(".output/chrome-mv3", ext, { recursive: true });
+    const manifestPath = path.join(ext, "manifest.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    await writeFile(
+      manifestPath,
+      JSON.stringify({ ...manifest, host_permissions: ["http://127.0.0.1/*"] }),
+    );
+    let preloadedRequests = 0;
+    let cacheRequests = 0;
+    const server = createServer(async (req, res) => {
+      const url = new URL(req.url!, "http://fixture");
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      if (url.pathname === "/preloaded.png") {
+        preloadedRequests++;
+        res.setHeader("Content-Type", "image/png");
+        res.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/3sAAAAASUVORK5CYII=", "base64"));
+        return;
+      }
+      if (url.pathname.startsWith("/cached/")) { cacheRequests++; res.end("unexpected-refetch"); return; }
+      if (url.pathname === "/worker.js") {
+        res.setHeader("Content-Type", "application/javascript");
+        res.end('self.onmessage=async()=>{postMessage(await(await fetch("/api?v=worker")).text())}');
+        return;
+      }
+      if (url.pathname === "/api") {
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Content-Encoding", "gzip");
+        res.end(
+          gzipSync(JSON.stringify({ version: url.searchParams.get("v") })),
+        );
+        return;
+      }
+      if (url.pathname === "/echo") {
+        const chunks = [];
+        for await (const part of req) chunks.push(part);
+        res.setHeader("Content-Type", "application/json");
+        res.end(Buffer.concat(chunks));
+        return;
+      }
+      if (url.pathname === "/binary") {
+        res.setHeader("Content-Type", "application/octet-stream");
+        res.end(Buffer.from([0, 255, 128, 10]));
+        return;
+      }
+      if (url.pathname === "/redirect") {
+        res.writeHead(302, { Location: "/api?v=redirect" });
+        res.end();
+        return;
+      }
+      if (url.pathname === "/events") {
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-store",
+        });
+        res.write("event: named-update\nid: live-42\ndata: live-data\n\n");
+        return;
+      }
+      if (url.pathname === "/forbidden") {
+        res.end("forbidden-network-body-sentinel");
+        return;
+      }
+      if (url.pathname === "/foreign-frame") {
+        res.setHeader("Content-Type", "text/html");
+        res.end("<p>forbidden-frame-string-sentinel</p>");
+        return;
+      }
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Set-Cookie", "deep-fixture-cookie=cookie-value; Path=/; HttpOnly; SameSite=Lax");
+      res.end(
+        '<!doctype html><title>Deep fixture</title><style>p{color:teal}</style><img src="/preloaded.png"><p>full-page-text-fixture</p><main id="closed"></main><section id="late"></section><script>document.getElementById("closed").attachShadow({mode:"closed"}).innerHTML="<b>closed-shadow-fixture</b>";localStorage.setItem("deep-fixture","stored-value-fixture");console.log("console-fixture");</script>',
+      );
+    });
+    const connections = new Set<import("node:net").Socket>();
+    server.on("connection", (socket) => {
+      connections.add(socket);
+      socket.on("close", () => connections.delete(socket));
+    });
+    server.on("upgrade", (req, socket) => {
+      const accept = createHash("sha1")
+        .update(
+          req.headers["sec-websocket-key"] +
+            "258EAFA5-E914-47DA-95CA-C5AB0DC85B11",
+        )
+        .digest("base64");
+      socket.write(
+        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " +
+          accept +
+          "\r\n\r\n",
+      );
+      socket.on("data", () => {
+        socket.write(Buffer.from([0x81, 7, ...Buffer.from("ws-data")]));
+      });
+      socket.on("error", () => {});
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    t.after(() => {
+      for (const socket of connections) socket.destroy();
+      server.close();
+    });
+    const addr = server.address();
+    assert(addr && typeof addr === "object");
+    const origin = "http://127.0.0.1:" + addr.port;
+    const ctx = await chromium.launchPersistentContext(
+      path.join(dir, "profile"),
+      {
+        headless: true,
+        executablePath:
+          process.env.CHROMIUM_EXECUTABLE ?? chromium.executablePath(),
+        args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext],
+        ignoreDefaultArgs: ["--disable-extensions"],
+      },
+    );
+    t.after(() => ctx.close());
+    t.after(() =>
+      rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }),
+    );
+    const sw =
+      ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+    const workerUrl = new URL(sw.url());
+    const page = await ctx.newPage();
+    await page.goto(origin);
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("deep-fixture-data", 1);
+        request.onupgradeneeded = () => {
+          const store = request.result.createObjectStore("records", { keyPath: "id" });
+          store.createIndex("name", "name", { unique: true });
+          request.result.createObjectStore("empty");
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("records", "readwrite");
+        const value: Record<string, unknown> = { id: 1, name: "idb-record-fixture",
+          date: new Date("2026-12-03T00:00:00Z"), bytes: new Uint8Array([0, 255, 128]),
+          blob: new Blob([new Uint8Array([9, 0, 255])], { type: "application/octet-stream" }),
+          bigint: 9007199254740993n, map: new Map([["key", "map-value"]]), set: new Set([1, 2]) };
+        value.self = value;
+        tx.objectStore("records").put(value);
+        tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      const cache = await caches.open("deep-fixture-cache");
+      for (let i = 0; i < 105; i++)
+        await cache.put("/cached/" + i, new Response(new Uint8Array([i, 0, 255]), {
+          headers: { "Content-Type": "application/octet-stream" },
+        }));
+    });
+    const panel = await ctx.newPage();
+    await panel.goto(
+      workerUrl.protocol + "//" + workerUrl.host + "/popup.html",
+    );
+    const session = await panel.evaluate(async (origin) => {
+      const tab = (await chrome.tabs.query({})).find(
+        (t) => t.url === origin + "/",
+      );
+      const r = await chrome.runtime.sendMessage({
+        type: "start",
+        origin,
+        tab: tab!.id,
+        staticContent: false,
+        deepCapture: true,
+      });
+      if (!r.ok) throw Error(r.error);
+      return r.value.id as string;
+    }, origin);
+    // The first renderer snapshot recovers the already loaded image; it must
+    // not refetch it or manufacture an historical HTTP exchange.
+    const initialSnapshot = await panel.evaluate(
+      (session) => chrome.runtime.sendMessage({ type: "snapshot", session }), session,
+    );
+    assert.equal(initialSnapshot.ok, true, initialSnapshot.error);
+    assert.equal(preloadedRequests, 1);
+    assert.equal(cacheRequests, 0);
+    await page.reload();
+    assert.equal(
+      (
+        await panel.evaluate(
+          (session) =>
+            chrome.runtime.sendMessage({ type: "snapshot", session }),
+          session,
+        )
+      ).ok,
+      true,
+    );
+    await page.evaluate(async (origin) => {
+      await (await fetch("/api?v=one")).text();
+      await (await fetch("/api?v=two")).text();
+      await (
+        await fetch("/echo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: '{"echo":"body"}',
+        })
+      ).text();
+      await (await fetch("/binary")).arrayBuffer();
+      await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+      await (await fetch("/redirect")).text();
+      await new Promise<void>((resolve, reject) => {
+        const worker = new Worker("/worker.js");
+        worker.onerror = () => reject(Error("dedicated worker failed"));
+        worker.onmessage = () => { (window as Window & { fixtureWorker?: Worker }).fixtureWorker = worker; resolve(); };
+        worker.postMessage("start");
+      });
+      await (
+        await fetch(origin.replace("127.0.0.1", "localhost") + "/forbidden")
+      ).text();
+      const frame = document.createElement("iframe");
+      const loaded = new Promise<void>((resolve) => {
+        frame.onload = () => resolve();
+      });
+      frame.src = origin.replace("127.0.0.1", "localhost") + "/foreign-frame";
+      document.body.append(frame);
+      await loaded;
+      document
+        .getElementById("late")!
+        .attachShadow({ mode: "open" }).innerHTML =
+        "<i>late-first</i><b>late-second</b>";
+      await new Promise<void>((resolve, reject) => {
+        const source = new EventSource("/events");
+        source.onerror = () => reject(Error("SSE failed"));
+        source.addEventListener("named-update", () => {
+          source.close();
+          resolve();
+        });
+      });
+      await new Promise<void>((resolve, reject) => {
+        const socket = new WebSocket(origin.replace("http", "ws") + "/socket");
+        socket.onerror = () => reject(Error("WS failed"));
+        socket.onopen = () => socket.send("outgoing-data");
+        socket.onmessage = () => {
+          socket.onmessage = null;
+          socket.close();
+          resolve();
+        };
+      });
+    }, origin);
+    await page.waitForFunction(
+      () => !!document.getElementById("late")?.shadowRoot?.lastElementChild,
+    );
+    await page.bringToFront();
+    const result = await panel.evaluate(
+      (session) => chrome.runtime.sendMessage({ type: "stop", session }),
+      session,
+    );
+    assert.equal(result.ok, true, result.error);
+    const data = await panel.evaluate(async (session) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const r = indexedDB.open("raw-capture-inventory-v2");
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+      const rows = await new Promise<unknown[]>((resolve, reject) => {
+        const r = db
+          .transaction("events")
+          .objectStore("events")
+          .index("session")
+          .getAll(session);
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+      const files = await new Promise<
+        Array<{ hash: string; mime: string; data: Blob }>
+      >((resolve, reject) => {
+        const r = db
+          .transaction("assets")
+          .objectStore("assets")
+          .index("session")
+          .getAll(session);
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+      const assets = [];
+      for (const file of files)
+        assets.push({
+          hash: file.hash,
+          mime: file.mime,
+          bytes: [...new Uint8Array(await file.data.arrayBuffer())],
+          text: file.mime === "application/json" ? await file.data.text() : "",
+        });
+      db.close();
+      return { rows, assets };
+    }, session);
+    const rows = data.rows as Array<{ event: Evidence }>;
+    const http = rows.map((r) => r.event).filter((e) => e.kind === "http");
+    for (const version of ["one", "two", "redirect", "worker"]) {
+      const e = http.find((e) => e.rawUrl.endsWith("v=" + version));
+      assert(e, JSON.stringify(result.value.losses));
+      const body = data.assets.find((a) => a.hash === e.responseBody);
+      assert(body);
+      assert.equal(body.text, JSON.stringify({ version }));
+    }
+    const post = http.find((e) => e.method === "POST");
+    assert(post?.requestBody);
+    const binary = http.find((e) => e.rawUrl.endsWith("/binary"));
+    assert(binary?.responseBody);
+    assert.deepEqual(
+      data.assets.find((a) => a.hash === binary.responseBody)!.bytes,
+      [0, 255, 128, 10],
+    );
+    assert(http.some((e) => e.status === 302));
+    assert(
+      rows.some(
+        (r) =>
+          r.event.kind === "stream" &&
+          r.event.name === "named-update" &&
+          r.event.eventId === "live-42" &&
+          r.event.complete,
+      ),
+    );
+    const storage = rows.map((r) => r.event).filter(
+      (e): e is Extract<Evidence, { kind: "asset" }> => e.kind === "asset" && e.purpose === "storage",
+    ).map((e) => JSON.parse(data.assets.find((a) => a.hash === e.hash)!.text));
+    const pageState = storage.find((s) => s.format === "CATCHER_PAGE_STATE_V1" && s.records === 1);
+    assert(pageState, JSON.stringify(result.value.losses));
+    const database = pageState.databases.find((d: { name: string }) => d.name === "deep-fixture-data");
+    const store = database.stores.find((s: { name: string }) => s.name === "records");
+    assert.equal(store.count, 1);
+    assert.equal(store.complete, true);
+    assert.equal(store.indexes[0].unique, true);
+    const encoded = JSON.stringify(store.records[0].value);
+    for (const expected of ["idb-record-fixture", "9007199254740993", '"$type":"Date"', '"$type":"Map"', '"$ref":0', '"base64":"AP+A"', '"base64":"CQD/"'])
+      assert(encoded.includes(expected), expected + " missing from " + encoded);
+    const cacheState = storage.find((s) => s.format === "CATCHER_CACHE_STATE_V1" && s.cacheEntries.some((c: { count: number }) => c.count === 105));
+    assert(cacheState, JSON.stringify(result.value.losses));
+    const cache = cacheState.cacheEntries.find((c: { count: number }) => c.count === 105);
+    assert.equal(cache.entries.length, 105);
+    assert.equal(cache.complete, true);
+    for (const entry of cache.entries) {
+      assert.equal(entry.bodyState, "captured");
+      const i = Number(new URL(entry.requestURL).pathname.split("/").pop());
+      assert.deepEqual(data.assets.find((a) => a.hash === entry.body)!.bytes, [i, 0, 255]);
+    }
+    assert.equal(cacheRequests, 0);
+    assert(storage.some((s) => s.format === "CATCHER_COOKIE_STATE_V1" && s.cookies.some(
+      (cookie: { name: string; value: string; httpOnly: boolean }) => cookie.name === "deep-fixture-cookie" && cookie.value === "cookie-value" && cookie.httpOnly,
+    )));
+    assert(rows.some((r) => r.event.kind === "asset" && r.event.purpose === "script" && r.event.mime === "application/wasm" &&
+      data.assets.some((a) => a.hash === (r.event as { hash: string }).hash && a.bytes.join(",") === "0,97,115,109,1,0,0,0")));
+    assert(rows.some((r) => r.event.kind === "asset" && r.event.purpose === "resource" && r.event.rawUrl?.endsWith("/preloaded.png")));
+    assert(
+      rows.some(
+        (r) =>
+          r.event.kind === "stream" &&
+          r.event.transport === "websocket" &&
+          r.event.direction === "sent" &&
+          r.event.complete,
+      ),
+    );
+    assert(
+      rows.some(
+        (r) =>
+          r.event.kind === "stream" &&
+          r.event.transport === "websocket" &&
+          r.event.direction === "received" &&
+          r.event.complete,
+      ),
+    );
+    const snapshots = rows
+      .map((r) => r.event)
+      .filter(
+        (e): e is Extract<Evidence, { kind: "asset" }> =>
+          e.kind === "asset" && e.purpose === "dom",
+      );
+    const snapshotText = snapshots
+      .map((e) => data.assets.find((a) => a.hash === e.hash)?.text ?? "")
+      .join("\n");
+    assert(snapshotText.includes("closed-shadow-fixture"));
+    assert(snapshotText.includes("full-page-text-fixture"));
+    assert(!snapshotText.includes("forbidden-frame-string-sentinel"));
+    assert(
+      !data.assets.some((a) =>
+        a.text.includes("forbidden-network-body-sentinel"),
+      ),
+    );
+    assert(
+      rows.some(
+        (r) =>
+          r.event.kind === "asset" &&
+          r.event.purpose === "storage" &&
+          data.assets.some(
+            (a) =>
+              a.hash === (r.event as { hash: string }).hash &&
+              a.text.includes("stored-value-fixture"),
+          ),
+      ),
+    );
+    assert(
+      rows.some((r) => r.event.kind === "asset" && r.event.purpose === "mhtml"),
+    );
+    assert(
+      rows.some(
+        (r) => r.event.kind === "asset" && r.event.purpose === "screenshot",
+      ),
+    );
+    const exportPage = await ctx.newPage();
+    await exportPage.goto(
+      workerUrl.protocol +
+        "//" +
+        workerUrl.host +
+        "/export.html?session=" +
+        session +
+        "&format=zip",
+    );
+    await exportPage.evaluate(() =>
+      Object.defineProperty(window, "showSaveFilePicker", {
+        value: undefined,
+        configurable: true,
+      }),
+    );
+    const downloadPromise = exportPage.waitForEvent("download", {
+      timeout: 15000,
+    });
+    await exportPage.locator("button").click();
+    const download = await downloadPromise.catch(async (error) => {
+      throw Error(
+        String(error) +
+          "\n" +
+          (await exportPage.locator("#status").innerText()),
+      );
+    });
+    const saved = path.join(dir, "capture.zip");
+    await download.saveAs(saved);
+    const zip = new ZipReader(
+      new Uint8ArrayReader(new Uint8Array(await readFile(saved))),
+    );
+    const entries = await zip.getEntries();
+    const harFile = entries.find((e) => e.filename === "network.har");
+    const coverageFile = entries.find((e) => e.filename === "coverage.json");
+    assert(
+      harFile && !harFile.directory && coverageFile && !coverageFile.directory,
+    );
+    const har = JSON.parse(await harFile.getData(new TextWriter()));
+    assert(
+      har.log.entries.some(
+        (e: {
+          request: { url: string };
+          response: { content: { text?: string } };
+        }) =>
+          e.request.url.endsWith("v=one") &&
+          e.response.content.text === '{"version":"one"}',
+      ),
+    );
+    const coverage = JSON.parse(await coverageFile.getData(new TextWriter()));
+    assert.equal(coverage.network.exchanges, http.length);
+    assert(entries.some((e) => e.filename.endsWith(".mhtml")));
+    assert(entries.some((e) => e.filename.startsWith("storage/")));
+    const siteManifest = entries.find((e) => e.filename === "site/manifest.jsonl");
+    assert(siteManifest && !siteManifest.directory);
+    const site = (await siteManifest.getData(new TextWriter())).trim().split("\n").map((line) => JSON.parse(line));
+    for (const version of ["one", "two"]) {
+      const file = site.find((e) => e.rawUrl?.endsWith("v=" + version));
+      assert(file);
+      const entry = entries.find((e) => e.filename === file.file);
+      assert(entry && !entry.directory);
+      assert.equal(await entry.getData(new TextWriter()), JSON.stringify({ version }));
+    }
+    await zip.close();
+    console.log("Deep capture", {
+      chromium: ctx.browser()?.version(),
+      exchanges: http.length,
+      artifacts: data.assets.length,
+      losses: result.value.losses,
+    });
+  },
+);

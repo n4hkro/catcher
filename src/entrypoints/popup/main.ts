@@ -3,7 +3,11 @@ import { webOrigin, permissionPattern } from "../../core/urls";
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 const select = $<HTMLSelectElement>("sessions");
-let state: { active?: Session; sessions: Session[] } = { sessions: [] },
+let state: {
+    active?: Session;
+    sessions: Session[];
+    observedOrigins?: string[];
+  } = { sessions: [] },
   tab: chrome.tabs.Tab | undefined;
 const current = () => state.sessions.find((s) => s.id === select.value);
 function show() {
@@ -38,6 +42,11 @@ async function refresh() {
   $<HTMLButtonElement>("start").disabled = Boolean(state.active);
   for (const id of ["snap", "stop", "allow"])
     $<HTMLButtonElement>(id).disabled = !state.active;
+  $("detected").textContent =
+    (state.observedOrigins ?? []).join(" · ") ||
+    "Əlavə origin müşahidə edilməyib.";
+  $<HTMLButtonElement>("allow-detected").disabled =
+    !state.active || !state.observedOrigins?.length;
   show();
 }
 function click(id: string, fn: () => Promise<void>) {
@@ -61,6 +70,7 @@ click("start", async () => {
       origin,
       tab: tab.id,
       staticContent: $<HTMLInputElement>("static").checked,
+      deepCapture: $<HTMLInputElement>("deep").checked,
     });
 });
 click("allow", async () => {
@@ -72,6 +82,20 @@ click("allow", async () => {
     (await chrome.permissions.request({ origins: [permissionPattern(origin)] }))
   )
     await command({ type: "allow", session: state.active.id, origin });
+});
+click("allow-detected", async () => {
+  const origins = state.observedOrigins ?? [];
+  if (!state.active || !origins.length) return;
+  if (
+    await chrome.permissions.request({
+      origins: [...new Set(origins.map(permissionPattern))],
+    })
+  ) {
+    for (const origin of origins)
+      await command({ type: "allow", session: state.active.id, origin });
+    $("status").textContent =
+      "Əlavə originlər aktivdir. Onların ilkin resurslarını toplamaq üçün səhifəni yeniləyin.";
+  }
 });
 click("snap", async () => {
   if (state.active)
@@ -95,6 +119,7 @@ for (const kind of ["json", "zip"] as const)
     await chrome.tabs.create({ url: url.href });
   });
 select.onchange = show;
+click("refresh", async () => {});
 async function init() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   await refresh();

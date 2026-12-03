@@ -43,6 +43,15 @@
   <body>
     <h1>Raw Capture</h1>
     <label
+      ><input id="deep" type="checkbox" checked />Dərin toplama: səhifə, kod,
+      API cavabları və canlı mesajlar</label
+    >
+    <p>
+      Dərin rejim səhifədəki mətn və forma dəyərlərini, sorğu məzmunlarını və
+      sayt yaddaşını və cookie-ləri də saxlayır. Tam şəbəkə tarixçəsi üçün
+      sessiya başladıqdan sonra səhifəni yeniləyin və lazım olan bölmələri açın.
+    </p>
+    <label
       ><input id="static" type="checkbox" />DevTools açıq olanda statik
       resursları saxla</label
     ><button id="start">Başlat</button><button id="snap">Snapshot</button
@@ -52,9 +61,11 @@
         id="origin"
         placeholder="https://cdn.example" /></label
     ><button id="allow">İcazə ver</button>
+    <p id="detected"></p>
+    <button id="allow-detected">Aşkarlanan originlərə icazə ver</button>
     <label>Sessiyalar<select id="sessions"></select></label
     ><button id="json">JSON</button><button id="zip">ZIP</button
-    ><button id="delete">Sil</button>
+    ><button id="delete">Sil</button><button id="refresh">Yenilə</button>
     <p id="stats"></p>
     <p id="status" role="status"></p>
     <script type="module" src="./main.ts"></script>

@@ -52,7 +52,7 @@ export function summarize(doc: Record<string, unknown>) {
           });
       }
     }
-    if (["network", "browser-network-event"].includes(kind)) {
+    if (["network", "browser-network-event", "http"].includes(kind)) {
       const request = object(e.request),
         url = object(e.url ?? request.url);
       network.push({
@@ -64,6 +64,9 @@ export function summarize(doc: Record<string, unknown>) {
         path: url.path,
         origin: url.origin,
         status: e.status ?? e.statusCode,
+        responseBody: e.responseBody ?? null,
+        requestBody: e.requestBody ?? null,
+        bodyState: e.responseBodyState ?? "not-captured",
       });
     }
     if (kind === "interaction" || kind === "user-interaction") {
