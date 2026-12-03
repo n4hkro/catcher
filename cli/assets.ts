@@ -114,16 +114,40 @@ export async function inspect(
       ast = css.parse(text()),
       urls = new Set<string>(),
       rules = new Set<string>(),
-      properties = new Set<string>();
+      properties = new Set<string>(),
+      selectors = new Set<string>(),
+      colors = new Set<string>(),
+      fonts = new Set<string>();
     css.walk(ast, (n) => {
       if (n.type === "Url") urls.add(n.value);
       if (n.type === "Atrule") rules.add(n.name);
-      if (n.type === "Declaration") properties.add(n.property);
+      if (n.type === "Rule") {
+        const selector = css.generate(n.prelude).trim();
+        if (selector && selectors.size < 10000) selectors.add(selector);
+      }
+      if (n.type === "Declaration") {
+        properties.add(n.property);
+        const value = css.generate(n.value);
+        if (/(?:color|fill|stroke|shadow)/i.test(n.property)) {
+          for (const match of value.matchAll(
+            /(?:#[\da-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\))/gi,
+          ))
+            if (colors.size < 10000) colors.add(match[0]!);
+        }
+        if (/font(?:-family)?$/i.test(n.property))
+          for (const family of value.split(",")) {
+            const name = family.trim().replace(/^(["']).*\1$/, "");
+            if (name && fonts.size < 1000) fonts.add(name);
+          }
+      }
     });
     return {
       urls: [...urls],
       atRules: [...rules],
       properties: [...properties],
+      selectors: [...selectors],
+      colors: [...colors],
+      fontFamilies: [...fonts],
     };
   }
   if (["html", "htm", "svg", "xml"].includes(ext)) {
@@ -142,12 +166,60 @@ export async function inspect(
         ext === "html" || ext === "htm"
           ? new Readability(d.cloneNode(true) as Document).parse()
           : null;
+      const metadata = Object.fromEntries(
+        Array.from(d.querySelectorAll("meta[name],meta[property]"))
+          .slice(0, 500)
+          .map((e) => [
+            e.getAttribute("name") ?? e.getAttribute("property"),
+            brief(e.getAttribute("content"), 1000),
+          ])
+          .filter(([key]) => !!key),
+      );
+      const structuredData = Array.from(
+        d.querySelectorAll('script[type="application/ld+json"]'),
+      )
+        .slice(0, 100)
+        .flatMap((e) => {
+          try {
+            const value: unknown = JSON.parse(e.textContent ?? "");
+            return (Array.isArray(value) ? value : [value]).slice(0, 100);
+          } catch {
+            return [];
+          }
+        })
+        .map((value) => schema(value))
+        .slice(0, 100);
       return {
         tags,
         headings: Array.from(d.querySelectorAll("h1,h2,h3"))
           .slice(0, 1000)
           .map((e) => brief(e.textContent)),
         templates: d.querySelectorAll("template").length,
+        links: Array.from(d.querySelectorAll("a[href],link[href]"))
+          .slice(0, 2000)
+          .map((e) => e.getAttribute("href"))
+          .filter((value): value is string => !!value),
+        forms: Array.from(d.querySelectorAll("form"))
+          .slice(0, 500)
+          .map((form) => ({
+            action: form.getAttribute("action"),
+            method: (form.getAttribute("method") ?? "get").toLowerCase(),
+            controls: form.querySelectorAll("input,select,textarea,button")
+              .length,
+          })),
+        metadata,
+        structuredData,
+        svg: ext === "svg"
+          ? {
+              ids: Array.from(d.querySelectorAll("[id]"))
+                .slice(0, 2000)
+                .map((e) => e.id),
+              references: Array.from(d.querySelectorAll("[href],use"))
+                .slice(0, 2000)
+                .map((e) => e.getAttribute("href") ?? e.getAttribute("xlink:href"))
+                .filter((value): value is string => !!value),
+            }
+          : undefined,
         article: article
           ? {
               title: article.title,
@@ -161,9 +233,186 @@ export async function inspect(
       dom.window.close();
     }
   }
+  if (ext === "ndjson") {
+    const rows: unknown[] = [];
+    let invalid = 0;
+    for (const line of text().split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      if (rows.length >= 10000) break;
+      try {
+        rows.push(JSON.parse(line));
+      } catch {
+        invalid++;
+      }
+    }
+    return {
+      rows: rows.length,
+      invalid,
+      truncated: rows.length >= 10000,
+      schemas: rows.slice(0, 20).map((row) => schema(row)),
+    };
+  }
+  if (ext === "cbor") {
+    const { decodeMultiple } = await import("cbor-x");
+    const values: unknown[] = [];
+    let parseError: string | null = null;
+    try {
+      decodeMultiple(bytes, (value: unknown) => {
+        values.push(value);
+        return values.length < 1000;
+      });
+    } catch (error) {
+      parseError = String(error).slice(0, 360);
+    }
+    return {
+      values: values.length,
+      truncated: values.length >= 1000,
+      schemas: values.slice(0, 20).map((value) => schema(value)),
+      complete: parseError === null,
+      ...(parseError ? { error: parseError } : {}),
+    };
+  }
+  if (ext === "m3u8") {
+    const { Parser } = await import("m3u8-parser");
+    const parser = new Parser();
+    parser.push(text());
+    parser.end();
+    const manifest = object(parser.manifest);
+    const segments = array(manifest.segments).slice(0, 10000).map((segment) => {
+      const value = object(segment);
+      return {
+        uri: string(value.uri),
+        duration: value.duration ?? null,
+        title: string(value.title),
+        timeline: value.timeline ?? null,
+        byterange: value.byterange ?? null,
+        key: value.key ? schema(value.key) : null,
+      };
+    });
+    const playlists = array(manifest.playlists).slice(0, 1000).map((playlist) => {
+      const value = object(playlist);
+      return {
+        uri: string(value.uri),
+        resolvedUri: string(value.resolvedUri),
+        attributes: schema(value.attributes),
+      };
+    });
+    return {
+      version: manifest.version ?? null,
+      targetDuration: manifest.targetDuration ?? null,
+      mediaSequence: manifest.mediaSequence ?? null,
+      playlistType: manifest.playlistType ?? null,
+      endList: manifest.endList === true,
+      segmentCount: array(manifest.segments).length,
+      segments,
+      playlistCount: array(manifest.playlists).length,
+      playlists,
+      mediaGroups: schema(manifest.mediaGroups ?? {}),
+      contentProtection: schema(manifest.contentProtection ?? {}),
+    };
+  }
+  if (ext === "mpd") {
+    const { parse: parseMpd } = await import("mpd-parser");
+    const manifest = object(
+      parseMpd(text(), { manifestUri: "https://asset.invalid/manifest.mpd" }),
+    );
+    const playlists = array(manifest.playlists).slice(0, 1000).map((playlist) => {
+      const value = object(playlist), attributes = object(value.attributes);
+      return {
+        uri: string(value.uri),
+        resolvedUri: string(value.resolvedUri),
+        attributes: {
+          id: attributes.id ?? attributes.NAME ?? null,
+          bandwidth: attributes.bandwidth ?? attributes.BANDWIDTH ?? null,
+          codecs: attributes.codecs ?? attributes.CODECS ?? null,
+          mimeType: attributes.mimeType ?? null,
+          width: attributes.width ?? null,
+          height: attributes.height ?? null,
+        },
+        segmentCount: array(value.segments).length,
+      };
+    });
+    return {
+      duration: manifest.duration ?? null,
+      endList: manifest.endList === true,
+      playlistCount: array(manifest.playlists).length,
+      playlists,
+      locations: array(manifest.locations).slice(0, 100),
+    };
+  }
+  if (ext === "ics") {
+    const ical = (await import("ical.js")).default;
+    const component = new ical.Component(ical.parse(text()));
+    const events = component
+      .getAllSubcomponents("vevent")
+      .slice(0, 10000)
+      .map((entry) => {
+        const event = new ical.Event(entry);
+        return {
+          uid: event.uid ?? null,
+          summary: event.summary ?? null,
+          description: event.description ?? null,
+          start: event.startDate?.toString() ?? null,
+          end: event.endDate?.toString() ?? null,
+          recurrence: entry
+            .getAllProperties("rrule")
+            .slice(0, 32)
+            .map((rule) => String(rule.getFirstValue())),
+        };
+      });
+    return {
+      events: events.length,
+      timezones: component.getAllSubcomponents("vtimezone").length,
+      items: events,
+    };
+  }
+  if (ext === "rss") {
+    const Parser = (await import("rss-parser")).default;
+    const feed = await new Parser().parseString(text());
+    return {
+      title: feed.title ?? null,
+      description: feed.description ?? null,
+      link: feed.link ?? null,
+      feedUrl: feed.feedUrl ?? null,
+      items: feed.items.slice(0, 10000).map((item) => ({
+        guid: item.guid ?? null,
+        title: item.title ?? null,
+        link: item.link ?? null,
+        pubDate: item.pubDate ?? null,
+        isoDate: item.isoDate ?? null,
+        categories: item.categories ?? [],
+        enclosure: item.enclosure ?? null,
+      })),
+    };
+  }
   if (["json", "webmanifest", "gltf", "geojson"].includes(ext)) {
-    const data = JSON.parse(text()),
+    const data = JSON.parse(text()) as Record<string, unknown>,
       o = object(data);
+    let gltf: Record<string, unknown> | undefined;
+    if (ext === "gltf") {
+      try {
+        const { NodeIO } = await import("@gltf-transform/core");
+        const io = new NodeIO().setStrictResources(false);
+        const document = await io.readJSON(
+          {
+            json: data,
+            resources: {},
+          } as unknown as Parameters<typeof io.readJSON>[0],
+        );
+        const root = document.getRoot();
+        gltf = {
+          nodes: root.listNodes().length,
+          meshes: root.listMeshes().length,
+          materials: root.listMaterials().length,
+          textures: root.listTextures().length,
+          animations: root.listAnimations().length,
+          skins: root.listSkins().length,
+          scenes: root.listScenes().length,
+        };
+      } catch (error) {
+        gltf = { parserError: String(error).slice(0, 360) };
+      }
+    }
     return {
       schema: schema(data),
       manifest:
@@ -171,6 +420,7 @@ export async function inspect(
           ? { name: o.name, display: o.display, icons: array(o.icons).length }
           : undefined,
       scenes: ext === "gltf" ? array(o.scenes).length : undefined,
+      gltf,
       layerIds: Array.isArray(o.layers)
         ? o.layers.slice(0, 1000).map((l) => object(l).id)
         : undefined,
@@ -308,6 +558,34 @@ export async function inspect(
       exports: WebAssembly.Module.exports(m),
     };
   }
+  if (ext === "glb") {
+    try {
+      const { NodeIO } = await import("@gltf-transform/core");
+      const document = await new NodeIO()
+        .setStrictResources(false)
+        .readBinary(Uint8Array.from(bytes));
+      const root = document.getRoot();
+      return {
+        magic: bytes.subarray(0, 4).toString("ascii"),
+        version: bytes.readUInt32LE(4),
+        length: bytes.readUInt32LE(8),
+        nodes: root.listNodes().length,
+        meshes: root.listMeshes().length,
+        materials: root.listMaterials().length,
+        textures: root.listTextures().length,
+        animations: root.listAnimations().length,
+        skins: root.listSkins().length,
+        scenes: root.listScenes().length,
+      };
+    } catch (error) {
+      return {
+        magic: bytes.subarray(0, 4).toString("ascii"),
+        version: bytes.length >= 8 ? bytes.readUInt32LE(4) : null,
+        length: bytes.length >= 12 ? bytes.readUInt32LE(8) : null,
+        parserError: String(error).slice(0, 360),
+      };
+    }
+  }
   const signature = await fileTypeFromBuffer(bytes).catch(() => undefined);
   return { detected: signature ?? null };
 }
@@ -331,8 +609,10 @@ main(import.meta.url, async () => {
   const results = [];
   let total = 0;
   const paths = new Map<string, string>();
+  const sourceMaps = new Set<string>();
   for (const row of array(doc.records)) {
     const event = object(object(row).event);
+    if (event.kind === "asset" && event.purpose === "source-map") sourceMaps.add(string(event.hash));
     if (event.kind === "asset")
       paths.set(
         string(event.hash),
@@ -346,7 +626,9 @@ main(import.meta.url, async () => {
     try {
       const filename = await contained(
         arg!,
-        doc.format === "RAW_CAPTURE_V2" ? rel.replace(/^assets\//, "") : rel,
+        ["CATCHER", "RAW_CAPTURE_V2"].includes(string(doc.format))
+          ? rel.replace(/^assets\//, "")
+          : rel,
       );
       const bytes = await file(
         filename,
@@ -357,7 +639,7 @@ main(import.meta.url, async () => {
       if (hash && hash !== sha) throw Error("Content hash mismatch");
       const source = paths.get(hash) || string(a.url) || rel;
       const hint = new URL(source, "https://asset.invalid");
-      const ext = representationExtension(hint.href, string(a.mime));
+      const ext = sourceMaps.has(hash) ? "map" : representationExtension(hint.href, string(a.mime));
       results.push({
         file: rel,
         sha256: sha,

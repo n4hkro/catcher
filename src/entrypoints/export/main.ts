@@ -25,7 +25,7 @@ async function init() {
           }) => Promise<FileSystemFileHandle>;
         }
       ).showSaveFilePicker;
-      const name = "raw-capture-" + s.id + "." + kind;
+      const name = "catcher-" + s.id + "." + kind;
       if (picker) {
         const handle = await picker.call(window, { suggestedName: name });
         const sink = await handle.createWritable();

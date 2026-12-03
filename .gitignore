@@ -12,6 +12,8 @@ node_modules/
 *.tsbuildinfo
 test-results/
 coverage/
-raw-capture-*.json
-raw-capture-*.zip
-!dist/raw-capture-*-chrome.zip
+__pycache__/
+*.pyc
+catcher-*.json
+catcher-*.zip
+!dist/catcher-*-chrome.zip

@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import type { Evidence } from "../../src/core/protocol";
-import { ZipReader, Uint8ArrayReader, TextWriter } from "@zip.js/zip.js";
+import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter, TextWriter } from "@zip.js/zip.js";
+import { WARCParser } from "warcio";
 
 test(
   "MV3 deep capture records real API versions, binary, redirects, closed shadow content, storage and named live messages",
@@ -71,6 +72,23 @@ test(
           "Cache-Control": "no-store",
         });
         res.write("event: named-update\nid: live-42\ndata: live-data\n\n");
+        return;
+      }
+      if (url.pathname === "/fetch-stream") {
+        res.writeHead(200, { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" });
+        res.write('{"stream":"first"}\n');
+        setTimeout(() => { if (!res.destroyed) res.write('{"stream":"ikinci-ə"}\n'); }, 30);
+        return;
+      }
+      if (url.pathname === "/mapped.js") {
+        res.setHeader("Content-Type", "application/javascript");
+        res.end('window.mappedFixture=true;\n//# sourceMappingURL=mapped.js.map');
+        return;
+      }
+      if (url.pathname === "/mapped.js.map") {
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ version: 3, sources: ["src/original.ts"],
+          sourcesContent: ['export const sourceMapFixture = "original-source-fixture";'], names: [], mappings: "" }));
         return;
       }
       if (url.pathname === "/forbidden") {
@@ -140,6 +158,19 @@ test(
     const page = await ctx.newPage();
     await page.goto(origin);
     await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const nested = await root.getDirectoryHandle("catcher-fixture", { create: true });
+      await nested.getDirectoryHandle("empty", { create: true });
+      const handle = await nested.getFileHandle("database.sqlite", { create: true });
+      const writer = await handle.createWritable();
+      await writer.write(new Uint8Array([0, 255, 128, 9]));
+      await writer.close();
+      const big = await nested.getFileHandle("large.bin", { create: true });
+      const bigWriter = await big.createWritable();
+      await bigWriter.write(new Uint8Array(1024 * 1024 + 1));
+      await bigWriter.close();
+    });
+    await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open("deep-fixture-data", 1);
         request.onupgradeneeded = () => {
@@ -205,6 +236,29 @@ test(
       true,
     );
     await page.evaluate(async (origin) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 16; canvas.height = 16;
+      canvas.getContext("2d")!.fillRect(0, 0, 8, 8);
+      document.body.append(canvas);
+      const binary = document.createElement("a");
+      binary.download = "generated.bin";
+      binary.href = URL.createObjectURL(new Blob([new Uint8Array([0, 255, 127, 128])]));
+      document.body.append(binary);
+      const data = document.createElement("a");
+      data.href = "data:text/plain,generated-data-fixture";
+      document.body.append(data);
+      const script = document.createElement("script");
+      script.src = "/mapped.js";
+      await new Promise<void>((resolve, reject) => { script.onload = () => resolve(); script.onerror = () => reject(Error("mapped script failed")); document.body.append(script); });
+      // The map can already be an HTTP asset before declaration recovery.
+      // Duplicate site paths must still produce the original source files.
+      await (await fetch("/mapped.js.map")).text();
+      const streamResponse = await fetch("/fetch-stream");
+      const streamReader = streamResponse.body!.getReader();
+      const decoder = new TextDecoder();
+      let observed = "";
+      while (!observed.includes("ikinci-ə")) observed += decoder.decode((await streamReader.read()).value, { stream: true });
+      (window as Window & { fixtureStream?: unknown }).fixtureStream = streamReader;
       await (await fetch("/api?v=one")).text();
       await (await fetch("/api?v=two")).text();
       await (
@@ -267,7 +321,7 @@ test(
     assert.equal(result.ok, true, result.error);
     const data = await panel.evaluate(async (session) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const r = indexedDB.open("raw-capture-inventory-v2");
+        const r = indexedDB.open("catcher-inventory-v2");
         r.onsuccess = () => resolve(r.result);
         r.onerror = () => reject(r.error);
       });
@@ -313,6 +367,11 @@ test(
     }
     const post = http.find((e) => e.method === "POST");
     assert(post?.requestBody);
+    const partial = http.find((e) => e.rawUrl.endsWith("/fetch-stream"));
+    assert(partial?.responseBody, JSON.stringify(result.value.losses));
+    assert.equal(partial.responseBodyState, "partial");
+    assert.equal(Buffer.from(data.assets.find((a) => a.hash === partial.responseBody)!.bytes).toString(),
+      '{"stream":"first"}\n{"stream":"ikinci-ə"}\n');
     const binary = http.find((e) => e.rawUrl.endsWith("/binary"));
     assert(binary?.responseBody);
     assert.deepEqual(
@@ -332,6 +391,25 @@ test(
     const storage = rows.map((r) => r.event).filter(
       (e): e is Extract<Evidence, { kind: "asset" }> => e.kind === "asset" && e.purpose === "storage",
     ).map((e) => JSON.parse(data.assets.find((a) => a.hash === e.hash)!.text));
+    const opfs = storage.find((s) => s.format === "CATCHER_OPFS_STATE_V1" && s.entries.length);
+    assert(opfs, JSON.stringify(result.value.losses));
+    const privateFile = opfs.entries.find((e: { path: string[] }) => e.path.join("/") === "catcher-fixture/database.sqlite");
+    assert.equal(privateFile.state, "captured");
+    assert.deepEqual(data.assets.find((a) => a.hash === privateFile.body)!.bytes, [0, 255, 128, 9]);
+    assert(opfs.entries.some((e: { path: string[]; state: string }) => e.path.join("/") === "catcher-fixture/empty" && e.state === "directory"));
+    assert(opfs.entries.some((e: { path: string[]; state: string }) => e.path.join("/") === "catcher-fixture/large.bin" && e.state === "oversize"));
+    assert.equal(opfs.complete, false);
+    const generated = rows.map((r) => r.event).filter(
+      (e): e is Extract<Evidence, { kind: "asset" }> => e.kind === "asset" && e.purpose === "dom",
+    ).map((e) => JSON.parse(data.assets.find((a) => a.hash === e.hash)!.text))
+      .find((s) => s.format === "CATCHER_GENERATED_STATE_V1" && s.files.length >= 3);
+    assert(generated, JSON.stringify(result.value.losses));
+    for (const kind of ["canvas", "embedded-resource"]) assert(generated.files.some((f: { kind: string; body: string }) => f.kind === kind && f.body));
+    assert(generated.files.some((f: { body: string }) => data.assets.find((a) => a.hash === f.body)?.bytes.join(",") === "0,255,127,128"));
+    assert(generated.files.some((f: { body: string }) => Buffer.from(data.assets.find((a) => a.hash === f.body)?.bytes ?? []).toString() === "generated-data-fixture"), JSON.stringify(generated));
+    const originalMapCaptured = rows.some((r) => r.event.kind === "asset" && r.event.purpose === "source-map" &&
+      data.assets.some((a) => a.hash === (r.event as { hash: string }).hash && a.text.includes("original-source-fixture")));
+    assert(originalMapCaptured, JSON.stringify(rows.filter((r) => r.event.kind === "diagnostic" || r.event.kind === "asset" && r.event.purpose === "source-map")));
     const pageState = storage.find((s) => s.format === "CATCHER_PAGE_STATE_V1" && s.records === 1);
     assert(pageState, JSON.stringify(result.value.losses));
     const database = pageState.databases.find((d: { name: string }) => d.name === "deep-fixture-data");
@@ -452,6 +530,9 @@ test(
       harFile && !harFile.directory && coverageFile && !coverageFile.directory,
     );
     const har = JSON.parse(await harFile.getData(new TextWriter()));
+    const streamEntry = har.log.entries.find((e: { request: { url: string } }) => e.request.url.endsWith("/fetch-stream"));
+    assert.equal(streamEntry._rawCapture.responseBodyState, "partial");
+    assert.equal(Buffer.from(streamEntry.response.content.text, "base64").toString(), '{"stream":"first"}\n{"stream":"ikinci-ə"}\n');
     assert(
       har.log.entries.some(
         (e: {
@@ -466,6 +547,26 @@ test(
     assert.equal(coverage.network.exchanges, http.length);
     assert(entries.some((e) => e.filename.endsWith(".mhtml")));
     assert(entries.some((e) => e.filename.startsWith("storage/")));
+    const opfsEntry = entries.find((e) => e.filename === "storage/opfs/files/" + privateFile.body);
+    assert(opfsEntry && !opfsEntry.directory);
+    assert.deepEqual([...(await opfsEntry.getData(new Uint8ArrayWriter()))], [0, 255, 128, 9]);
+    assert(entries.some((e) => e.filename.startsWith("generated/") && e.filename.endsWith(".png")));
+    assert(entries.some((e) => e.filename.startsWith("site/files/") && e.filename.endsWith(".map")));
+    const originalSource = entries.find((e) => e.filename.startsWith("sources/") && e.filename.endsWith("__original.ts"));
+    assert(originalSource && !originalSource.directory);
+    assert.equal(await originalSource.getData(new TextWriter()), 'export const sourceMapFixture = "original-source-fixture";');
+    const warcFile = entries.find((e) => e.filename === "archive.warc");
+    assert(warcFile && !warcFile.directory);
+    let partialWarc = false;
+    const warcBytes = await warcFile.getData(new Uint8ArrayWriter());
+    for await (const record of WARCParser.iterRecords([warcBytes])) {
+      const body = await record.readFully(true);
+      if (record.warcType !== "response" || !record.warcTargetURI?.endsWith("/fetch-stream")) continue;
+      partialWarc = true;
+      assert.equal(record.warcHeader("WARC-Truncated"), "unspecified");
+      assert.equal(Buffer.from(body).toString(), '{"stream":"first"}\n{"stream":"ikinci-ə"}\n');
+    }
+    assert(partialWarc);
     const siteManifest = entries.find((e) => e.filename === "site/manifest.jsonl");
     assert(siteManifest && !siteManifest.directory);
     const site = (await siteManifest.getData(new TextWriter())).trim().split("\n").map((line) => JSON.parse(line));

@@ -1,6 +1,7 @@
 import { WARC_1_1, WARCRecord, WARCSerializer } from "warcio";
 import { assets, records } from "../storage/database";
 import type { Asset, Session } from "../core/protocol";
+import { VERSION } from "../core/protocol";
 
 async function* blobBytes(blob: Blob): AsyncGenerator<Uint8Array> {
   const reader = blob.stream().getReader();
@@ -27,12 +28,12 @@ async function* archiveBytes(session: Session) {
   const info = WARCRecord.createWARCInfo(
     {
       date: new Date(session.created).toISOString(),
-      filename: "raw-capture.warc",
+      filename: "catcher.warc",
       warcVersion: WARC_1_1,
     },
     {
       format: "WARC File Format 1.1",
-      software: "Raw Capture 2.2",
+      software: "Catcher " + VERSION,
       "created-at": new Date(session.created).toISOString(),
     },
   );
@@ -163,9 +164,9 @@ async function* archiveBytes(session: Session) {
         warcHeaders: {
           "Content-Type": row.event.mime,
           "WARC-Profile":
-            "https://github.com/orkhust/raw-capture/captured-representation",
+            "https://github.com/orkhust/catcher/captured-representation",
           "WARC-Comment":
-            "Captured representation stored by Raw Capture. The original HTTP response headers are unavailable.",
+            "Captured representation stored by Catcher. The original HTTP response headers are unavailable.",
         },
       },
       blobBytes(asset.data),

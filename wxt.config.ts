@@ -4,7 +4,7 @@ export default defineConfig({
   srcDir: "src",
   imports: false,
   manifest: {
-    name: "Raw Capture",
+    name: "Catcher",
     description:
       "Saytın məzmunu, kodu, resursları və şəbəkə trafiki üçün inventar və dərin toplama.",
     minimum_chrome_version: "125",
@@ -22,6 +22,6 @@ export default defineConfig({
       extension_pages:
         "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
     },
-    action: { default_title: "Raw Capture" },
+    action: { default_title: "Catcher" },
   },
 });

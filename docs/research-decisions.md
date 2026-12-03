@@ -1,8 +1,10 @@
-# 85 repo üzrə arxitektura və tətbiq qərarları
+# 97 repo üzrə arxitektura və tətbiq qərarları
 
-3 dekabr 2026 · Catcher 2.2. Məqsəd brauzerə çatmış sayt məzmununu, frontend kodunu, resursları, məlumatı və vəziyyət tarixçəsini mümkün qədər bütöv çıxarmaqdır. Qiymətləndirmə yerli checkout-lara aiddir. Commit-lər, əsas modullar, mənbə izləri, iki import addımına qədər avtomatik izlənmiş modullar, package asılılıqları və test inventarı [maşınla oxunan hesabatdadır](research-inventory.json). [Əsas modul cədvəli](research-repositories.md) hər repoda baxılan yolları göstərir.
+3 dekabr 2026 · Catcher 2.3. Məqsəd brauzerə çatmış sayt məzmununu, frontend kodunu, resursları, məlumatı və vəziyyət tarixçəsini mümkün qədər bütöv çıxarmaqdır. Qiymətləndirmə yerli checkout-lara aiddir. Commit-lər, əsas modullar, mənbə izləri, iki import addımına qədər avtomatik izlənmiş modullar, package asılılıqları və test inventarı [maşınla oxunan hesabatdadır](research-inventory.json). [Əsas modul cədvəli](research-repositories.md) hər repoda baxılan yolları göstərir.
 
-Bu, bütün 85 repo üçün məqsədə uyğunluq və seçilmiş modulların arxitektura təhlilidir. Bütün monorepo sətirlərinin, commit tarixçələrinin və tranzitiv asılılıqların əl ilə yoxlanması deyil. Əlaqəli modulların import analizi avtomatikdir. Xarici repoların test dəstləri işə salınmayıb; tətbiq edilən davranış Catcher-in unit və həqiqi Chromium extension sınaqları ilə yoxlanır. Fayl/sətir sayı keyfiyyət və ya tam audit göstəricisi sayılmır.
+Bu, bütün 97 repo üçün məqsədə uyğunluq və seçilmiş modulların arxitektura təhlilidir. Bütün monorepo sətirlərinin, commit tarixçələrinin və tranzitiv asılılıqların əl ilə yoxlanması deyil. Əlaqəli modulların import analizi avtomatikdir. Xarici repoların test dəstləri işə salınmayıb; tətbiq edilən davranış Catcher-in unit və həqiqi Chromium extension sınaqları ilə yoxlanır. Fayl/sətir sayı keyfiyyət və ya tam audit göstəricisi sayılmır.
+
+Yeni 12 repo və 2.3 tətbiqləri ayrıca [mənbə keçidləri, lisenziya qərarları və sınaq nəticələri ilə](RESEARCH-2026-12-03.md) qiymətləndirilib. GitHub üzrə 271 namizədin 182-si 0 ulduzludur. Aşağıdakı əsas qərarlar ilkin 85 reponu da əhatə edir; yeni 12 reponun fərdi qərarları həmin əlavədə və ümumi 97 sətirlik cədvəldədir.
 
 ## Ən güclü seçimlər
 
@@ -36,7 +38,7 @@ Bu, bütün 85 repo üçün məqsədə uyğunluq və seçilmiş modulların arxi
 | boniaditya--WebArchive-Pilot | `pageCapture` üzərində yüngül MHTML/webarchive paketlənməsi və capture tamamlanması modeli var. | Sadə səhifə arxivi üçün istinaddır. Əsas repoda aydın license declaration görünməyən kod köçürülmür; native API implementation saxlanır. |
 | goddivor--show-xhr-url | webRequest lifecycle, upload metadata və yazıların birləşdirilməsi faydalıdır; replay funksiyası capture-dan ayrıdır. | Müşahidə məntiqi müqayisə edilir. Sayta mutasiya edə bilən replay əmrləri Catcher-ə əlavə edilmir; body üçün CDP əsas mənbədir. |
 | shogo452--netsnap | DevTools HAR request seçimi, content mapping və screenshot bir yerdədir. | DevTools açıq olmasından asılılıq ümumi capture üçün məhduddur. Mövcud DevTools fallback-i və ayrıca dərin debugger rejimi saxlanır. |
-| orkhust--raw-capture | Tipli collector, batch acknowledgement, origin qaydaları və atomik saxlama artıq uyğun bazadır. | Başqa arxitektura ilə əvəz edilmir. İşçi qovluqdakı əvvəlki dəyişikliklər qorunur; təkmilləşdirmələr həmin bazaya əlavə edilir. |
+| orkhust--catcher | Tipli collector, batch acknowledgement, origin qaydaları və atomik saxlama artıq uyğun bazadır. | Başqa arxitektura ilə əvəz edilmir. İşçi qovluqdakı əvvəlki dəyişikliklər qorunur; təkmilləşdirmələr həmin bazaya əlavə edilir. |
 | wxt-dev--wxt | Entry discovery, isolated-world content script wrapper-i və manifest generation build vaxtında həll edilir. | Mövcud extension framework saxlanır. Yeni browser capture modulları background paketinə daxil edilir; səhifəyə offline parserlər yüklənmir. |
 | vitejs--vite | Import analysis və build manifest chunk-lar, dinamik import-lar və resurs əlaqələrini göstərir. | Saytın build serverinə giriş tələb edilmir. Brauzerə çatmış bundle, worker və stylesheet mənbələri saxlanır; build manifest yalnız təqdim olunubsa əldə edilə bilər. |
 

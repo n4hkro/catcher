@@ -4,7 +4,7 @@ import { records } from "../storage/database";
 import { textStream } from "./streams";
 
 type Artifact = Extract<Evidence, { kind: "asset" }>;
-const sitePurposes = new Set(["resource", "response", "cache-response", "script", "stylesheet"]);
+const sitePurposes = new Set(["resource", "response", "cache-response", "script", "stylesheet", "source-map"]);
 function component(value: string) {
   const cleaned = value.replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "_")
     .replace(/[. ]+$/g, "").slice(0, 48) || "_";
@@ -24,7 +24,7 @@ export function sitePath(artifact: Artifact) {
   });
   if (url.pathname.endsWith("/") || !parts.length) parts.push("index");
   const filename = parts.pop()!;
-  const extension = representationExtension(raw, artifact.mime);
+  const extension = artifact.purpose === "source-map" ? "map" : representationExtension(raw, artifact.mime);
   const suffix = /^[a-z\d]{1,10}$/i.test(extension) ? "." + extension.toLowerCase() : ".bin";
   // Bound directory depth and component length for Windows extraction. The
   // full original URL is always retained in the accompanying JSONL manifest.
@@ -61,6 +61,14 @@ storage/ localStorage, sessionStorage, IndexedDB qeydləri, cookie-lər və Cach
 IndexedDB obyektləri $type/$id/$ref ilə tiplərini və dövri istinadlarını qoruyur;
 binary və Blob/File baytları base64-dür. complete:false və Truncated itkiləri göstərir.
 CacheStorage indeksində body hash-i assets/ qovluğundakı cavaba bağlanır.
+OPFS indeksində path massivləri və body hash-ləri var; fayllar storage/opfs/files/<hash> yolundadır.
+generated/ canvas PNG-ləri və DOM-da istinad edilən blob/data resurslarıdır.
+CATCHER_GENERATED_STATE_V1 snapshot-u element indeksini və body hash-ini saxlayır.
+Bu element indeksi həmin snapshot-un DOM traversal sırasıdır, CDP node ID-si deyil.
+site/files/ daxilində bəyan edilmiş source map-lər .map faylı kimi də saxlanır.
+sources/<map-hash>/ yalnız map-in sourcesContent daxilində verdiyi original kod fayllarıdır.
+Hər map üçün manifest.json original adları və çıxarılmamış mənbələrin səbəbini saxlayır.
+Bitməyən fetch axınının müşahidə edilmiş byte-ları HAR/WARC-da partial kimi işarələnir.
 
 inventory.json tam hadisə tarixçəsi və asset metadatasıdır.
 network.har, archive.warc və streams.jsonl şəbəkə və canlı mesaj tarixçəsidir.

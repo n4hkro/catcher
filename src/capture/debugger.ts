@@ -6,6 +6,8 @@ import { NetworkCapture, decodeBody, type CaptureIO } from "./network";
 import { computedStyles, scopedSnapshot } from "./snapshot";
 import { storageExpression } from "./page-state";
 import { BrowserResources } from "./resources";
+import { FrameArtifacts } from "./frame-artifacts";
+import { DeclaredSourceMaps } from "./source-maps";
 
 const marker = "catcher-debugger-session";
 type Target = { url: string; initialized: boolean; type: "page" | "iframe" | "worker" };
@@ -26,6 +28,8 @@ export class DebuggerCapture {
   private tasks = new Set<Promise<void>>();
   private network: NetworkCapture;
   private resources: BrowserResources;
+  private frameArtifacts: FrameArtifacts;
+  private sourceMaps: DeclaredSourceMaps;
   private attached = false;
   private stopping = false;
   private snapshotTask?: Promise<void>;
@@ -53,6 +57,8 @@ export class DebuggerCapture {
     };
     this.network = new NetworkCapture(this.io);
     this.resources = new BrowserResources(this.io);
+    this.frameArtifacts = new FrameArtifacts(this.io);
+    this.sourceMaps = new DeclaredSourceMaps(this.io);
   }
   private send<T>(
     method: string,
@@ -169,15 +175,10 @@ export class DebuggerCapture {
         },
         target,
       );
-      // Optional on older Chromium. Network.enable is sufficient for normal capture.
-      await this.send(
-        "Network.configureDurableMessages",
-        {
-          maxTotalBufferSize: LIMITS.totalAssets,
-          maxResourceBufferSize: LIMITS.asset,
-        },
-        target,
-      ).catch(() => {});
+      // Chromium 159's durable store returns an empty bufferedData for an
+      // already-started response stream, silently losing its first bytes.
+      // Disable it explicitly (also on recovery) and use the renderer buffer.
+      await this.send("Network.configureDurableMessages", {}, target).catch(() => {});
       for (const method of [
         ...(entry.type === "worker" ? [] : ["Page.enable", "DOM.enable", "CSS.enable"]),
         "Runtime.enable",
@@ -492,6 +493,10 @@ export class DebuggerCapture {
               },
               target,
             );
+          await this.attempt("cdp-opfs-unavailable", () =>
+            this.frameArtifacts.fileSystem(world.executionContextId, target));
+          await this.attempt("cdp-generated-unavailable", () =>
+            this.frameArtifacts.generated(world.executionContextId, target));
           const response = await this.send<Protocol.Runtime.EvaluateResponse>(
             "Runtime.evaluate",
             {
@@ -529,6 +534,7 @@ export class DebuggerCapture {
     for (const { target, header } of this.sheets.values()) {
       const url = header.sourceURL || this.frameUrls.get(header.frameId) || "";
       if (!this.io.allows(url)) continue;
+      if (header.sourceMapURL) jobs.push(() => this.sourceMaps.capture(header.sourceMapURL!, url));
       jobs.push(() =>
         this.attempt("cdp-stylesheet-unavailable", async () => {
           const { text } =
@@ -562,6 +568,7 @@ export class DebuggerCapture {
         context?.internal
       )
         continue;
+      if (event.sourceMapURL) jobs.push(() => this.sourceMaps.capture(event.sourceMapURL!, url));
       jobs.push(() =>
         this.attempt("cdp-script-source-unavailable", async () => {
           const { scriptSource, bytecode } =

@@ -7,6 +7,7 @@ import type {
   StreamMessage,
 } from "../core/protocol";
 import { artifactBody, textStream } from "./streams";
+import { VERSION } from "../core/protocol";
 
 type NetworkEvent = Extract<Evidence, { kind: "network" }>;
 type NetworkRow = StoredSample & { event: NetworkEvent };
@@ -454,14 +455,14 @@ export async function har(s: Session) {
   return {
     log: {
       version: "1.2",
-      creator: { name: "Raw Capture", version: "2.1" },
+      creator: { name: "Catcher", version: VERSION },
       entries: all,
     },
   };
 }
 export function harStream(s: Session) {
   async function* json() {
-    yield '{"log":{"version":"1.2","creator":{"name":"Raw Capture","version":"2.1"},"entries":[';
+    yield '{"log":{"version":"1.2","creator":' + JSON.stringify({ name: "Catcher", version: VERSION }) + ',"entries":[';
     let first = true;
     for await (const entry of entries(s)) {
       yield (first ? "" : ",") + JSON.stringify(entry);

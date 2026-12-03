@@ -1,6 +1,7 @@
 import * as v from "valibot";
 
-export const FORMAT = "RAW_CAPTURE_V2" as const;
+export const FORMAT = "CATCHER" as const;
+export const VERSION = "2.3.0" as const;
 export const LIMITS = {
   events: 100_000,
   nodes: 14_000,
@@ -20,6 +21,13 @@ export const LIMITS = {
   storageRecords: 5_000,
   cacheEntries: 1_000,
   resourceEntries: 1_000,
+  responseStreams: 32,
+  responseStreamBytes: 16 * 1024 * 1024,
+  responseStreamChunks: 8_192,
+  fileSystemEntries: 1_000,
+  generatedBytes: 4 * 1024 * 1024,
+  sourceMaps: 128,
+  sourceFiles: 5_000,
 } as const;
 const text = (max = 240) => v.pipe(v.string(), v.maxLength(max));
 const num = v.pipe(v.number(), v.finite());
@@ -61,6 +69,10 @@ export const artifactPurposes = [
   "console",
   "mhtml",
   "screenshot",
+  "opfs-file",
+  "canvas",
+  "embedded-resource",
+  "source-map",
 ] as const;
 export const endpointSchema = v.strictObject({
   origin: text(300),

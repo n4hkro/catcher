@@ -113,7 +113,7 @@ test(
     assert.equal(stopped.ok, true);
     const rows = await panel.evaluate(async (sid) => {
       const db = await new Promise<IDBDatabase>((ok, no) => {
-        const r = indexedDB.open("raw-capture-inventory-v2");
+        const r = indexedDB.open("catcher-inventory-v2");
         r.onsuccess = () => ok(r.result);
         r.onerror = () => no(r.error);
       });

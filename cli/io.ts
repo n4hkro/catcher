@@ -33,7 +33,9 @@ export async function inventory(name: string) {
     JSON.parse((await file(name, 384 * 1024 * 1024)).toString()),
   );
   if (
-    !["RAW_CAPTURE_V2", "AVIS_RAW_CAPTURE_V1"].includes(string(doc.format)) ||
+    !["CATCHER", "RAW_CAPTURE_V2", "AVIS_RAW_CAPTURE_V1"].includes(
+      string(doc.format),
+    ) ||
     !Array.isArray(doc.records)
   )
     throw Error("Unsupported inventory");

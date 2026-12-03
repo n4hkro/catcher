@@ -7,6 +7,7 @@ import { inspect } from "../cli/assets";
 import { extractDocuments } from "../cli/extract";
 import { tableFromArrays, tableToIPC } from "apache-arrow";
 import { encode } from "@msgpack/msgpack";
+import { encode as encodeCbor } from "cbor-x";
 import ExcelJS from "exceljs";
 
 test("offline format dispatch reads structurally different assets", async () => {
@@ -67,6 +68,73 @@ test("offline format dispatch reads structurally different assets", async () => 
     assert.deepEqual(result[field], expected, ext);
   }
 });
+
+test("offline parser recovers streaming manifests, feeds and binary datasets", async () => {
+  const cbor = (await inspect(
+    Buffer.from(encodeCbor({ event: "update", values: [1, 2] })),
+    "cbor",
+  )) as { values: number; schemas: unknown[] };
+  assert.equal(cbor.values, 1);
+  assert.deepEqual(cbor.schemas[0], {
+    event: "string",
+    values: { array: 2, sample: "number" },
+  });
+
+  const hls = (await inspect(
+    Buffer.from("#EXTM3U\n#EXTINF:4,\nsegment-1.ts\n"),
+    "m3u8",
+  )) as { segmentCount: number; segments: Array<{ uri: string }> };
+  assert.equal(hls.segmentCount, 1);
+  assert.equal(hls.segments[0]?.uri, "segment-1.ts");
+
+  const dash = (await inspect(
+    Buffer.from(
+      '<MPD type="static" mediaPresentationDuration="PT10S" xmlns="urn:mpeg:dash:schema:mpd:2011"><Period><AdaptationSet mimeType="video/mp4"><Representation id="video" bandwidth="100" /></AdaptationSet></Period></MPD>',
+    ),
+    "mpd",
+  )) as { duration: number; playlistCount: number };
+  assert.equal(dash.duration, 10);
+  assert.equal(dash.playlistCount, 1);
+
+  const calendar = (await inspect(
+    Buffer.from(
+      "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:event-1\nDTSTART:20261203T100000Z\nSUMMARY:Demo\nEND:VEVENT\nEND:VCALENDAR",
+    ),
+    "ics",
+  )) as { events: number; items: Array<{ summary: string }> };
+  assert.equal(calendar.events, 1);
+  assert.equal(calendar.items[0]?.summary, "Demo");
+
+  const feed = (await inspect(
+    Buffer.from(
+      '<rss version="2.0"><channel><title>News</title><item><guid>1</guid><title>Entry</title><link>https://example.test/entry</link></item></channel></rss>',
+    ),
+    "rss",
+  )) as { title: string; items: Array<{ guid: string }> };
+  assert.equal(feed.title, "News");
+  assert.equal(feed.items[0]?.guid, "1");
+
+  const gltf = (await inspect(
+    Buffer.from(
+      JSON.stringify({
+        asset: { version: "2.0" },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ name: "Root" }],
+      }),
+    ),
+    "gltf",
+  )) as { gltf: { nodes: number; scenes: number } };
+  assert.deepEqual(gltf.gltf, {
+    nodes: 1,
+    meshes: 0,
+    materials: 0,
+    textures: 0,
+    animations: 0,
+    skins: 0,
+    scenes: 1,
+  });
+});
+
 test("legacy form-file reader writes complete documents and flags missing chunks", async (t) => {
   const temp = await mkdtemp(path.join(tmpdir(), "inventory-legacy-"));
   t.after(() => rm(temp, { recursive: true, force: true }));

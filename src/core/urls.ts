@@ -145,6 +145,10 @@ export function representationExtension(raw: string, mime: string): string {
     ["application/vnd.apple.mpegurl", "m3u8"],
     ["application/x-mpegurl", "m3u8"],
     ["application/dash+xml", "mpd"],
+    ["application/rss+xml", "rss"],
+    ["application/atom+xml", "rss"],
+    ["model/gltf+json", "gltf"],
+    ["model/gltf-binary", "glb"],
     ["text/csv", "csv"],
     ["text/tab-separated-values", "tsv"],
     ["text/calendar", "ics"],
@@ -155,6 +159,9 @@ export function representationExtension(raw: string, mime: string): string {
     return "ndjson";
   if (type === "application/json" && /\.map(?:[?#]|$)/i.test(raw)) return "map";
   if (type === "application/json" || type.endsWith("+json")) return "json";
+  if (type === "application/rss+xml" || type === "application/atom+xml") return "rss";
+  if (type === "model/gltf+json") return "gltf";
+  if (type === "model/gltf-binary") return "glb";
   if (type === "text/html" || type === "application/xhtml+xml") return "html";
   if (type === "application/xml" || type === "text/xml") return "xml";
   if (staticMimes.has(type)) return staticMimes.get(type)!;

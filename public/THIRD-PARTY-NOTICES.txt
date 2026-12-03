@@ -479,3 +479,23 @@ Declared package license: MIT (see the MIT license text above).
 Upstream repository: https://github.com/LinusU/to-data-view
 Release source commit: e80ca034b85a85efe61ec086936b8728b0cb3276
 The distributed package declares MIT and contains no separate LICENSE file.
+
+Offline analysis dependencies (used by the Node.js CLI; not bundled into the MV3 extension)
+
+cbor-x 1.6.9 — MIT License — Copyright (c) 2020 Kris Zyp
+https://github.com/kriszyp/cbor-x/blob/v1.6.9/LICENSE
+
+ical.js 2.2.1 — Mozilla Public License 2.0 — Copyright Philipp Kewisch and contributors
+https://github.com/kewisch/ical.js/blob/v2.2.1/LICENSE
+
+m3u8-parser 7.2.1 — Apache License 2.0 — Copyright Brightcove, Inc.
+https://github.com/videojs/m3u8-parser/blob/v7.2.1/LICENSE
+
+mpd-parser 1.4.1 — Apache License 2.0 — Copyright Brightcove, Inc.
+https://github.com/videojs/mpd-parser/blob/v1.4.1/LICENSE
+
+rss-parser 3.13.0 — MIT License — Copyright (c) 2016 Bobby Brennan
+https://github.com/rbren/rss-parser/blob/v3.13.0/LICENSE
+
+@gltf-transform/core 4.5.1 — MIT License — Copyright (c) 2024 Don McCurdy
+https://github.com/donmccurdy/glTF-Transform/blob/v4.5.1/packages/core/LICENSE.md

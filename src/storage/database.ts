@@ -27,7 +27,7 @@ interface InventoryDB extends DBSchema {
 }
 let connection: Promise<IDBPDatabase<InventoryDB>> | undefined;
 export function database() {
-  return (connection ??= openDB<InventoryDB>("raw-capture-inventory-v2", 1, {
+  return (connection ??= openDB<InventoryDB>("catcher-inventory-v2", 1, {
     upgrade(db) {
       db.createObjectStore("config");
       db.createObjectStore("sessions", { keyPath: "id" });

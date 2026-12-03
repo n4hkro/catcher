@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import zipfile
 
 # Repository | source modules | useful capability | integration decision
 CATALOG = """
@@ -99,6 +100,18 @@ webrecorder--wabac.js|src/rewrite/index.ts;src/harloader.ts;src/archivedb.ts|Rep
 webrecorder--warcio.js|src/lib/warcrecord.ts;src/lib/warcserializer.ts;src/lib/warcparser.ts|WARC request/response serialization, digests and streaming|existing dependency; extend genuine HTTP records
 webrtc--samples|src/content/peerconnection/pc1/js/main.js;src/content/peerconnection/states/js/main.js|Peer connection state and media transport boundaries|defer: HTTP/WebSocket capture does not capture arbitrary WebRTC media
 wxt-dev--wxt|packages/wxt/src/utils/define-content-script.ts;packages/wxt/src/utils/define-background.ts;packages/wxt/src/internal/manifest.ts;packages/wxt/src/internal/build-entrypoints.ts;packages/wxt/src/virtual/content-script-isolated-world-entrypoint.ts|Manifest V3 entrypoints, isolated worlds and content script registration|existing extension framework
+tomayac--opfs-explorer|contentscript.js;serviceworker.js|Read OPFS in the inspected origin, recursive paths and binary file metadata|adapt native read-only OPFS traversal with deadlines and byte budgets; no code copied
+hasanbayatme--opfs-explorer|src/panel/api.ts;src/test/api.test.ts|OPFS enumeration, file reads, per-operation limits and DevTools fallback|reference; Catcher uses its existing isolated-world CDP path
+Sudobility--raidr_extension|src/background/cdpSession.ts;src/background/sourceMaps.ts;src/background/requestAssembler.ts;src/offscreen/viteManifest.ts;src/introspect/probes.ts|Declared source maps, lazy Vite chunk discovery, navigation and coverage|BUSL-1.1 architecture reference only; no code copied; independent declared-map retrieval, no speculative URLs
+nikhailor-dev--network-har-recorder|LICENSE|Repository search advertises a HAR recorder but checkout contains only a license|reject implementation selection: no recorder source available at reviewed commit
+Majid-Ali-Watto--flow-recorder-fe-and-apis|js/background.js;js/exporters.js;js/history.js;tests/unit.test.mjs|CDP request/console/WS/SSE flows, persistent history and export|reference only: no explicit license; existing Catcher binary capture and target handling retained
+BabylonJS--Spector.js|src/spector.ts;src/backend/spies/canvasSpy.ts;src/backend/spies/contextSpy.ts;src/shared/capture/capture.ts|WebGL command/state inspection and canvas context instrumentation|reference: full GPU replay requires early instrumentation; independent native canvas pixel snapshots added
+puppeteer--puppeteer|packages/puppeteer-core/src/cdp/ResponseBodyStream.ts;packages/puppeteer-core/src/cdp/ResponseBodyStream.test.ts;packages/puppeteer-core/src/cdp/NetworkManager.ts|Response streaming with bufferedData before racing dataReceived events, target lifecycle|adapt protocol ordering with bounded aggregate buffers and partial HTTP exports; no runtime Puppeteer dependency
+webrecorder--browsertrix-crawler|src/util/recorder.ts;src/util/screenshots.ts;src/util/textextract.ts;src/crawler.ts|Browser-based crawling, resource acquisition, text snapshots and WACZ pipeline|architecture reference only; AGPL code not copied; crawling/server/container runtime not bundled
+WICG--file-system-access|index.bs;README.md|Filesystem permission boundaries and origin-specific storage versus external user files|specification reference; no external file picker or write access
+TheWizardNexus--DBOPFS-Studio|extension/agent/dbopfs-page-agent.js;extension/shared/dbopfs-protocol.js;extension/shared/dbopfs-client.js|Origin-correct OPFS access, raw files and database-specific adapter|PolyForm Noncommercial reference only; no code copied; raw original OPFS files retained without app schema assumptions
+adityakhadsecode--ModelHarbor|page-hook.js;background.js;formats.js;content.js|Binary format sniffing, Blob URL lifecycle and 3D model dependency capture|MIT reference; independent DOM-referenced blob/data capture added; no main-world prototype hooks or transformed model exports
+abdulmisbaudeen001-netizen--Website-Intelligence-Agent|website-intelligence-agent.zip!wia/src/browser/engine.js;website-intelligence-agent.zip!wia/src/code/index.js;website-intelligence-agent.zip!wia/src/evidence/store.js|Code index, declared source maps, embedded originals and bounded evidence|reference only: no explicit license; source archive inspected without executing; server/LLM runtime not included
 """.strip()
 
 
@@ -111,13 +124,24 @@ def run(args: list[str], cwd: Path) -> str:
 IMPORT = re.compile(r'''(?:from\s*|require\s*\(|import\s*\()\s*["']([^"']+)["']''')
 
 
+def source_bytes(repo: Path, relative: str) -> bytes:
+    if "!" in relative:
+        archive, member = relative.split("!", 1)
+        with zipfile.ZipFile(repo / archive) as handle:
+            entry = handle.getinfo(member)
+            if entry.file_size > 16 * 1024 * 1024:
+                raise SystemExit(f"Review archive member too large: {relative}")
+            return handle.read(member)
+    return (repo / relative).read_bytes()
+
+
 def related_modules(repo: Path, sources: list[dict]) -> tuple[list, list]:
     """Follow at most two local-import hops; aliases/external packages stay unresolved.
 
     These are machine-inspected context modules, not a claim of manual line review.
     A hard cap keeps very large monorepos from dominating the inventory.
     """
-    queue = [(repo / s["file"], 0) for s in sources]
+    queue = [(repo / s["file"], 0) for s in sources if "!" not in s["file"]]
     seen = {p.resolve() for p, _ in queue}
     context, edges = [], []
     for source, depth in queue:
@@ -161,16 +185,25 @@ def audit(root: Path, output: Path) -> None:
         raise SystemExit(f"Catalog mismatch: missing={missing}, unknown={unknown}")
     for repo in repositories:
         name, source_list, capability, decision = catalog[repo.name]
-        files = [f.replace("\\", "/") for f in run(["rg", "--files", "-g", "!node_modules", "-g", "!.git"], repo).splitlines()]
+        # `rg --files` is intentionally fast, but its traversal order is not a
+        # stable part of its interface.  Sort every sampled collection before
+        # slicing it so a second audit produces the same inventory on the same
+        # checkout and meaningful diffs only contain actual source changes.
+        files = sorted(
+            f.replace("\\", "/")
+            for f in run(["rg", "--files", "-g", "!node_modules", "-g", "!.git"], repo).splitlines()
+        )
         package = repo / "package.json"
         pkg = json.loads(package.read_text(encoding="utf-8")) if package.exists() else {}
-        licenses = [f for f in files if Path(f).name.lower().startswith(("license", "copying"))]
+        licenses = sorted(
+            f for f in files if Path(f).name.lower().startswith(("license", "copying"))
+        )
         sources = []
         for relative in source_list.split(";"):
             source = repo / relative
-            if not source.is_file():
+            if "!" not in relative and not source.is_file():
                 raise SystemExit(f"Missing source: {name}/{relative}")
-            raw = source.read_bytes()
+            raw = source_bytes(repo, relative)
             lines = raw.decode("utf-8", errors="replace").splitlines()
             symbols = []
             imports = set()
@@ -187,8 +220,14 @@ def audit(root: Path, output: Path) -> None:
                             "symbols": symbols[:24], "imports": sorted(imports)[:80], "evidence": signals[:24],
                             "signalCount": len(signals)})
         context, edges = related_modules(repo, sources)
-        tests = [f for f in files if re.search(r"(?:^|/)(?:tests?|__tests__|spec)(?:/|$)|\.(?:test|spec)\.", f, re.I)]
-        readmes = [f for f in files if "/" not in f and Path(f).name.lower().startswith("readme")]
+        tests = sorted(
+            f
+            for f in files
+            if re.search(r"(?:^|/)(?:tests?|__tests__|spec)(?:/|$)|\.(?:test|spec)\.", f, re.I)
+        )
+        readmes = sorted(
+            f for f in files if "/" not in f and Path(f).name.lower().startswith("readme")
+        )
         docs = [{"file": f, "sha256": hashlib.sha256((repo / f).read_bytes()).hexdigest()} for f in readmes]
         manifests = []
         for parent in sorted({(repo / s["file"]).parent for s in sources}):

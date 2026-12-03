@@ -6,6 +6,7 @@ import {
   type HttpExchange,
 } from "../core/protocol";
 import { endpoint } from "../core/urls";
+import { ResponseStreams, type ResponseBuffer } from "./response-stream";
 
 export type CDPSend = <T = unknown>(
   method: string,
@@ -46,6 +47,7 @@ type Request = {
   initiator: string;
   cached: boolean;
   post: Promise<Body>;
+  stream?: ResponseBuffer;
 };
 const none = (state: BodyState): Body => ({
   hash: null,
@@ -95,7 +97,8 @@ export class NetworkCapture {
   private closed = false;
   private sequence = 0;
   private readonly epoch = crypto.randomUUID();
-  constructor(private io: CaptureIO) {}
+  private streams: ResponseStreams;
+  constructor(private io: CaptureIO) { this.streams = new ResponseStreams(io); }
   private key(target: string, id: string) {
     return target + "\0" + id;
   }
@@ -221,7 +224,10 @@ export class NetworkCapture {
     encoded: number | null,
     error: string | null = null,
   ) {
-    if (!this.io.allows(r.request.url)) return;
+    if (!this.io.allows(r.request.url)) {
+      if (r.stream) this.streams.release(r.stream);
+      return;
+    }
     const saturated = this.tasks.size >= LIMITS.captureTasks;
     if (saturated) {
       state = "budget";
@@ -234,6 +240,7 @@ export class NetworkCapture {
         const status = r.response?.status;
         const noBody =
           r.request.method === "HEAD" ||
+          status === 101 ||
           status === 204 ||
           status === 205 ||
           status === 304;
@@ -255,9 +262,25 @@ export class NetworkCapture {
             );
           } catch {
             response = none("unavailable");
-            await this.io.loss("cdp-response-body-unavailable");
           }
         }
+        if (r.stream) {
+          try {
+            const bytes = await this.streams.read(r.stream);
+            if (!bytes && ["pending", "failed", "unavailable"].includes(finalState))
+              await this.io.loss("cdp-response-stream-unavailable");
+            if (bytes && !saturated && !noBody && response.state !== "captured" && response.state !== "empty") {
+              const hash = await this.io.save(r.request.url,
+                r.response?.mimeType || mime(r.response?.headers), bytes,
+                "response", r.id, "Observed response stream bytes");
+              response = { hash, state: hash
+                ? finalState === "captured" && !r.stream.truncated ? (bytes.length ? "captured" : "empty") : "partial"
+                : "budget", bytes: hash ? bytes.length : null, encoding: hash ? "binary" : null };
+            }
+          } finally { this.streams.release(r.stream); }
+        }
+        if (finalState === "captured" && response.state === "unavailable")
+          await this.io.loss("cdp-response-body-unavailable");
         const requestBody = await r.post;
         const url = endpoint(r.request.url);
         if (!url) return;
@@ -365,6 +388,15 @@ export class NetworkCapture {
     const r = this.pending.get(key);
     if (method === "Network.responseReceived" && r) {
       r.response = (raw as Protocol.Network.ResponseReceivedEvent).response;
+      if (!r.stream && ["Fetch", "XHR", "EventSource"].includes(r.type)) {
+        r.stream = this.streams.begin(r.rawId, target);
+        if (!r.stream) this.report("cdp-response-stream-limit");
+      }
+      return;
+    }
+    if (method === "Network.dataReceived" && r?.stream) {
+      const data = (raw as Protocol.Network.DataReceivedEvent).data;
+      if (data) this.streams.append(r.stream, data);
       return;
     }
     if (method === "Network.requestServedFromCache" && r) {

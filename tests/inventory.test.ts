@@ -39,6 +39,18 @@ test("origin, query and record boundaries", () => {
     "json",
   );
   assert.equal(
+    representationExtension("https://test.invalid/live.m3u8", "application/octet-stream"),
+    "m3u8",
+  );
+  assert.equal(
+    representationExtension("https://test.invalid/scene.glb", "model/gltf-binary"),
+    "glb",
+  );
+  assert.equal(
+    representationExtension("https://test.invalid/feed", "application/rss+xml"),
+    "rss",
+  );
+  assert.equal(
     permissionPattern("http://localhost:3000"),
     "http://localhost/*",
   );

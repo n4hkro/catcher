@@ -1,10 +1,10 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "date": "2026-12-03",
   "checks": {
     "typecheck": "passed",
     "unitFormatStorage": {
-      "passed": 17,
+      "passed": 25,
       "failed": 0
     },
     "chromium": {
@@ -14,39 +14,54 @@
       "headless": true,
       "includesBrowserZipDownloadAndReadback": true,
       "deepFixture": {
-        "httpExchanges": 12,
+        "httpExchanges": 15,
+        "uniqueArtifacts": 159,
         "cacheEntries": 105,
         "verifies": [
-          "IndexedDB records, index schema, count and readonly preservation",
-          "Date, BigInt, Map, Set, typed arrays, Blob and cyclic references",
-          "record/value/time budget truncation",
-          "renderer recovery of pre-session image without refetch",
-          "CacheStorage pagination and binary body readback without HTTP requests",
-          "dedicated worker API response",
-          "HttpOnly cookie and runtime WASM bytecode",
-          "ZIP site files and URL/version manifest"
+          "IndexedDB typed records, schemas, readonly preservation and budget markers",
+          "Renderer recovery and paginated binary CacheStorage recovery without HTTP refetch",
+          "Dedicated worker response, HttpOnly cookie, runtime WASM and closed shadow DOM",
+          "Unfinished fetch initial bytes, later UTF-8 bytes and target request ID separation",
+          "Partial stream HAR payload and WARC-Truncated with exact response byte readback",
+          "Nested OPFS binary file, empty directory and oversize metadata, with ZIP readback",
+          "Canvas PNG, blob binary resource and data URL contents",
+          "Declared source map and original TypeScript extraction even when its site path is already exported",
+          "Real browser ZIP download, site manifests, file bytes and excluded-origin sentinels"
         ],
-        "expectedCoverageGaps": {
+        "observedExpectedCoverageGaps": {
+          "opfs-partial": 4,
           "cdp-frame-origin-unavailable": 1,
-          "cdp-request-unfinished": 1
+          "cdp-request-unfinished": 2
         }
       }
     },
     "zipCrcAndManifest": "passed",
     "zipMatchesBuiltFiles": "passed",
-    "researchRowsUniqueAndComplete": "passed"
+    "researchRowsUniqueAndComplete": "passed",
+    "primarySourceHashesMatchCheckouts": "passed",
+    "researchSourceLinksMatchCommits": "passed",
+    "gitDiffWhitespace": "passed"
   },
   "research": {
-    "repositories": 85,
-    "primarySourceFiles": 190,
-    "automatedImportContextFiles": 1350,
-    "repositoryFilesInventoried": 104584,
-    "scope": "Selected-module architecture assessment for every repository, plus automated static import/package/test inventory. Not a complete line-by-line source/history/dependency security audit; external repo test suites were not run."
+    "repositories": 97,
+    "originalRepositories": 85,
+    "newRepositories": 12,
+    "primarySourceFiles": 227,
+    "automatedImportContextFiles": 1507,
+    "repositoryFilesInventoried": 107102,
+    "githubQueries": 18,
+    "githubCandidates": 271,
+    "zeroStarCandidates": 182,
+    "scope": "Selected-module architecture assessment for every checkout, plus static import/package/test inventory. Discovery is capped at 40 results per query. Not an exhaustive GitHub or line-by-line/history/transitive-security audit; external repo code and test suites were not run."
   },
   "extension": {
-    "file": "dist/raw-capture-2.2.0-chrome.zip",
-    "bytes": 154646,
+    "file": "dist/catcher-2.3.0-chrome.zip",
+    "bytes": 159643,
     "files": 11,
-    "sha256": "20de2b123403c6365a97c32df71aa5d9caccac98e613960165c3b6c94fb89e56"
-  }
+    "sha256": "36d0f1ab373666bc42375fc51497124a3af6b3d3f4f7c335d1a300336eb4592b"
+  },
+  "materialTradeoffs": [
+    "Renderer response buffers are used because Chromium 159 durable messages omit initial streamed bytes. Cross-process navigation may evict some completed response bodies.",
+    "OPFS, generated resources, source-map originals and live response streams are bounded; per-entry and coverage statuses expose gaps. Declared source maps use additional allowed-origin GETs with redirects disabled."
+  ]
 }

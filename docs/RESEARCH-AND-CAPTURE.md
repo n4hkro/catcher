@@ -1,8 +1,8 @@
-# Catcher: 85 reponun qiymətləndirilməsi və dərin toplama
+# Catcher 2.3: 97 reponun qiymətləndirilməsi və dərin toplama
 
-3 dekabr 2026 · Catcher 2.2. Mənbə: `catcher-research-repos` qovluğundakı 85 yerli checkout. Hər repo üzrə arxitektura, güclü hissələr, məhdudiyyətlər və seçim səbəbləri [qiymətləndirmədə](research-decisions.md), əsas modullar və commit-lər [repo cədvəlində](research-repositories.md), SHA-256 izləri və kod sübutları [inventarda](research-inventory.json) saxlanır.
+3 dekabr 2026 · Catcher 2.3. Mənbə: `catcher-research-repos` qovluğundakı ilkin 85 və yeni araşdırmadan əlavə edilən 12 checkout — birlikdə 97 repo. [Yeni GitHub araşdırması və tətbiqlər](RESEARCH-2026-12-03.md). Hər repo üzrə arxitektura, güclü hissələr, məhdudiyyətlər və seçim səbəbləri [qiymətləndirmədə](research-decisions.md), əsas modullar və commit-lər [repo cədvəlində](research-repositories.md), SHA-256 izləri və kod sübutları [inventarda](research-inventory.json) saxlanır.
 
-Qiymətləndirmə 190 seçilmiş əsas modul üzərində statik arxitektura və inteqrasiya təhlilidir. İki import addımına qədər 1350 əlaqəli modul avtomatik izlənib; 104 584 faylın inventarı, yaxın package asılılıqları, README izləri və test yolları da qeydə alınıb. Böyük monorepoların bütün faylları, commit tarixçələri, bütün asılılıqları və öz test dəstləri tam audit olunmayıb. Mənbə sətirlərinin sayı inventar ölçüsüdür; bütün sətirlərin əl ilə yoxlanması iddiası deyil. İşləkliyin yoxlanması Catcher-in öz testləri və real Chromium extension sessiyaları üzərində aparılıb.
+Qiymətləndirmə 227 seçilmiş əsas modul üzərində statik arxitektura və inteqrasiya təhlilidir. İki import addımına qədər 1507 əlaqəli modul avtomatik izlənib; 107 102 faylın inventarı, yaxın package asılılıqları, README izləri və test yolları da qeydə alınıb. Böyük monorepoların bütün faylları, commit tarixçələri, bütün asılılıqları və öz test dəstləri tam audit olunmayıb. Mənbə sətirlərinin sayı inventar ölçüsüdür; bütün sətirlərin əl ilə yoxlanması iddiası deyil. İşləkliyin yoxlanması Catcher-in öz testləri və real Chromium extension sessiyaları üzərində aparılıb.
 
 ## Seçilən yanaşmalar və nəticə
 
@@ -14,14 +14,16 @@ Qiymətləndirmə 190 seçilmiş əsas modul üzərində statik arxitektura və 
 | Chrome DevTools HAR ixracı                                                               | Sorğu başına məzmun, timing, yönləndirmə addımları və canlı mesajlar                                         | `export/har.ts`: mətn və base64 cavablar, POST məzmunu, dəqiq query variantları, WebSocket/SSE genişlənmələri, təkrarlanan webRequest/CDP qeydlərinin ayırd edilməsi və axınla ixrac                          |
 | warcio.js                                                                                | Standart WARC record-ları, payload digest-ləri və axınla serializasiya                                       | `export/warc.ts`: HTTP request/response cütləri, əlaqəli record ID-ləri, natamam body üçün `WARC-Truncated`, brauzerin açdığı cavaba uyğun encoding və uzunluq başlıqları                                     |
 | zip.js və idb                                                                            | Böyük sessiyalar üçün axınla çıxış, atomik yazılar və məzmuna görə təkrarsız saxlama                         | Mövcud infrastruktur saxlanıldı; sessiya dayandırılarkən gözləyən dərin toplama yazıları tamamlanır; ZIP bütün sessiyanı bir nəhəng JSON sətrinə yığmır                                                       |
-| Babel, es-module-lexer, CSS Tree, trace-mapping, Readability və mövcud format parserləri | Sayt kodunu icra etmədən təhlil və orijinal faylların saxlanması                                             | Mövcud offline analiz saxlanıldı; AST-dən mümkün endpoint literalları, məqalə mətni və API/document MIME növünə görə fayl təhlili genişləndirildi. Literalın mövcudluğu işlək endpoint sübutu sayılmır        |
+| Babel, es-module-lexer, CSS Tree, trace-mapping, Readability və seçilmiş format parserləri | Sayt kodunu icra etmədən təhlil və orijinal faylların saxlanması                                             | Offline analiz genişləndirildi: CSS selector/rəng/font inventarı, HTML structured-data/form/link metadata-sı, NDJSON, CBOR, HLS, DASH, iCalendar, RSS/Atom və glTF/GLB strukturu. Literalın mövcudluğu işlək endpoint sübutu sayılmır |
 | SingleFile, ArchiveWeb.page və wabac                                                     | Səhifəni saxlamanın və replay-in sərhədlərini göstərən güclü arxitekturalar                                  | AGPL tətbiq kodu köçürülmədi və dependency kimi əlavə edilmədi. Brauzerin öz DOM/MHTML/screenshot API-ləri ilə ayrıca tətbiq yazıldı; tam replay mühərriki əlavə olunmayıb                                    |
 
-`finder`, axe-core, Lighthouse və HTTP/CSS/Resource Timing standartları selector, cədvəl, timing və cavab semantikası üçün istinad kimi qiymətləndirildi. Onların hamısı extension-a runtime dependency kimi yüklənmədi. Digər repoların saxlanma/offline/sonrakı iş qərarları 85 sətirlik cədvəldə ayrıca göstərilir. Bunlar ümumi kitabxana keyfiyyət reytinqi deyil, bu məqsədə uyğunluq qərarlarıdır.
+`finder`, axe-core, Lighthouse və HTTP/CSS/Resource Timing standartları selector, cədvəl, timing və cavab semantikası üçün istinad kimi qiymətləndirildi. Onların hamısı extension-a runtime dependency kimi yüklənmədi. Digər repoların saxlanma/offline/sonrakı iş qərarları 97 sətirlik cədvəldə ayrıca göstərilir. Bunlar ümumi kitabxana keyfiyyət reytinqi deyil, bu məqsədə uyğunluq qərarlarıdır.
 
 ## Əvvəl və indi
 
-2.2 yenilikləri: IndexedDB-nin schema-sı ilə yanaşı tipli record-ları; CacheStorage cavab byte-ları və səhifələmə; sessiyadan əvvəl yüklənmiş renderer resurslarının çıxarılması; dedicated/nested worker şəbəkəsi və kodu; müşahidə olunmuş frame URL-lərinə aid cookie-lər; brauzerin verdiyi runtime WASM bytecode-u; ZIP-də URL/versiya xəritəli `site/` və ayrıca `storage/` qovluqları. Yeni runtime dependency əlavə edilməyib.
+2.3 yenilikləri: bitməyən fetch/XHR response-larının ilk bufer və canlı byte-ları; readonly OPFS faylları; canvas PNG və DOM-da istinad olunan blob/data resursları; bəyan edilmiş JS/CSS source map-ləri və onların embedded original kodunun `sources/` qovluğuna çıxarılması. Yeni araşdırma 18 GitHub sorğusu ilə 271 namizədi, o cümlədən 182 ədəd 0 ulduzlu reponu əhatə edir. [Mənbələr, seçimlər, limitlər və Chromium-da tapılan durable-buffer xətası](RESEARCH-2026-12-03.md).
+
+2.2 yenilikləri: IndexedDB-nin schema-sı ilə yanaşı tipli record-ları; CacheStorage cavab byte-ları və səhifələmə; sessiyadan əvvəl yüklənmiş renderer resurslarının çıxarılması; dedicated/nested worker şəbəkəsi və kodu; müşahidə olunmuş frame URL-lərinə aid cookie-lər; brauzerin verdiyi runtime WASM bytecode-u; ZIP-də URL/versiya xəritəli `site/` və ayrıca `storage/` qovluqları. Offline CLI-yə CBOR, HLS/DASH, RSS/Atom, iCalendar və glTF/GLB parserləri əlavə edildi; bunlar extension-un MV3 bundle-ına yüklənmir.
 
 Əvvəl bir `/api/items?page=2` sorğusu üçün əsasən metod, URL strukturu, status və header adları qalırdı. DevTools açıq olduqda yalnız seçilmiş statik MIME-lərin məzmunu saxlanırdı. Dərin rejimdə API cavabının məzmunu, POST gövdəsi, header dəyərləri, dəqiq URL, mənbə və body-nin saxlanma vəziyyəti ayrıca yazılır. Eyni URL müxtəlif cavab qaytaranda SHA-256 açarları versiyaları ayırır; eyni byte-lar yalnız bir asset kimi saxlanır.
 
@@ -59,17 +61,22 @@ ZIP daxilində:
 | `site/files/`                   | Sayt yolu və content hash-i ilə HTML, kod, API və resurs faylları      |
 | `site/manifest.jsonl`            | Dəqiq URL, hash, versiya, provenance və çıxarılmış fayl əlaqəsi        |
 | `storage/*.json`                 | Web storage, tipli IndexedDB record-ları, cookie və cache indeksləri  |
+| `storage/opfs/files/<hash>`      | Sayt OPFS-sindəki faylların original binar məzmunu                     |
+| `generated/`                     | Canvas PNG və DOM-da istinad edilən blob/data resursları              |
+| `sources/<map-hash>/`             | Map-də verilən original mənbələr və provenance manifesti              |
 | `README.txt`                     | İxracın quruluşu və tipli storage formatının izahı                    |
 
 Çıxarılmış faylları `npm run analyze -- inventory.json OUTPUT_DIR` və `npm run assets -- inventory.json ASSETS_DIR OUTPUT.json` ilə analiz etmək mümkündür. `ASSETS_DIR` arxivdəki `assets` qovluğudur. Xarici parserlər saytdan yeni məlumat yükləmək və ya onun kodunu icra etmək üçün işə salınmır.
 
 ## Dəqiq sərhədlər
 
-Bu extension brauzerə çatmış və sessiya ərzində müşahidə olunmuş məlumatı, həmçinin brauzerdə qalan əlçatan resurs/yaddaş məzmununu əldə edir. Server kodunu, server DB-sini, açılmamış route-ları və dinamik vəziyyətləri, yüklənməmiş media seqmentlərini, DRM açarlarını və ixtiyari WebRTC trafiki tam çıxara bilməz. Form-file upload byte-ları CDP-də çatışmaya bilər. Shared/service worker internals, opaque-origin frame-lər və origin-private filesystem tam əhatə edilmir.
+Bu extension brauzerə çatmış və sessiya ərzində müşahidə olunmuş məlumatı, həmçinin brauzerdə qalan əlçatan resurs/yaddaş məzmununu əldə edir. Server kodunu, server DB-sini, açılmamış route-ları və dinamik vəziyyətləri, yüklənməmiş media seqmentlərini, DRM açarlarını və ixtiyari WebRTC trafiki tam çıxara bilməz. Form-file upload byte-ları CDP-də çatışmaya bilər. Shared/service worker internals və opaque-origin frame-lər tam əhatə edilmir. OPFS readonly və büdcəli şəkildə oxunur; locked fayllar və storage bucket-lər əlçatmaz qala bilər. Canvas şəkli WebGL command/shader replay-i deyil; revoked/unreferenced blob-lar tutulmaya bilər.
 
 IndexedDB üçün `count`, `records`, `complete` və tipli `$type/$id/$ref` representation var. Hər database daxilində readonly transaction istifadə olunur; müxtəlif database/cache snapshot-ları birlikdə atomik deyil. Böyük/naməlum dəyərlər `Truncated` marker-i ilə göstərilir. Keş cavabları request header-ləri ilə uyğunlaşdırılır; silinmiş, əlçatmaz və ya həddi keçən body-nin ayrıca statusu qalır. `site/files` faylları dəyişdirilməyən representation-lardır; URL rewrite və tətbiqin tam offline replay-i əlavə olunmayıb.
 
 HTTP body və DOM snapshot sənədləri sessiyanın icazəli origin-ləri ilə süzülür. CDP-nin paylaşılan string cədvəli də yenidən qurulur ki, çıxarılmış frame-in mətnləri orada qalmasın. MHTML/screenshot saxlanmış səhifə təsviridir; onların daxilində görünən resurs/frame-lər ola bilər. MHTML üçün əvvəlcədən görünən icazəsiz frame varsa tam arxiv əvəzinə əhatə boşluğu qeyd olunur. Naviqasiya və snapshot eyni anda baş verəndə arxiv konkret bir anın atomik tətbiq snapshot-u sayılmır.
+
+Bəyan edilmiş, icazəli source map-lər əlavə bounded GET ilə alınır; təxmin edilən URL-lər, redirect-lər və external sourceRoot istinadları yüklənmir. OPFS/renderer/cache oxunuşları sayta əlavə HTTP sorğusu göndərmir.
 
 HTTP body-lər brauzerin açdığı representation-dır, TLS və ya sıxılmış wire byte-ları deyil. Mətn CDP-dən Unicode kimi gələndə UTF-8 saxlanması ayrıca işarələnir; WARC charset, content encoding və uzunluğu saxlanmış gövdəyə uyğunlaşdırır. Orijinal müşahidə edilən başlıqlar inventarda qalır. CDP-nin adi request/response hadisələri bütün wire header-lərini və qoşmaları həmişə vermir.
 
@@ -83,11 +90,13 @@ Canlı DOM timeline-ı mətn/atributları məhdud uzunluqla saxlayır. Qapalı S
 
 `npm run typecheck`, `npm test`, `npm run test:browser`, `npm run zip`.
 
-Nəticələr və paket hash-i [verification.json](verification.json) faylındadır. 17 unit/format/storage testi və 3 Chromium testi yoxlanır. Dərin Chromium sınağı ZIP-i extension-un öz ixrac səhifəsindən endirir, yenidən açır və içində API body-si olan HAR, MHTML, `site/files`, manifest və əhatə hesabatını yoxlayır. WARC digest-i üçün istifadə olunan `hash-wasm` kitabxanasına görə extension səhifələrinin CSP-sində `wasm-unsafe-eval` icazəsi var. Runtime arxiv asılılıqlarının bildirişləri paketdəki `THIRD-PARTY-NOTICES.txt` faylına əlavə edilib.
+Nəticələr və paket hash-i [verification.json](verification.json) faylındadır. Unit/format/storage testləri offline parserlərin manifest, feed, calendar, CBOR və 3D metadata çıxışını da yoxlayır. Dərin Chromium sınağı ZIP-i extension-un öz ixrac səhifəsindən endirir, yenidən açır və içində API body-si olan HAR, MHTML, `site/files`, manifest və əhatə hesabatını yoxlayır. WARC digest-i üçün istifadə olunan `hash-wasm` kitabxanasına görə extension səhifələrinin CSP-sində `wasm-unsafe-eval` icazəsi var. Runtime arxiv asılılıqlarının bildirişləri paketdəki `THIRD-PARTY-NOTICES.txt` faylına əlavə edilib.
 
 Yoxlamalar query variantlarını və məzmun versiyalarını, POST və binar byte-ları, gzip-dən açılmış representation-u, redirect addımlarını, frame ID toqquşmalarını, adlandırılmış SSE-ni, WebSocket-in iki istiqamətini, ölçü/kvota boşluqlarını, dayandırma zamanı yazıları, WARC/HAR oxunuşunu və icazəsiz frame string-lərinin süzülməsini əhatə edir. Chromium fixture-i ayrıca qapalı shadow məzmununu, yaradılmış açıq shadow-un bütün uşaqlarını, mətn dəyişikliklərini, əlçatan təsviri və storage asset-ini yoxlayır.
 
 2.2 sınağı 105 real CacheStorage cavabını iki səhifədən, IndexedDB-nin count/index/record-larını, Date/BigInt/Map/Set/binary/Blob və dövri istinadları, HttpOnly cookie-ni, runtime WASM byte-larını və dedicated worker API cavabını təsdiqləyir. Sessiyadan əvvəl yüklənmiş şəkil bərpa olunur; həmin mərhələdə əlavə image request və cache URL-lərinə HTTP request göndərilmədiyi server sayğacı ilə yoxlanır. Kiçildilmiş record/value/time büdcələri üzrə qismənlik marker-ləri və DB məzmununun dəyişmədiyi ayrıca test edilir.
+
+2.3 sınağı bitməyən fetch-in ilk və son UTF-8 hissələrini, OPFS binar faylını, empty directory və oversized statusunu, canvas/data/blob məzmunlarını, source map və original TypeScript-in ZIP-dən oxunuşunu yoxlayır. Unit sınaqları yarışan stream hadisələri, yaddaş limiti, OPFS timeout/locked fayl və source path traversal hallarını da yoxlayır.
 
 Auditin təkrarı:
 
