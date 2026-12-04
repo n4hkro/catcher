@@ -1,6 +1,6 @@
 import type { Protocol } from "devtools-protocol";
 import { LIMITS, type ArtifactPurpose, type Session } from "../core/protocol";
-import { allowedOrigin } from "../core/urls";
+import { allowedOrigin, endpoint } from "../core/urls";
 import { loss, saveAsset, writeBatch } from "../storage/database";
 import { NetworkCapture, decodeBody, type CaptureIO } from "./network";
 import { computedStyles, scopedSnapshot } from "./snapshot";
@@ -8,15 +8,20 @@ import { storageExpression } from "./page-state";
 import { BrowserResources } from "./resources";
 import { FrameArtifacts } from "./frame-artifacts";
 import { DeclaredSourceMaps } from "./source-maps";
+import { RuntimeState } from "./runtime-state";
+import { EventListeners } from "./listeners";
+import { NativeObserver } from "./native-observer";
+import { frameAccessUrl, sameFrameDocument, type BrowserFrame } from "./frames";
 
 const marker = "catcher-debugger-session";
 type Target = { url: string; initialized: boolean; type: "page" | "iframe" | "worker" };
-type Context = { url: string; frame: string; internal: boolean };
+type Context = { url: string; frame: string; internal: boolean; default: boolean };
 export class DebuggerCapture {
   private targets = new Map<string, Target>();
   private contexts = new Map<string, Context>();
   private frameUrls = new Map<string, string>();
   private frameTargets = new Map<string, string>();
+  private frames = new Map<string, BrowserFrame>();
   private sheets = new Map<
     string,
     { target: string; header: Protocol.CSS.CSSStyleSheetHeader }
@@ -30,8 +35,13 @@ export class DebuggerCapture {
   private resources: BrowserResources;
   private frameArtifacts: FrameArtifacts;
   private sourceMaps: DeclaredSourceMaps;
+  private runtimeState: RuntimeState;
+  private listeners: EventListeners;
+  private native: NativeObserver;
+  private backendNodes = new Map<string, Set<number>>();
   private attached = false;
   private stopping = false;
+  private heartbeat?: ReturnType<typeof setInterval>;
   private snapshotTask?: Promise<void>;
   private io: CaptureIO;
   constructor(private session: Session) {
@@ -39,8 +49,8 @@ export class DebuggerCapture {
       allows: (url) => allowedOrigin(this.session.origins, url),
       send: <T>(method: string, params?: object, target?: string) =>
         this.send<T>(method, params, target),
-      save: (url, mime, bytes, purpose, requestId, label) =>
-        this.save(url, mime, bytes, purpose, requestId, label),
+      save: (url, mime, bytes, purpose, requestId, label, originalUrl) =>
+        this.save(url, mime, bytes, purpose, requestId, label, originalUrl),
       loss: (code, count) => loss(this.session.id, code, count),
       emit: async (event, document = "", at = Date.now()) => {
         await writeBatch(
@@ -59,6 +69,9 @@ export class DebuggerCapture {
     this.resources = new BrowserResources(this.io);
     this.frameArtifacts = new FrameArtifacts(this.io);
     this.sourceMaps = new DeclaredSourceMaps(this.io);
+    this.runtimeState = new RuntimeState(this.io);
+    this.listeners = new EventListeners(this.io);
+    this.native = new NativeObserver(this.io, session.id);
   }
   private send<T>(
     method: string,
@@ -102,6 +115,7 @@ export class DebuggerCapture {
     purpose: ArtifactPurpose,
     requestId: string,
     label?: string,
+    originalUrl?: string,
   ) {
     if (url.length > 8192 || !this.io.allows(url)) return null;
     return saveAsset(
@@ -120,6 +134,7 @@ export class DebuggerCapture {
         purpose,
         requestId: requestId.slice(0, 240),
         label: label?.slice(0, 240),
+        originalUrl,
       },
     );
   }
@@ -158,6 +173,10 @@ export class DebuggerCapture {
       type: "page",
     });
     await this.initialize("");
+    this.heartbeat = setInterval(() => {
+      if (this.attached && !this.stopping && this.tasks.size < LIMITS.captureTasks)
+        this.track(this.native.heartbeat(this.defaultContexts()));
+    }, 10_000);
     if (recovered) await this.io.loss("cdp-worker-recovered");
     this.track(this.snapshot());
   }
@@ -192,6 +211,8 @@ export class DebuggerCapture {
           );
         }
       }
+      if (entry.type !== "worker") await this.attempt("native-observer-unavailable", () =>
+        this.native.install(target, false, this.session.origins));
       await this.send(
         "Target.setAutoAttach",
         {
@@ -209,12 +230,54 @@ export class DebuggerCapture {
       // Every attached target must resume, including failed initialization.
       if (target) await this.send("Runtime.runIfWaitingForDebugger", {}, target).catch(() => {});
     }
+    // Evaluating JS in a worker held at its initial debugger barrier crashes
+    // Chromium 159's renderer. Enable network/debugger before resuming, then
+    // install the optional native observer once the worker is runnable.
+    if (entry.type === "worker") await this.attempt("native-observer-unavailable", () =>
+      this.native.install(target, true, this.session.origins));
   }
   update(session: Session) {
     this.session = session;
     for (const [target, entry] of this.targets)
-      if (!entry.initialized && this.io.allows(entry.url))
-        this.track(this.initialize(target));
+      if (!entry.initialized && (entry.type === "iframe" || this.io.allows(entry.url)))
+        this.track(entry.type === "iframe" ? this.initializeFrame(target) : this.initialize(target));
+      else if (entry.initialized)
+        this.track(this.native.install(target, entry.type === "worker", session.origins));
+  }
+  private rememberFrame(frame: BrowserFrame, target: string) {
+    this.frames.set(frame.id, frame);
+    this.frameUrls.set(frame.id, frame.url);
+    this.frameTargets.set(frame.id, target);
+  }
+  private frameDiagnostic(code: string, frame: BrowserFrame, target: string, detail: string) {
+    return this.io.emit({
+      kind: "diagnostic", code, count: 1, detail: detail.slice(0, 360),
+      url: endpoint(frame.url), rawUrl: frame.url.slice(0, 8192),
+      frameId: frame.id.slice(0, 120), targetSession: (target || "root").slice(0, 120),
+      ...(frame.securityOrigin !== undefined ? { securityOrigin: frame.securityOrigin.slice(0, 300) } : {}),
+    }, frame.id);
+  }
+  private async initializeFrame(target: string) {
+    const entry = this.targets.get(target);
+    if (!entry || entry.initialized) return;
+    let frame: BrowserFrame = { id: target, url: entry.url };
+    try {
+      const { frameTree } = await this.send<Protocol.Page.GetFrameTreeResponse>("Page.getFrameTree", {}, target);
+      frame = frameTree.frame;
+      this.rememberFrame(frame, target);
+      entry.url = frame.url;
+      if (frameAccessUrl(frame, (url) => this.io.allows(url))) {
+        await this.initialize(target);
+        return;
+      }
+      await this.frameDiagnostic("cdp-frame-origin-unavailable", frame, target,
+        "Frame URL or browser security origin is outside session origins");
+    } catch (error) {
+      await this.frameDiagnostic("cdp-frame-origin-unavailable", frame, target, String(error));
+    } finally {
+      // Metadata reads must not leave a rejected or failed target paused.
+      if (!entry.initialized) await this.send<void>("Runtime.runIfWaitingForDebugger", {}, target).catch(() => {});
+    }
   }
   handle(
     source: chrome.debugger.DebuggerSession,
@@ -241,10 +304,13 @@ export class DebuggerCapture {
         initialized: false,
         type,
       });
-      if (this.io.allows(targetUrl))
+      if (type === "iframe")
+        this.track(this.initializeFrame(p.sessionId));
+      else if (this.io.allows(targetUrl))
         this.track(this.initialize(p.sessionId));
       else {
-        this.track(this.io.loss("cdp-frame-origin-unavailable"));
+        this.track(this.frameDiagnostic("cdp-frame-origin-unavailable",
+          { id: p.targetInfo.targetId, url: p.targetInfo.url }, p.sessionId, "Worker origin is outside session origins"));
         this.track(this.send<void>("Runtime.runIfWaitingForDebugger", {}, p.sessionId).catch(() => {}));
       }
       return;
@@ -253,6 +319,7 @@ export class DebuggerCapture {
       const id = (raw as Protocol.Target.DetachedFromTargetEvent).sessionId;
       this.network.detach(id);
       this.targets.delete(id);
+      this.backendNodes.delete(id);
       for (const [key, value] of this.sheets)
         if (value.target === id) this.sheets.delete(key);
       for (const [key, value] of this.scripts)
@@ -260,7 +327,7 @@ export class DebuggerCapture {
       for (const key of this.contexts.keys())
         if (key.startsWith(id + "\0")) this.contexts.delete(key);
       for (const [frame, owner] of this.frameTargets)
-        if (owner === id) { this.frameTargets.delete(frame); this.frameUrls.delete(frame); }
+        if (owner === id) { this.frameTargets.delete(frame); this.frameUrls.delete(frame); this.frames.delete(frame); }
       return;
     }
     if (!this.targets.get(target)?.initialized) return;
@@ -269,11 +336,11 @@ export class DebuggerCapture {
       const id = (raw as Protocol.Page.FrameDetachedEvent).frameId;
       this.frameUrls.delete(id);
       this.frameTargets.delete(id);
+      this.frames.delete(id);
     }
     if (method === "Page.frameNavigated") {
       const frame = (raw as Protocol.Page.FrameNavigatedEvent).frame;
-      this.frameUrls.set(frame.id, frame.url);
-      this.frameTargets.set(frame.id, target);
+      this.rememberFrame(frame, target);
       // Stylesheet IDs are renderer-specific and become invalid after document navigation.
       for (const [key, sheet] of this.sheets)
         if (sheet.header.frameId === frame.id) this.sheets.delete(key);
@@ -281,12 +348,22 @@ export class DebuggerCapture {
     }
     if (method === "Runtime.executionContextCreated") {
       const c = (raw as Protocol.Runtime.ExecutionContextCreatedEvent).context;
-      const aux = c.auxData as { frameId?: string } | undefined;
+      const aux = c.auxData as { frameId?: string; isDefault?: boolean } | undefined;
       this.contexts.set(target + "\0" + c.id, {
         url: c.origin,
         frame: aux?.frameId ?? "",
         internal: c.name === "catcher-storage",
+        default: aux?.isDefault ?? this.targets.get(target)?.type === "worker",
       });
+    }
+    if (method === "Runtime.bindingCalled") {
+      const event = raw as Protocol.Runtime.BindingCalledEvent;
+      const context = this.contexts.get(target + "\0" + event.executionContextId);
+      const url = context && (this.frameUrls.get(context.frame) || context.url);
+      if (context?.default && url && event.name === this.native.binding) {
+        if (this.tasks.size < LIMITS.captureTasks) this.track(this.native.receive(event, url, target));
+        else this.track(this.io.loss("native-resource-backpressure"));
+      }
     }
     if (method === "Runtime.executionContextDestroyed")
       this.contexts.delete(
@@ -318,6 +395,7 @@ export class DebuggerCapture {
       );
     if (method === "Debugger.scriptParsed") {
       const event = raw as Protocol.Debugger.ScriptParsedEvent;
+      if (event.url.startsWith("catcher://") || this.contexts.get(target + "\0" + event.executionContextId)?.internal) return;
       if (this.scripts.size < LIMITS.files)
         this.scripts.set(target + "\0" + event.scriptId, { target, event });
       else this.track(this.io.loss("cdp-script-limit"));
@@ -339,9 +417,16 @@ export class DebuggerCapture {
   async detached(tab: number, reason: string) {
     if (tab !== this.session.tab || !this.attached || this.stopping) return;
     this.attached = false;
+    clearInterval(this.heartbeat);
     await this.io.loss("cdp-detached-" + reason.slice(0, 40));
     await this.network.stop();
     await chrome.storage.session.remove(marker);
+  }
+  private defaultContexts() {
+    return [...this.contexts.entries()].filter(([, c]) => c.default && this.io.allows(c.url)).map(([key]) => {
+      const [target, id] = key.split("\0");
+      return { target: target!, id: Number(id) };
+    });
   }
   snapshot(): Promise<void> {
     if (this.snapshotTask) return this.snapshotTask;
@@ -370,25 +455,43 @@ export class DebuggerCapture {
     if (!this.attached) return;
     for (const [target, entry] of this.targets) {
       if (!entry.initialized || entry.type === "worker") continue;
-      let allFramesAllowed = true;
+      let pageUrl: string | null = null;
+      const snapshotFrames = new Map<string, BrowserFrame>();
+      const excludedFrames = new Map<string, { frame: BrowserFrame; target: string }>();
+      const rememberTree = (tree: Protocol.Page.FrameTree, owner: string) => {
+        this.rememberFrame(tree.frame, owner);
+        snapshotFrames.set(tree.frame.id, tree.frame);
+        if (!frameAccessUrl(tree.frame, (url) => this.io.allows(url)))
+          excludedFrames.set(tree.frame.id, { frame: tree.frame, target: owner });
+        for (const child of tree.childFrames ?? []) rememberTree(child, owner);
+      };
       await this.attempt("cdp-frame-tree-unavailable", async () => {
         const result = await this.send<Protocol.Page.GetFrameTreeResponse>(
           "Page.getFrameTree",
           {},
           target,
         );
-        const walk = (tree: Protocol.Page.FrameTree) => {
-          this.frameUrls.set(tree.frame.id, tree.frame.url);
-          this.frameTargets.set(tree.frame.id, target);
-          if (!this.io.allows(tree.frame.url)) allFramesAllowed = false;
-          for (const child of tree.childFrames ?? []) walk(child);
-        };
         entry.url = result.frameTree.frame.url;
-        walk(result.frameTree);
+        rememberTree(result.frameTree, target);
+        pageUrl = frameAccessUrl(result.frameTree.frame, (url) => this.io.allows(url));
       });
-      if (!this.io.allows(entry.url)) continue;
+      if (!pageUrl) continue;
       if (!target) {
-        if (allFramesAllowed)
+        // Page.getFrameTree omits out-of-process frames. MHTML includes them,
+        // so verify every attached iframe target, including rejected targets.
+        for (const [owner, child] of [...this.targets]) {
+          if (!owner || child.type !== "iframe") continue;
+          try {
+            const { frameTree } = await this.send<Protocol.Page.GetFrameTreeResponse>("Page.getFrameTree", {}, owner);
+            child.url = frameTree.frame.url;
+            rememberTree(frameTree, owner);
+          } catch (error) {
+            const frame = { id: owner, url: child.url };
+            excludedFrames.set(owner, { frame, target: owner });
+            await this.frameDiagnostic("cdp-frame-tree-unavailable", frame, owner, String(error));
+          }
+        }
+        if (!excludedFrames.size)
           await this.attempt("cdp-mhtml-unavailable", async () => {
             const { data } =
               await this.send<Protocol.Page.CaptureSnapshotResponse>(
@@ -396,7 +499,7 @@ export class DebuggerCapture {
                 { format: "mhtml" },
               );
             await this.save(
-              entry.url,
+              pageUrl!,
               "multipart/related",
               new TextEncoder().encode(data),
               "mhtml",
@@ -404,7 +507,9 @@ export class DebuggerCapture {
               "Rendered page archive",
             );
           });
-        else await this.io.loss("mhtml-frame-origin-unavailable");
+        else for (const { frame, target: owner } of excludedFrames.values())
+          await this.frameDiagnostic("mhtml-frame-origin-unavailable", frame, owner,
+            "MHTML skipped because this frame's security origin is unverified or outside session origins");
         await this.attempt("cdp-screenshot-unavailable", async () => {
           const metrics =
             await this.send<Protocol.Page.GetLayoutMetricsResponse>(
@@ -428,7 +533,7 @@ export class DebuggerCapture {
           const bytes = decodeBody(result.data, true, LIMITS.screenshot);
           if (bytes)
             await this.save(
-              entry.url,
+              pageUrl!,
               "image/png",
               bytes,
               "screenshot",
@@ -445,15 +550,23 @@ export class DebuggerCapture {
             { computedStyles, includePaintOrder: true, includeDOMRects: true },
             target,
           );
-        const scoped = scopedSnapshot(snapshot, (url) => this.io.allows(url));
-        if (scoped.documents.length !== snapshot.documents.length)
-          await this.io.loss(
-            "cdp-snapshot-frame-excluded",
-            snapshot.documents.length - scoped.documents.length,
-          );
+        const allowsDocument = (url: string, frameId: string) => {
+          const frame = snapshotFrames.get(frameId);
+          return Boolean(frame && sameFrameDocument(frame, url) && frameAccessUrl(frame, (raw) => this.io.allows(raw)));
+        };
+        const scoped = scopedSnapshot(snapshot, allowsDocument);
+        this.backendNodes.set(target, new Set(scoped.documents.flatMap((d) => d.nodes.backendNodeId ?? [])));
+        for (const document of snapshot.documents) {
+          const url = snapshot.strings[document.documentURL] ?? "";
+          const frameId = snapshot.strings[document.frameId] ?? "";
+          if (allowsDocument(url, frameId)) continue;
+          const frame = snapshotFrames.get(frameId);
+          await this.frameDiagnostic("cdp-snapshot-frame-excluded", { ...frame, id: frameId, url }, target,
+            "DOM document has an excluded origin or changed since the frame tree was read");
+        }
         await this.json(
-          entry.url,
-          { ...scoped, computedStyles },
+          pageUrl!,
+          { ...scoped, computedStyles, targetSession: target || "root" },
           "dom",
           "DOM, text, shadow trees, layout and computed styles",
         );
@@ -463,7 +576,8 @@ export class DebuggerCapture {
     // Limit concurrency so large styles/source bundles cannot flood the worker.
     const jobs: Array<() => Promise<void>> = [];
     for (const [frameId, url] of this.frameUrls) {
-      if (!this.io.allows(url)) continue;
+      const frame = this.frames.get(frameId);
+      if (!this.io.allows(url) || !frame || !frameAccessUrl(frame, (raw) => this.io.allows(raw))) continue;
       const target = this.frameTargets.get(frameId) ?? "";
       jobs.push(() =>
         this.attempt("cdp-accessibility-unavailable", async () => {
@@ -493,6 +607,22 @@ export class DebuggerCapture {
               },
               target,
             );
+          const defaultContext = [...this.contexts.entries()].find(([key, c]) =>
+            key.startsWith(target + "\0") && c.frame === frameId && c.default && this.io.allows(c.url));
+          if (defaultContext) {
+            const contextId = Number(defaultContext[0].split("\0")[1]);
+            await this.attempt("runtime-state-unavailable", () =>
+              this.runtimeState.capture(contextId, url, target, world.executionContextId));
+            await this.attempt("event-listeners-unavailable", () =>
+              this.listeners.capture(contextId, url, target, (id) => {
+                const script = this.scripts.get(target + "\0" + id)?.event;
+                if (!script) return;
+                const c = this.contexts.get(target + "\0" + script.executionContextId);
+                if (!c?.default || !this.io.allows(c.url)) return;
+                return { url: script.url || this.frameUrls.get(c.frame) || c.url,
+                  frame: c.frame, sourceMapURL: script.sourceMapURL ?? "" };
+              }, this.backendNodes.get(target)));
+          }
           await this.attempt("cdp-opfs-unavailable", () =>
             this.frameArtifacts.fileSystem(world.executionContextId, target));
           await this.attempt("cdp-generated-unavailable", () =>
@@ -530,6 +660,12 @@ export class DebuggerCapture {
           );
         }),
       );
+    }
+    for (const [key, context] of this.contexts) {
+      const [target, id] = key.split("\0");
+      if (this.targets.get(target!)?.type === "worker" && context.default && this.io.allows(context.url))
+        jobs.push(() => this.attempt("runtime-state-unavailable", () =>
+          this.runtimeState.capture(Number(id), context.url, target)));
     }
     for (const { target, header } of this.sheets.values()) {
       const url = header.sourceURL || this.frameUrls.get(header.frameId) || "";
@@ -596,19 +732,23 @@ export class DebuggerCapture {
       );
     }
     // Only inspect storage for documents observed in this tab and allowed in this session.
-    const origins = new Map<string, string>(
-      [...this.frameUrls.values()]
-        .filter((url) => this.io.allows(url))
-        .map((url) => [new URL(url).origin, ""] as const),
-    );
-    for (const [frame, url] of this.frameUrls)
-      if (this.io.allows(url)) origins.set(new URL(url).origin, this.frameTargets.get(frame) ?? "");
+    const origins = new Map<string, string>();
+    const cookieUrls: string[] = [];
+    for (const [frameId, frame] of this.frames) {
+      const url = frameAccessUrl(frame, (raw) => this.io.allows(raw));
+      if (!url) continue;
+      const origin = new URL(url).origin;
+      const target = this.frameTargets.get(frameId) ?? "";
+      // Prefer the main renderer; an excluded OOPIF must not take ownership
+      // of the origin's cache/cookie read just because its URL matches it.
+      if (!origins.has(origin) || !target) origins.set(origin, target);
+      if (this.io.allows(frame.url) && !cookieUrls.includes(frame.url)) cookieUrls.push(frame.url);
+    }
     for (const [origin, target] of origins) {
       jobs.push(() =>
         this.attempt("cdp-cache-inventory-unavailable", () => this.resources.caches(origin, target)),
       );
     }
-    const cookieUrls = [...new Set([...this.frameUrls.values()].filter((url) => this.io.allows(url)))];
     if (cookieUrls.length) jobs.push(() => this.attempt("cdp-cookies-unavailable", async () => {
       const { cookies } = await this.send<Protocol.Network.GetCookiesResponse>("Network.getCookies", { urls: cookieUrls });
       await this.json(cookieUrls[0]!, { format: "CATCHER_COOKIE_STATE_V1", urls: cookieUrls, cookies },
@@ -625,6 +765,8 @@ export class DebuggerCapture {
     try {
       await this.checkpoint();
     } finally {
+      clearInterval(this.heartbeat);
+      await this.native.stop(this.defaultContexts()).catch(() => this.io.loss("native-observer-stop-error"));
       this.stopping = true;
       try {
         await this.network.stop();

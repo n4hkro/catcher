@@ -206,6 +206,7 @@ test("named SSE and both WebSocket directions persist before an unfinished strea
   const stream = f.events.filter((e) => e.kind === "stream");
   assert.equal(stream.length, 5);
   assert(stream.every((e) => e.complete));
+  assert(stream.some((e) => e.transport === "websocket" && e.action === "close"));
   assert(
     stream.some((e) => e.name === "custom-update" && e.eventId === "event-7"),
   );

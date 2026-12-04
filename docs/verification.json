@@ -1,67 +1,126 @@
 {
-  "version": "2.3.0",
-  "date": "2026-12-03",
+  "version": "2.4.1",
+  "date": "2026-12-04",
+  "timezone": "Asia/Baku",
   "checks": {
     "typecheck": "passed",
     "unitFormatStorage": {
-      "passed": 25,
-      "failed": 0
+      "passed": 36,
+      "failed": 0,
+      "durationMs": 10886.6105
     },
     "chromium": {
-      "passed": 3,
+      "passed": 5,
       "failed": 0,
       "version": "159.0.8154.6",
       "headless": true,
+      "serial": true,
       "includesBrowserZipDownloadAndReadback": true,
       "deepFixture": {
         "httpExchanges": 15,
-        "uniqueArtifacts": 159,
+        "uniqueArtifacts": 168,
         "cacheEntries": 105,
         "verifies": [
-          "IndexedDB typed records, schemas, readonly preservation and budget markers",
-          "Renderer recovery and paginated binary CacheStorage recovery without HTTP refetch",
-          "Dedicated worker response, HttpOnly cookie, runtime WASM and closed shadow DOM",
-          "Unfinished fetch initial bytes, later UTF-8 bytes and target request ID separation",
-          "Partial stream HAR payload and WARC-Truncated with exact response byte readback",
-          "Nested OPFS binary file, empty directory and oversize metadata, with ZIP readback",
-          "Canvas PNG, blob binary resource and data URL contents",
-          "Declared source map and original TypeScript extraction even when its site path is already exported",
-          "Real browser ZIP download, site manifests, file bytes and excluded-origin sentinels"
+          "Original OPFS/IndexedDB/CacheStorage/renderer/network/stream/source-map/WASM behavior",
+          "Dedicated worker runtime state and exact bytes of immediately revoked worker Blob",
+          "API body versions, partial stream HAR and WARC-Truncated payload bytes"
         ],
         "observedExpectedCoverageGaps": {
           "opfs-partial": 4,
           "cdp-frame-origin-unavailable": 1,
-          "cdp-request-unfinished": 2
+          "cdp-request-unfinished": 2,
+          "cdp-extra-headers-unavailable": 1,
+          "mhtml-frame-origin-unavailable": 1
         }
-      }
+      },
+      "runtimeFixture": {
+        "runtimeSnapshots": 3,
+        "verifies": [
+          "Application globals and global lexical roots, BigInt/Map/Set, cycles and aliases",
+          "Getter/toJSON/proxy counters remain zero",
+          "Window/button/closed-shadow callback sources and script/node locations",
+          "Excluded-origin runtime/listener sentinels absent",
+          "Immediately revoked non-DOM Blob bytes, restored native URL descriptor",
+          "Real software WebGL shader source and ZIP shader file",
+          "Cookie and multiple Set-Cookie values on correct redirect hops",
+          "HTTP 304 wire validation separated from cached 200 representation; both WARC bodies have content-type and exact cached bytes"
+        ],
+        "observedExpectedCoverageGaps": {
+          "cdp-frame-origin-unavailable": 2,
+          "runtime-state-partial": 3,
+          "mhtml-frame-origin-unavailable": 3
+        },
+        "realWebGPUHardwareTested": false
+      },
+      "inheritedFrameFixture": {
+        "passed": 1,
+        "failed": 0,
+        "inheritedMhtmlSnapshots": 2,
+        "excludedFrameDiagnostics": 2,
+        "verifies": [
+          "Inherited about:blank, about:srcdoc, nested blank and blob frame DOM/MHTML content",
+          "Sandbox opaque and foreign OOPIF exclusions and frame URL/securityOrigin diagnostics",
+          "MHTML suppression when excluded frames are present",
+          "Opaque HTTP frame messages rejected using browser sender.origin; excluded frame text absent from all inventory records"
+        ],
+        "observedExpectedCoverageGaps": {
+          "cdp-frame-origin-unavailable": 2,
+          "mhtml-frame-origin-unavailable": 4,
+          "cdp-request-unfinished": 1
+        }
+      },
+      "durationMs": 35157.0569
     },
     "zipCrcAndManifest": "passed",
     "zipMatchesBuiltFiles": "passed",
     "researchRowsUniqueAndComplete": "passed",
-    "primarySourceHashesMatchCheckouts": "passed",
+    "researchSourceHashesMatchCheckouts": 2640,
     "researchSourceLinksMatchCommits": "passed",
-    "gitDiffWhitespace": "passed"
+    "gitDiffWhitespace": "passed",
+    "releaseSourceFingerprintSha256": "fb95d90a1394496dae38544eead83509bcdaf7167ef817552d650e76d883cff8",
+    "npmAudit": {
+      "vulnerabilities": 0
+    },
+    "auditRegressions": {
+      "rejectsOpaqueContentScriptOrigins": true,
+      "excludedFrameContentAbsentFromInventoryRecords": true,
+      "strictOfficeArchiveMetadataTypesAndEntryCountBoundaries": true,
+      "harOneToOneDeduplication": true,
+      "deepCaptureOptInByDefault": true
+    },
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
   },
   "research": {
-    "repositories": 97,
-    "originalRepositories": 85,
-    "newRepositories": 12,
-    "primarySourceFiles": 227,
-    "automatedImportContextFiles": 1507,
-    "repositoryFilesInventoried": 107102,
-    "githubQueries": 18,
-    "githubCandidates": 271,
-    "zeroStarCandidates": 182,
-    "scope": "Selected-module architecture assessment for every checkout, plus static import/package/test inventory. Discovery is capped at 40 results per query. Not an exhaustive GitHub or line-by-line/history/transitive-security audit; external repo code and test suites were not run."
+    "repositories": 108,
+    "previousRepositories": 97,
+    "newRepositories": 11,
+    "primarySourceFiles": 273,
+    "automatedImportContextFiles": 2367,
+    "repositoryFilesInventoried": 108981,
+    "newGithubQueries": 18,
+    "newGithubCandidates": 370,
+    "newZeroStarCandidates": 291,
+    "allGithubQueries": 36,
+    "allGithubCandidates": 617,
+    "allZeroStarCandidates": 454,
+    "scope": "Selected-module architecture assessment plus static import/package/test inventory for every checkout. Up to three import hops and 128 context modules per repository. Search capped at 40 results/query; neither exhaustive GitHub coverage nor line-by-line/history/transitive audit. External repository code and test suites were not executed."
   },
   "extension": {
-    "file": "dist/catcher-2.3.0-chrome.zip",
-    "bytes": 159643,
+    "file": "dist/catcher-2.4.1-chrome.zip",
+    "bytes": 168795,
     "files": 11,
-    "sha256": "36d0f1ab373666bc42375fc51497124a3af6b3d3f4f7c335d1a300336eb4592b"
+    "sha256": "30f25d4c5d831898a9391b6fda53c72b0010aada67084263c2bcc480a7c4f1dc"
   },
   "materialTradeoffs": [
-    "Renderer response buffers are used because Chromium 159 durable messages omit initial streamed bytes. Cross-process navigation may evict some completed response bodies.",
-    "OPFS, generated resources, source-map originals and live response streams are bounded; per-entry and coverage statuses expose gaps. Declared source maps use additional allowed-origin GETs with redirects disabled."
-  ]
+    "Runtime graphs omit accessors, proxies, binary views, closure/module environments and values outside time/size limits; markers expose gaps. Real WebGPU hardware was not tested; WGSL is unit-tested with a fake GPUDevice.",
+    "Worker native hooks install after debugger resume to avoid Chromium 159 renderer crash; earliest worker Blob/shader creations may be missed.",
+    "Native observers temporarily wrap object URL and shader creation APIs in deep mode; stop restores owned descriptors and drains reads, debugger loss leaves a lease of up to 30 seconds.",
+    "CDP descriptor/listener responses lack server-side pagination, so post-read bounds cannot prevent every large protocol allocation.",
+    "Additional frame-origin/resource diagnostics changes in the shared working tree were preserved and included in the final typecheck, unit and browser suite. Inherited frame authorization also passed a dedicated unpacked MV3 browser fixture.",
+    "Existing renderer-buffer, quota, OPFS, media and server-side coverage limitations remain documented in coverage.json and RESEARCH-2.4.md.",
+    "Content-script messages require an allowed sender.origin matching the document URL origin; opaque and missing origins are rejected. Final package/report consistency is checked by npm run verify:release."
+  ],
+  "verifiedAt": "2026-12-04T03:22:32+00:00"
 }

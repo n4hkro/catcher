@@ -67,6 +67,11 @@ test(
     await other.goto(origin + "/other");
     const panel = await ctx.newPage();
     await panel.goto(base + "/popup.html");
+    assert.equal(await panel.locator("#deep").isChecked(), false);
+    assert.match(await panel.locator("body").innerText(), /query dəyərləri ilə/);
+    assert.match(await panel.locator("body").innerText(), /token, cookie/);
+    assert.match(await panel.locator("body").innerText(), /source map URL-lərinə/);
+    assert.match(await panel.locator("body").innerText(), /storage açarlarını/);
     const sid = await panel.evaluate(async (origin) => {
       const tabs = await chrome.tabs.query({});
       const tab = tabs.find((x) => x.url === origin + "/");

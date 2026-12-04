@@ -38,7 +38,7 @@ test(
       if (url.pathname.startsWith("/cached/")) { cacheRequests++; res.end("unexpected-refetch"); return; }
       if (url.pathname === "/worker.js") {
         res.setHeader("Content-Type", "application/javascript");
-        res.end('self.onmessage=async()=>{postMessage(await(await fetch("/api?v=worker")).text())}');
+        res.end('self.workerRuntimeState={value:"worker-runtime-fixture"};self.onmessage=async()=>{const result=await(await fetch("/api?v=worker")).text();await new Promise(resolve=>setTimeout(resolve,50));const url=URL.createObjectURL(new Blob([new Uint8Array([7,0,255,17])]));URL.revokeObjectURL(url);postMessage(result)}');
         return;
       }
       if (url.pathname === "/api") {
@@ -357,6 +357,10 @@ test(
       return { rows, assets };
     }, session);
     const rows = data.rows as Array<{ event: Evidence }>;
+    assert(rows.some((r) => r.event.kind === "asset" && r.event.purpose === "runtime" &&
+      data.assets.some((a) => a.hash === (r.event as { hash: string }).hash && a.text.includes("worker-runtime-fixture"))), JSON.stringify(result.value.losses));
+    assert(rows.some((r) => r.event.kind === "asset" && r.event.purpose === "embedded-resource" &&
+      data.assets.some((a) => a.hash === (r.event as { hash: string }).hash && a.bytes.join(",") === "7,0,255,17")), JSON.stringify(result.value.losses));
     const http = rows.map((r) => r.event).filter((e) => e.kind === "http");
     for (const version of ["one", "two", "redirect", "worker"]) {
       const e = http.find((e) => e.rawUrl.endsWith("v=" + version));

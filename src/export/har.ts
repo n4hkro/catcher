@@ -1,4 +1,5 @@
 import { records } from "../storage/database";
+import { extraHeaderIndex, withExtraHeaders, type ObservedExchange } from "./http-headers";
 import type {
   Evidence,
   HttpExchange,
@@ -64,6 +65,9 @@ type HarEntry = {
     requestBodyState?: string;
     responseBodyState?: string;
     fromServiceWorker?: boolean;
+    wireStatus?: number;
+    requestHeadersSource?: string;
+    responseHeadersSource?: string;
   };
   _webSocketMessages?: unknown[];
   _eventSourceMessages?: unknown[];
@@ -165,7 +169,7 @@ function hopEntry(rows: NetworkRow[]): HarEntry {
 
 async function deepEntry(
   s: Session,
-  e: HttpExchange,
+  e: ObservedExchange,
   streams: Array<StoredSample & { event: StreamMessage }>,
 ): Promise<HarEntry> {
   const requestType =
@@ -283,6 +287,9 @@ async function deepEntry(
       requestBodyState: e.requestBodyState,
       responseBodyState: e.responseBodyState,
       fromServiceWorker: e.fromServiceWorker,
+      wireStatus: e.wireStatus,
+      requestHeadersSource: e.requestHeadersSource ?? "provisional",
+      responseHeadersSource: e.responseHeadersSource ?? "provisional",
     },
   };
   const messages = [];
@@ -304,6 +311,7 @@ async function deepEntry(
 }
 
 async function* entries(s: Session): AsyncGenerator<HarEntry> {
+  const extraHeaders = await extraHeaderIndex(s);
   const groups = new Map<string, NetworkRow[]>();
   const deep: HttpExchange[] = [],
     streamRows: Array<StoredSample & { event: StreamMessage }> = [];
@@ -356,24 +364,28 @@ async function* entries(s: Session): AsyncGenerator<HarEntry> {
     const messages = (streamsByRequest.get(e.requestId) ?? []).filter(
       (row) => row.event.action === "message",
     );
-    yield await deepEntry(s, e, messages);
+    yield await deepEntry(s, withExtraHeaders(e, extraHeaders), messages);
   }
   entries.sort(
     (a, b) => Date.parse(a.startedDateTime) - Date.parse(b.startedDateTime),
   );
+  const deepTimeOffsets = new Map<string, number>();
   for (const entry of entries) {
     // Both sources remain in inventory.json; prefer the body-bearing CDP entry in HAR.
     const times =
       deepTimes.get(entry.request.method + " " + entry.request.url) ?? [];
     const at = Date.parse(entry.startedDateTime);
-    let lo = 0,
-      hi = times.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (times[mid]! < at - 249) lo = mid + 1;
-      else hi = mid;
+    const key = entry.request.method + " " + entry.request.url;
+    let next = deepTimeOffsets.get(key) ?? 0;
+    while (times[next] !== undefined && times[next]! <= at - 250) next++;
+    deepTimeOffsets.set(key, next);
+    if (times[next] !== undefined && Math.abs(times[next]! - at) < 250) {
+      // One body-bearing CDP exchange may suppress only one metadata-only
+      // webRequest entry. Reusing the same timestamp can hide concurrent or
+      // repeated requests to the same endpoint.
+      deepTimeOffsets.set(key, next + 1);
+      continue;
     }
-    if (times[lo] !== undefined && Math.abs(times[lo]! - at) < 250) continue;
     yield entry;
   }
   for (const [id, rows] of streamsByRequest) {

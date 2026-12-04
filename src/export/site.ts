@@ -63,6 +63,13 @@ binary və Blob/File baytları base64-dür. complete:false və Truncated itkilə
 CacheStorage indeksində body hash-i assets/ qovluğundakı cavaba bağlanır.
 OPFS indeksində path massivləri və body hash-ləri var; fayllar storage/opfs/files/<hash> yolundadır.
 generated/ canvas PNG-ləri və DOM-da istinad edilən blob/data resurslarıdır.
+Başlanğıcdan izlənmiş blob-lar URL dərhal ləğv edilsə belə generated/ qovluğunda saxlanır.
+runtime/state/ JavaScript global və lexical vəziyyətinin descriptor qrafıdır; $ref obyektlərə bağlanır.
+Getter, toJSON, store metodları və closure-lar çağırılmır; complete:false büdcə və dəstəklənməyən tipləri göstərir.
+runtime/listeners/ DOM hadisə dinləyicilərini backendNodeId, scriptId və sıfırdan başlayan sətir/sütunla əlaqələndirir.
+runtime/shaders/ müşahidə edilmiş GLSL/WGSL mənbələridir; GPU command/texture replay-i deyil.
+http-headers hadisələri gecikən real CDP ExtraInfo başlıqlarını sorğu ID-si ilə bağlayır;
+HAR/WARC həmin başlıqları birləşdirir, HAR wireStatus-u renderer statusundan ayrıca saxlayır.
 CATCHER_GENERATED_STATE_V1 snapshot-u element indeksini və body hash-ini saxlayır.
 Bu element indeksi həmin snapshot-un DOM traversal sırasıdır, CDP node ID-si deyil.
 site/files/ daxilində bəyan edilmiş source map-lər .map faylı kimi də saxlanır.

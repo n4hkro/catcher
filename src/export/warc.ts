@@ -2,6 +2,7 @@ import { WARC_1_1, WARCRecord, WARCSerializer } from "warcio";
 import { assets, records } from "../storage/database";
 import type { Asset, Session } from "../core/protocol";
 import { VERSION } from "../core/protocol";
+import { extraHeaderIndex, withExtraHeaders } from "./http-headers";
 
 async function* blobBytes(blob: Blob): AsyncGenerator<Uint8Array> {
   const reader = blob.stream().getReader();
@@ -43,15 +44,21 @@ async function* archiveBytes(session: Session) {
   for await (const asset of assets(session.id)) byHash.set(asset.hash, asset);
 
   const captured = new Set<string>();
+  const extraHeaders = await extraHeaderIndex(session);
   for await (const row of records(session.id)) {
-    const e = row.event;
-    if (e.kind !== "http") continue;
+    if (row.event.kind !== "http") continue;
+    const e = withExtraHeaders(row.event, extraHeaders);
     const target = e.rawUrl;
     const date = new Date(e.started).toISOString();
     const requestBody = e.requestBody ? byHash.get(e.requestBody) : undefined;
     const responseBody = e.responseBody
       ? byHash.get(e.responseBody)
       : undefined;
+    // A wire 304 validates a cached 200 representation. The archived body
+    // needs effective representation headers as well as the validation headers.
+    const responseHeaders = e.wireStatus === 304 && e.status !== 304
+      ? [...row.event.responseHeaders.filter((h) => !e.responseHeaders.some((extra) => extra.name.toLowerCase() === h.name.toLowerCase())), ...e.responseHeaders]
+      : e.responseHeaders;
     const clean = (
       headers: Array<{ name: string; value: string }>,
       size: number,
@@ -113,7 +120,7 @@ async function* archiveBytes(session: Session) {
           warcVersion: WARC_1_1,
           statusline: `HTTP/1.1 ${e.status} ${e.statusText.replace(/[\r\n]/g, " ")}`,
           httpHeaders: clean(
-            e.responseHeaders,
+            responseHeaders,
             responseBody?.bytes ?? 0,
             true,
             e.responseBodyEncoding === "utf8",

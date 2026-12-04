@@ -20,8 +20,8 @@ apache--arrow-js|src/ipc/reader.ts;src/io/stream.ts|Arrow IPC schema and record 
 APIDevTools--swagger-parser|lib/index.js;lib/validators/spec.js|OpenAPI validation and reference resolution|defer: automatic external reference fetching is unsuitable for passive capture
 babel--babel|packages/babel-parser/src/index.ts;packages/babel-parser/src/parser/statement.ts|JavaScript AST without evaluating site code|existing offline parser
 boniaditya--WebArchive-Pilot|background.js;archive-export.js;mhtml.js|Browser MHTML and archive packaging|reference: native pageCapture already present
-ChromeDevTools--devtools-frontend|front_end/models/har/Log.ts;front_end/models/har/Writer.ts|HAR bodies, timing, redirect hops and stream messages|adapt
-ChromeDevTools--devtools-protocol|pdl/domains/Network.pdl;pdl/domains/DOMSnapshot.pdl;pdl/domains/Page.pdl;pdl/domains/Accessibility.pdl;pdl/domains/DOMStorage.pdl;pdl/domains/Target.pdl;pdl/domains/CacheStorage.pdl|Browser bodies, renderer resource recovery, cookies, cache bodies, worker/frame sessions, layout and accessibility|adapt
+ChromeDevTools--devtools-frontend|front_end/models/har/Log.ts;front_end/models/har/Writer.ts;front_end/core/sdk/NetworkManager.ts;front_end/core/sdk/DOMDebuggerModel.ts|HAR bodies, ExtraInfo redirect ordering, listener script/node locations and live messages|adapt header alignment and listener metadata, without DevTools UI dependency
+ChromeDevTools--devtools-protocol|pdl/domains/Network.pdl;pdl/domains/DOMSnapshot.pdl;pdl/domains/Page.pdl;pdl/domains/Accessibility.pdl;pdl/domains/DOMStorage.pdl;pdl/domains/Target.pdl;pdl/domains/CacheStorage.pdl;pdl/domains/DOMDebugger.pdl;json/js_protocol.json|Native network, descriptor inspection, global lexicals, bindings, frame/worker sessions and event listeners|adapt; page/worker runtime graphs, real headers and native observers added
 colinhacks--zod|packages/zod/src/v4/core/parse.ts;packages/zod/src/v4/core/schemas.ts|Runtime validation at trust boundaries|defer: Valibot already supplies this capability
 csstree--csstree|lib/parser/create.js;lib/syntax/node/Url.js;lib/walker/create.js|CSS syntax trees and resource references|existing offline parser
 dequelabs--axe-core|lib/commons/table/to-grid.js;lib/commons/table/get-headers.js|Table cell spans and header associations|reference
@@ -110,8 +110,19 @@ puppeteer--puppeteer|packages/puppeteer-core/src/cdp/ResponseBodyStream.ts;packa
 webrecorder--browsertrix-crawler|src/util/recorder.ts;src/util/screenshots.ts;src/util/textextract.ts;src/crawler.ts|Browser-based crawling, resource acquisition, text snapshots and WACZ pipeline|architecture reference only; AGPL code not copied; crawling/server/container runtime not bundled
 WICG--file-system-access|index.bs;README.md|Filesystem permission boundaries and origin-specific storage versus external user files|specification reference; no external file picker or write access
 TheWizardNexus--DBOPFS-Studio|extension/agent/dbopfs-page-agent.js;extension/shared/dbopfs-protocol.js;extension/shared/dbopfs-client.js|Origin-correct OPFS access, raw files and database-specific adapter|PolyForm Noncommercial reference only; no code copied; raw original OPFS files retained without app schema assumptions
-adityakhadsecode--ModelHarbor|page-hook.js;background.js;formats.js;content.js|Binary format sniffing, Blob URL lifecycle and 3D model dependency capture|MIT reference; independent DOM-referenced blob/data capture added; no main-world prototype hooks or transformed model exports
+adityakhadsecode--ModelHarbor|page-hook.js;background.js;formats.js;content.js|Binary format sniffing, Blob URL lifecycle and 3D model dependency capture|MIT reference; independent Blob lifecycle capture now supplements DOM snapshots; no format transformation
 abdulmisbaudeen001-netizen--Website-Intelligence-Agent|website-intelligence-agent.zip!wia/src/browser/engine.js;website-intelligence-agent.zip!wia/src/code/index.js;website-intelligence-agent.zip!wia/src/evidence/store.js|Code index, declared source maps, embedded originals and bounded evidence|reference only: no explicit license; source archive inspected without executing; server/LLM runtime not included
+DiscoSecurity--console-capture|inject.js;bridge.js;db.js;manifest.json|Own-descriptor JS surface sweep, bootstrap globals, runtime hooks and persisted evidence|MIT reference; independent CDP graph captures globals/lexicals without getter/toJSON/store calls; secret scanning and taint hooks not included
+sebavan--Spector.gpu|src/core/capture/captureSession.ts;src/core/recorders/recorderManager.ts;src/core/spies/deviceSpy.ts;spec/capture-engine.md|WebGPU shader descriptor recording, bounded capture sessions and teardown|MIT reference; independent literal WGSL observer, no GPU commands/textures/replay dependency
+velvetfrustum--ispettore|src/backend/webgpu/capture/installWebGpuCapture.js;src/backend/webgl/intercept/apiSpec.js;src/shared/storage/transferSender.js;src/backend/webgl/capture/contextInfo.js|GPU method interception, shader records, capture transfer budgets and descriptor-safe restoration|Apache-2.0 reference; independent GLSL/WGSL source capture and conditional descriptor restoration
+markruler--hoardini|src/content/mse-hook.js;src/shared/mse-capture.js;tests/mse-hook.test.js|MediaSource append observation, bounded fragment parsing and capture lifecycle|MIT reference; MediaSource blob is not a Blob file; keep observed HTTP fragments; no playback acceleration/remux pipeline
+Jozefpodlecki--media-catch|src/injected/blob-hook.ts;src/injected/media-observer.ts;tests/hook.test.cjs|Native Blob getters, revoked URL retention, bounded read queue and conditional teardown|MIT declared in package.json; independent CDP binding observer reads Blob objects and drains pending reads; no application code copied
+udaybhan-0612--UI-CLONER-AI-EXTENSION|ui-cloner-ai/content.js;ui-cloner-ai/utils/styleExtractor.js;ui-cloner-ai/utils/reactGenerator.js;ui-cloner-ai/manifest.json|DOM/style extraction and heuristic HTML/React reconstruction|No explicit license; code not copied; original DOM/CSS/AX and runtime evidence are retained instead of heuristic generated React
+brendan-duncan--webgpu_inspector|src/webgpu_inspector.js;src/utils/descriptor_json.js;src/utils/worker_context.js;src/utils/capture_binary.js|WebGPU object identity, worker contexts, shader/binary capture and descriptor serialization|MIT reference; bounded source-only GPU observer and worker integration; replay and arbitrary GPU buffer readback not bundled
+FrilLab--frillens|lib/shaders/devtools.ts;lib/runtime/instrumentation.ts;lib/runtime/object-url.ts;lib/assets/recorded-resource.ts|Exact observed resource matching, shader acquisition, bounded hooks, TTL and conditional restoration|MIT reference; independent source observation with an expiring lease and exact descriptor restoration; no reconstructed/sanitized assets substituted for originals
+vikaskoppineedi--sessionlens|extension/background.js;extension/content.js;sessionlens/tshark.py;sessionlens/bodies.py|Per-action browser observations plus decrypted packet analysis and cookie/storage changes|MIT reference; OS packet capture, TLS keylog and macOS orchestration cannot run in MV3; real browser ExtraInfo headers are retained
+joweyboy12-design--website-replicator|replicator/capture.py;replicator/store.py;replicator/replay.py;replicator/util.py|Route interception, whole-body capture, SQLite archive and original-origin replay|No explicit license; code not copied; changing Range/conditional requests, tracker responses and automatic clicks would alter observed behavior; preserve native traffic and query versions
+ai-ecoverse--slicc-cdp|crates/playwright-cli/src/snapshot.rs;crates/playwright-cli/src/recorder.js;crates/cdp-client/src/cdp.rs;src/browser.js|CDP transport/session isolation, semantic node references and action recorder|Apache-2.0 reference; native chrome.debugger remains transport; target session identity added to runtime/listener/DOM artifacts; no external browser server or CLI bundled
 """.strip()
 
 
@@ -136,7 +147,7 @@ def source_bytes(repo: Path, relative: str) -> bytes:
 
 
 def related_modules(repo: Path, sources: list[dict]) -> tuple[list, list]:
-    """Follow at most two local-import hops; aliases/external packages stay unresolved.
+    """Follow at most three local-import hops; aliases/external packages stay unresolved.
 
     These are machine-inspected context modules, not a claim of manual line review.
     A hard cap keeps very large monorepos from dominating the inventory.
@@ -145,7 +156,7 @@ def related_modules(repo: Path, sources: list[dict]) -> tuple[list, list]:
     seen = {p.resolve() for p, _ in queue}
     context, edges = [], []
     for source, depth in queue:
-        if depth >= 2:
+        if depth >= 3:
             continue
         content = source.read_text(encoding="utf-8", errors="replace")
         for specifier in sorted(set(IMPORT.findall(content))):
@@ -162,7 +173,7 @@ def related_modules(repo: Path, sources: list[dict]) -> tuple[list, list]:
             if target is None:
                 continue
             edges.append({"from": source.relative_to(repo).as_posix(), "specifier": specifier, "to": target.relative_to(repo).as_posix()})
-            if target in seen or len(context) >= 64:
+            if target in seen or len(context) >= 128:
                 continue
             seen.add(target)
             raw = target.read_bytes()
@@ -213,7 +224,7 @@ def audit(root: Path, output: Path) -> None:
                     symbols.append({"line": i + 1, "text": line.strip()[:200]})
                 for specifier in re.findall(r'''(?:from\s*|require\s*\(|import\s*\()\s*["']([^"']+)["']''', line):
                     imports.add(specifier)
-                if re.search(r"getResponseBody|requestWillBeSent|loadingFinished|redirectResponse|captureSnapshot|MutationObserver|attachShadow|shadowRoot|backpressure|highWaterMark|\.transaction\(|readable|boundary|rowSpan|colSpan|aria-labelledby|sourceMap|sourceMappingURL|JSON\.parse|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|Content-Encoding|WARC-|abort\(|resolveImportMap", line):
+                if re.search(r"getResponseBody|requestWillBeSent|loadingFinished|redirectResponse|captureSnapshot|MutationObserver|attachShadow|shadowRoot|backpressure|highWaterMark|\.transaction\(|readable|boundary|rowSpan|colSpan|aria-labelledby|sourceMap|sourceMappingURL|JSON\.parse|eval\(|new Function|fetch\(|XMLHttpRequest|WebSocket|Content-Encoding|WARC-|abort\(|resolveImportMap|ExtraInfo|getProperties|PropertyDescriptor|globalLexicalScopeNames|getEventListeners|createObjectURL|revokeObjectURL|shaderSource|createShaderModule|WeakMap|MAX_|budget|limit|dispose|teardown", line):
                     if not line.lstrip().startswith(("//", "*", "#")):
                         signals.append({"line": i + 1, "text": line.strip()[:240]})
             sources.append({"file": relative, "lines": len(lines), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
@@ -255,7 +266,7 @@ def audit(root: Path, output: Path) -> None:
                         "testFileCount": len(tests), "testExamples": tests[:8]})
     output.mkdir(parents=True, exist_ok=True)
     (output / "research-inventory.json").write_text(json.dumps({
-        "method": "Local architecture/module assessment plus static inventory. Primary modules have symbols/imports/evidence; relatedSources are machine-inspected up to two local-import hops (64 context modules per repo). Root README hashes, nearest package dependencies/scripts, and test-file inventory are included. Repository test suites, entire histories and all transitive dependencies were not audited or executed. File counts exclude .git/node_modules. Suitability decisions are not general library quality scores.",
+        "method": "Local architecture/module assessment plus static inventory. Primary modules have symbols/imports/evidence; relatedSources are machine-inspected up to three local-import hops (128 context modules per repo). Root README hashes, nearest package dependencies/scripts, and test-file inventory are included. Repository test suites, entire histories and all transitive dependencies were not audited or executed. File counts exclude .git/node_modules. Suitability decisions are not general library quality scores.",
         "repositories": entries,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     primary_count = sum(len(e['sources']) for e in entries)

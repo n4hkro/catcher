@@ -5,6 +5,12 @@ import { BrowserResources } from "../src/capture/resources";
 import type { CaptureIO } from "../src/capture/network";
 import { sitePath } from "../src/export/site";
 import { endpoint } from "../src/core/urls";
+import "fake-indexeddb/auto";
+import * as v from "valibot";
+import { evidenceSchema, type Evidence } from "../src/core/protocol";
+import { startSession, writeBatch, finishSession, records } from "../src/storage/database";
+import { coverage } from "../src/export/report";
+import { summarize } from "../cli/analyze";
 
 test("renderer recovery excludes disallowed frames and resources and performs only browser reads", async () => {
   const origin = "https://resource.test";
@@ -15,10 +21,10 @@ test("renderer recovery excludes disallowed frames and resources and performs on
     send: async <T>(method: string, params?: object, target?: string) => {
       calls.push({ method, params, target });
       if (method === "Page.getResourceTree") return { frameTree: {
-        frame: { id: "main", url: origin + "/", mimeType: "text/html" },
+        frame: { id: "main", url: origin + "/", securityOrigin: origin, mimeType: "text/html" },
         resources: [{ url: origin + "/a.bin", mimeType: "application/octet-stream" },
           { url: "https://excluded.test/asset", mimeType: "text/plain" }],
-        childFrames: [{ frame: { id: "excluded", url: "https://excluded.test/", mimeType: "text/html" },
+        childFrames: [{ frame: { id: "excluded", url: "https://excluded.test/", securityOrigin: "https://excluded.test", mimeType: "text/html" },
           resources: [{ url: origin + "/from-excluded", mimeType: "text/plain" }] }],
       } } as T;
       assert.equal(method, "Page.getResourceContent");
@@ -67,6 +73,56 @@ test("cache recovery preserves Vary headers, binary bodies and missing body stat
   assert.deepEqual(index.cacheEntries[0].entries.map((e: { bodyState: string }) => e.bodyState), ["captured", "unavailable", "origin-excluded"]);
   assert(!JSON.stringify(index).includes("excluded-header"));
   assert.deepEqual(losses, ["cache-body-unavailable"]);
+});
+
+test("failed renderer reads retain URLs, frame/session IDs and browser errors and distinguish retries from unique URLs", async () => {
+  const origin = "https://resource.test";
+  const session = await startSession(54, origin, false, true);
+  const emitted: Evidence[] = [];
+  const io: CaptureIO = {
+    allows: (url) => { try { return new URL(url).origin === origin; } catch { return false; } },
+    send: async <T>(method: string) => {
+      if (method === "Page.getResourceTree") return { frameTree: {
+        frame: { id: "main", url: origin + "/", securityOrigin: origin, mimeType: "text/html" },
+        resources: [{ url: origin + "/font.woff2?v=one", mimeType: "font/woff2", type: "Font" }],
+      } } as T;
+      throw Error("No resource with given URL found");
+    },
+    emit: async (event) => {
+      v.parse(evidenceSchema, event);
+      emitted.push(event);
+      await writeBatch({ session: session.id, producer: "debugger", sequence: 0,
+        items: [{ at: Date.now(), event }] }, { source: "debugger", frame: -1, document: "", page: null }, false);
+    },
+    save: async () => assert.fail("Failed reads must not save content"),
+    loss: async () => assert.fail("Detailed diagnostics must count the loss exactly once"),
+  };
+  try {
+    const capture = new BrowserResources(io);
+    await capture.renderer("frame-target");
+    await capture.renderer("frame-target");
+    const finished = await finishSession(session.id);
+    const report = await coverage(finished);
+    assert.equal(finished.losses["renderer-resource-unavailable"], 4);
+    assert.equal(emitted.length, 4);
+    const diagnostics = emitted.filter((e) => e.kind === "diagnostic");
+    assert(diagnostics.every((e) => e.frameId === "main" && e.targetSession === "frame-target" &&
+      e.detail === "Error: No resource with given URL found" && e.url?.origin === origin));
+    assert.equal(report.rendererResources.failedReadAttempts, 4);
+    assert.equal(report.rendererResources.detailedFailedReadAttempts, 4);
+    assert.equal(report.rendererResources.distinctFailedUrls, 2);
+    assert(report.rendererResources.failures.every((f) => f.attempts === 2 && f.errors.length === 1));
+    assert(report.rendererResources.failures.some((f) => f.rawUrl === origin + "/font.woff2?v=one"));
+    const stored = [];
+    for await (const row of records(session.id)) stored.push(row);
+    assert.equal(stored.length, 4);
+    const analyzed = summarize({ records: stored }).coverage.diagnostics as Array<{ rawUrl: string; detail: string; frameId: string }>;
+    assert.equal(analyzed.length, 4);
+    assert(analyzed.some((e) => e.rawUrl === origin + "/font.woff2?v=one" && e.detail === "Error: No resource with given URL found" && e.frameId === "main"));
+    const legacy = await coverage({ ...finished, losses: { "renderer-resource-unavailable": 15 } });
+    assert.equal(legacy.rendererResources.failedReadAttempts, 15);
+    assert.equal(legacy.rendererResources.detailedFailedReadAttempts, 4);
+  } finally { await finishSession(session.id); }
 });
 
 test("site file paths preserve content versions and remain relative and portable for hostile URL components", () => {

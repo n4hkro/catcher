@@ -3,13 +3,13 @@ import type { Protocol } from "devtools-protocol";
 /** Remove disallowed documents AND their unused strings from the shared CDP string table. */
 export function scopedSnapshot(
   snapshot: Protocol.DOMSnapshot.CaptureSnapshotResponse,
-  allows: (url: string) => boolean,
+  allows: (url: string, frameId: string) => boolean,
 ): Protocol.DOMSnapshot.CaptureSnapshotResponse {
   const strings: string[] = [],
     remap = new Map<number, number>(),
     documents = new Map<number, number>();
   snapshot.documents.forEach((doc, i) => {
-    if (allows(snapshot.strings[doc.documentURL] ?? ""))
+    if (allows(snapshot.strings[doc.documentURL] ?? "", snapshot.strings[doc.frameId] ?? ""))
       documents.set(i, documents.size);
   });
   function str(i: number) {

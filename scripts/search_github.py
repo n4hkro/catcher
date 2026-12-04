@@ -34,6 +34,28 @@ TARGETED = [
     'Spector WebGL',
     'Chrome shadow capture',
 ]
+DEEP = [
+    'browser extension runtime state capture',
+    'chrome devtools event listeners export',
+    'webgpu capture',
+    'webgl shader capture extension',
+    'service worker network capture extension',
+    'storage buckets explorer',
+    'blob capture extension stars:0',
+    'website cloning capture extension stars:0',
+    'website archive browser extension stars:0',
+]
+GAPS = [
+    '"runtime state" "extension" in:readme stars:0 language:JavaScript',
+    '"getEventListeners" "capture" in:readme',
+    '"website" "capture" "storage" in:description',
+    '"capture" "WebGL" in:description stars:0',
+    '"reconstruct" "website" "extension" in:readme stars:0',
+    '"service worker" "debugger" "capture" in:readme stars:0',
+    '"network" "recorder" "extension" in:name,description stars:0',
+    'webgpu_inspector',
+    '"storageBuckets" "explorer" in:readme',
+]
 
 
 def search(query):
@@ -56,7 +78,7 @@ def search(query):
 
 
 if __name__ == '__main__':
-    queries = TARGETED if '--targeted' in sys.argv else QUERIES
+    queries = GAPS if '--gaps' in sys.argv else DEEP if '--deep' in sys.argv else TARGETED if '--targeted' in sys.argv else QUERIES
     with ThreadPoolExecutor(max_workers=3) as pool:
         rows = list(pool.map(search, queries))
     output = Path(next((arg for arg in sys.argv[1:] if not arg.startswith('--')), 'docs/github-discovery.json'))

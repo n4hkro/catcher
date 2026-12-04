@@ -7,6 +7,7 @@ import {
 } from "../core/protocol";
 import { endpoint } from "../core/urls";
 import { ResponseStreams, type ResponseBuffer } from "./response-stream";
+import { ExtraHeaders } from "./extra-headers";
 
 export type CDPSend = <T = unknown>(
   method: string,
@@ -24,6 +25,7 @@ export interface CaptureIO {
     purpose: ArtifactPurpose,
     requestId: string,
     label?: string,
+    originalUrl?: string,
   ): Promise<string | null>;
   loss(code: string, count?: number): Promise<void>;
 }
@@ -98,7 +100,15 @@ export class NetworkCapture {
   private sequence = 0;
   private readonly epoch = crypto.randomUUID();
   private streams: ResponseStreams;
-  constructor(private io: CaptureIO) { this.streams = new ResponseStreams(io); }
+  private extra: ExtraHeaders;
+  constructor(private io: CaptureIO) {
+    this.streams = new ResponseStreams(io);
+    this.extra = new ExtraHeaders(
+      (event) => this.track(io.emit(event)),
+      (url) => io.allows(url),
+      () => this.report("cdp-extra-header-limit"),
+    );
+  }
   private key(target: string, id: string) {
     return target + "\0" + id;
   }
@@ -337,9 +347,16 @@ export class NetworkCapture {
     const p = raw as { requestId?: string };
     const requestId = p.requestId ?? "";
     const key = this.key(target, requestId);
+    if (method === "Network.requestWillBeSentExtraInfo" || method === "Network.responseReceivedExtraInfo") {
+      const info = raw as Protocol.Network.ResponseReceivedExtraInfoEvent;
+      this.extra.extra(key, method === "Network.requestWillBeSentExtraInfo" ? "request" : "response",
+        headerList(info.headers), info.statusCode ?? null);
+      return;
+    }
     if (method === "Network.requestWillBeSent") {
       const p = raw as Protocol.Network.RequestWillBeSentEvent;
       const previous = this.pending.get(key);
+      if (p.redirectResponse) this.extra.response(key, !!p.redirectHasExtraInfo);
       if (previous) {
         this.pending.delete(key);
         previous.response = p.redirectResponse;
@@ -351,8 +368,12 @@ export class NetworkCapture {
           null,
         );
       }
-      if (!this.io.allows(p.request.url) || p.request.url.length > 8192) return;
+      if (!this.io.allows(p.request.url) || p.request.url.length > 8192) {
+        this.extra.request(key, "", "");
+        return;
+      }
       if (this.pending.size >= LIMITS.requests) {
+        this.extra.request(key, "", "");
         this.report("cdp-request-limit");
         return;
       }
@@ -370,6 +391,7 @@ export class NetworkCapture {
         post: Promise.resolve(none("empty")),
       };
       this.pending.set(key, r);
+      this.extra.request(key, r.id, r.request.url);
       if (
         r.request.hasPostData ||
         r.request.postData !== undefined ||
@@ -388,12 +410,15 @@ export class NetworkCapture {
     const r = this.pending.get(key);
     if (method === "Network.responseReceived" && r) {
       r.response = (raw as Protocol.Network.ResponseReceivedEvent).response;
+      this.extra.response(key, !!(raw as Protocol.Network.ResponseReceivedEvent).hasExtraInfo && !r.cached);
       if (!r.stream && ["Fetch", "XHR", "EventSource"].includes(r.type)) {
         r.stream = this.streams.begin(r.rawId, target);
         if (!r.stream) this.report("cdp-response-stream-limit");
       }
       return;
     }
+    if (method === "Network.responseReceived" && !r)
+      this.extra.response(key, !!(raw as Protocol.Network.ResponseReceivedEvent).hasExtraInfo);
     if (method === "Network.dataReceived" && r?.stream) {
       const data = (raw as Protocol.Network.DataReceivedEvent).data;
       if (data) this.streams.append(r.stream, data);
@@ -419,8 +444,11 @@ export class NetworkCapture {
         p.encodedDataLength ?? null,
         p.errorText ?? null,
       );
+      this.extra.finish(key, method === "Network.loadingFailed");
       return;
     }
+    if ((method === "Network.loadingFinished" || method === "Network.loadingFailed") && !r)
+      this.extra.finish(key, method === "Network.loadingFailed");
     if (method === "Network.webSocketCreated") {
       const p = raw as Protocol.Network.WebSocketCreatedEvent;
       if (!this.io.allows(p.url) || p.url.length > 8192) return;
@@ -531,8 +559,12 @@ export class NetworkCapture {
         null,
       );
     while (this.tasks.size) await Promise.allSettled([...this.tasks]);
+    const missing = this.extra.clear();
+    if (missing) await this.io.loss("cdp-extra-headers-unavailable", missing);
   }
   detach(target: string) {
+    const missing = this.extra.clear(target);
+    if (missing) this.track(this.io.loss("cdp-extra-headers-unavailable", missing));
     for (const [key, r] of this.pending)
       if (r.target === target) {
         this.pending.delete(key);

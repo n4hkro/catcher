@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 export const FORMAT = "CATCHER" as const;
-export const VERSION = "2.3.0" as const;
+export const VERSION = "2.4.1" as const;
 export const LIMITS = {
   events: 100_000,
   nodes: 14_000,
@@ -28,6 +28,13 @@ export const LIMITS = {
   generatedBytes: 4 * 1024 * 1024,
   sourceMaps: 128,
   sourceFiles: 5_000,
+  runtimeObjects: 512,
+  runtimeProperties: 8_192,
+  runtimeDepth: 8,
+  nativeFiles: 128,
+  nativeBytes: 8 * 1024 * 1024,
+  listeners: 4_096,
+  extraHeaderBytes: 8 * 1024 * 1024,
 } as const;
 const text = (max = 240) => v.pipe(v.string(), v.maxLength(max));
 const num = v.pipe(v.number(), v.finite());
@@ -73,6 +80,9 @@ export const artifactPurposes = [
   "canvas",
   "embedded-resource",
   "source-map",
+  "runtime",
+  "listeners",
+  "shader",
 ] as const;
 export const endpointSchema = v.strictObject({
   origin: text(300),
@@ -210,6 +220,7 @@ export const evidenceSchema = v.variant("kind", [
     mime: text(120),
     bytes: id,
     rawUrl: v.optional(text(8192)),
+    originalUrl: v.optional(text(8192)),
     purpose: v.optional(v.picklist(artifactPurposes)),
     requestId: v.optional(text(240)),
     label: v.optional(text(240)),
@@ -245,6 +256,15 @@ export const evidenceSchema = v.variant("kind", [
     error: maybe(text(360)),
   }),
   v.strictObject({
+    kind: v.literal("http-headers"),
+    requestId: text(240),
+    url: endpointSchema,
+    rawUrl: text(8192),
+    phase: v.picklist(["request", "response"]),
+    headers,
+    status: maybe(num),
+  }),
+  v.strictObject({
     kind: v.literal("stream"),
     requestId: text(240),
     transport: v.picklist(["websocket", "eventsource"]),
@@ -265,6 +285,12 @@ export const evidenceSchema = v.variant("kind", [
     code: text(80),
     count: id,
     detail: v.optional(text(360)),
+    url: v.optional(maybe(endpointSchema)),
+    rawUrl: v.optional(text(8192)),
+    frameId: v.optional(text(120)),
+    targetSession: v.optional(text(120)),
+    securityOrigin: v.optional(text(300)),
+    resourceType: v.optional(text(64)),
   }),
 ]);
 export type Evidence = v.InferOutput<typeof evidenceSchema>;

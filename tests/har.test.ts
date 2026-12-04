@@ -7,7 +7,7 @@ import {
   writeBatch,
 } from "../src/storage/database";
 import { har } from "../src/export/har";
-import type { Evidence, SourceContext } from "../src/core/protocol";
+import type { Evidence, Sample, SourceContext } from "../src/core/protocol";
 
 test("HAR export preserves request phases and redacts query values", async () => {
   const session = await startSession(21, "https://example.test", false);
@@ -112,4 +112,96 @@ test("HAR export preserves request phases and redacts query values", async () =>
   assert.equal(entry.timings.wait, 20);
   assert.equal(entry._rawCapture.phases.length, 4);
   assert.match(entry.comment, /bodies were not captured/);
+});
+
+test("HAR deduplication consumes each nearby CDP match only once", async () => {
+  const session = await startSession(22, "https://example.test", false);
+  const at = 1_800_000_100_000;
+  const url = {
+    origin: "https://example.test",
+    path: "/same",
+    queryKeys: ["id"],
+    hashRoute: null,
+  };
+  const rows: Sample[] = [
+    ["web-a", at],
+    ["web-b", at + 100],
+  ].flatMap(([requestId, time]) => [
+    {
+      at: time as number,
+      event: {
+        kind: "network" as const,
+        phase: "request" as const,
+        requestId: requestId as string,
+        method: "GET",
+        resourceType: "fetch",
+        url,
+        status: null,
+        fromCache: null,
+        redirect: null,
+        mime: null,
+        size: null,
+        error: null,
+        headerNames: [],
+      },
+    },
+    {
+      at: (time as number) + 1,
+      event: {
+        kind: "network" as const,
+        phase: "complete" as const,
+        requestId: requestId as string,
+        method: "GET",
+        resourceType: "fetch",
+        url,
+        status: 200,
+        fromCache: false,
+        redirect: null,
+        mime: "application/json",
+        size: 2,
+        error: null,
+        headerNames: [],
+      },
+    },
+  ]);
+  rows.push({
+    at: at + 50,
+    event: {
+      kind: "http",
+      requestId: "debugger-a",
+      url,
+      rawUrl: "https://example.test/same?id=secret",
+      method: "GET",
+      resourceType: "Fetch",
+      frameId: "frame",
+      requestHeaders: [],
+      responseHeaders: [],
+      status: 200,
+      statusText: "OK",
+      protocol: "h2",
+      mime: "application/json",
+      requestBody: null,
+      responseBody: null,
+      requestBodyState: "empty",
+      responseBodyState: "unavailable",
+      started: at + 50,
+      duration: 10,
+      encoded: null,
+      decoded: null,
+      fromCache: false,
+      fromServiceWorker: false,
+      timing: {},
+      initiator: "",
+      error: null,
+    },
+  });
+  await writeBatch(
+    { session: session.id, producer: "har-matching", sequence: 0, items: rows },
+    { source: "webRequest", frame: 0, document: "doc", page: null },
+  );
+  const completed = await finishSession(session.id);
+  const entries = (await har(completed)).log.entries;
+  assert.equal(entries.length, 2);
+  assert.equal(entries.filter((entry) => entry._rawCapture.source === "debugger").length, 1);
+  assert.equal(entries.filter((entry) => entry._rawCapture.source === undefined).length, 1);
 });

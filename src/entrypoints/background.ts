@@ -331,7 +331,10 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
     !s ||
     sender.tab?.id !== s.tab ||
     !sender.url ||
-    !allowedOrigin(s.origins, sender.url)
+    !allowedOrigin(s.origins, sender.url) ||
+    !sender.origin ||
+    !allowedOrigin(s.origins, sender.origin) ||
+    new URL(sender.url).origin !== sender.origin
   )
     return msg.type === "hello"
       ? null

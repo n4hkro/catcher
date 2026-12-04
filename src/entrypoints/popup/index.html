@@ -43,15 +43,23 @@
   <body>
     <h1>Catcher</h1>
     <label
-      ><input id="deep" type="checkbox" checked />Dərin toplama: səhifə, kod,
+      ><input id="deep" type="checkbox" />Dərin toplama: səhifə, kod,
       API cavabları və canlı mesajlar</label
     >
     <p>
-      Dərin rejim səhifədəki mətn və forma dəyərlərini, sorğu məzmunlarını və
-      sayt yaddaşını və cookie-ləri də saxlayır. Tam şəbəkə tarixçəsi üçün
-      sessiya başladıqdan sonra səhifəni yeniləyin və lazım olan bölmələri açın.
+      Hər iki rejim səhifənin görünən mətnini, DOM inventarını, storage
+      açarlarını və IndexedDB/CacheStorage/service worker metadata-sını qeydə
+      alır.
+      Dərin rejim əlavə olaraq tam URL-ləri (query dəyərləri ilə), sorğu və
+      cavab başlıqlarını və məzmununu, sayt yaddaşını və cookie-ləri saxlayır.
+      O, səhifədə bəyan edilmiş source map URL-lərinə bir dəfə GET sorğusu da
+      göndərə bilər. İxracda token, cookie və şəxsi məlumat ola bilər. Tam
+      şəbəkə tarixçəsi üçün sessiya başladıqdan sonra səhifəni yeniləyin və
+      lazım olan bölmələri açın.
       Snapshot həmçinin saytın daxili fayllarını, canvas və yaradılmış resursları
-      saxlayır; kodda göstərilən source map fayllarını da əldə edir.
+      saxlayır; kodda göstərilən source map fayllarını da əldə edir. JavaScript
+      vəziyyəti və düymələrin hadisə kodları da çıxarılır. Sessiya zamanı yaranan
+      blob-lar və shader mənbələri yaradılan anda izlənir.
     </p>
     <label
       ><input id="static" type="checkbox" />DevTools açıq olanda statik

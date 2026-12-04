@@ -1,5 +1,7 @@
 # 97 repo üzrə arxitektura və tətbiq qərarları
 
+2.4 yeniləməsi: bütün 108 checkout-un cari qərarları [repo cədvəlində](research-repositories.md), yeni 11 repo və tətbiqlər [2.4 hesabatında](RESEARCH-2.4.md) verilir. Aşağıdakı qiymətləndirmə 2.2/2.3 bazasının tarixçəsidir.
+
 3 dekabr 2026 · Catcher 2.3. Məqsəd brauzerə çatmış sayt məzmununu, frontend kodunu, resursları, məlumatı və vəziyyət tarixçəsini mümkün qədər bütöv çıxarmaqdır. Qiymətləndirmə yerli checkout-lara aiddir. Commit-lər, əsas modullar, mənbə izləri, iki import addımına qədər avtomatik izlənmiş modullar, package asılılıqları və test inventarı [maşınla oxunan hesabatdadır](research-inventory.json). [Əsas modul cədvəli](research-repositories.md) hər repoda baxılan yolları göstərir.
 
 Bu, bütün 97 repo üçün məqsədə uyğunluq və seçilmiş modulların arxitektura təhlilidir. Bütün monorepo sətirlərinin, commit tarixçələrinin və tranzitiv asılılıqların əl ilə yoxlanması deyil. Əlaqəli modulların import analizi avtomatikdir. Xarici repoların test dəstləri işə salınmayıb; tətbiq edilən davranış Catcher-in unit və həqiqi Chromium extension sınaqları ilə yoxlanır. Fayl/sətir sayı keyfiyyət və ya tam audit göstəricisi sayılmır.

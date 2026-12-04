@@ -1,0 +1,52 @@
+{
+  "version": "2.4.1",
+  "date": "2026-12-04",
+  "checks": {
+    "typecheck": "passed",
+    "unitTests": {
+      "passed": 36,
+      "failed": 0,
+      "durationMs": 10886.6105
+    },
+    "chromiumTests": {
+      "passed": 5,
+      "failed": 0,
+      "version": "159.0.8154.6",
+      "headless": true,
+      "verifiesInheritedBlankSrcdocNestedBlobDomAndMhtml": true,
+      "verifiesOpaqueAndForeignOopifExclusions": true,
+      "includesExistingBrowserZipDownloadAndReadback": true,
+      "durationMs": 35157.0569,
+      "verifiesOpaqueFrameMessagesRejected": true
+    },
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "npmAudit": {
+      "vulnerabilities": 0
+    },
+    "auditRegressions": {
+      "rejectsOpaqueContentScriptOrigins": true,
+      "excludedFrameContentAbsentFromInventoryRecords": true,
+      "strictOfficeArchiveMetadataTypesAndEntryCountBoundaries": true,
+      "harOneToOneDeduplication": true,
+      "deepCaptureOptInByDefault": true
+    },
+    "releaseSourceFingerprintSha256": "fb95d90a1394496dae38544eead83509bcdaf7167ef817552d650e76d883cff8",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
+  },
+  "extension": {
+    "file": "dist/catcher-2.4.1-chrome.zip",
+    "bytes": 168795,
+    "files": 11,
+    "sha256": "30f25d4c5d831898a9391b6fda53c72b0010aada67084263c2bcc480a7c4f1dc"
+  },
+  "limits": [
+    "Unknown, opaque or disallowed frame origins still prevent full-page MHTML; diagnostic records identify them.",
+    "Resource failures retain browser errors; browser-held content may still be unavailable.",
+    "Existing exports cannot acquire missing content retroactively.",
+    "The release verifier checks package and source evidence; test suites and npm audit run separately."
+  ],
+  "verifiedAt": "2026-12-04T03:22:32+00:00"
+}

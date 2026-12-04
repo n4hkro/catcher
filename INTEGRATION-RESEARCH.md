@@ -1,6 +1,6 @@
 # Catcher üçün GitHub inteqrasiya araşdırması
 
-Cari 2.3 tətbiqi və quraşdırma [capture sənədində](docs/RESEARCH-AND-CAPTURE.md), 97 repo üzrə qərarlar [qiymətləndirmədə](docs/research-decisions.md), yeni GitHub araşdırması və əlavə olunan imkanlar [2.3 hesabatında](docs/RESEARCH-2026-12-03.md) verilib. Aşağıdakı ilkin qiymətləndirmənin baza versiyası 1.8-dir.
+Cari 2.4.1 tətbiqi və quraşdırma [capture sənədində](docs/RESEARCH-AND-CAPTURE.md), 108 repo üzrə mənbə və qərarlar [repo cədvəlində](docs/research-repositories.md), 18 yeni GitHub sorğusu və runtime/header/Blob/shader əlavələri [2.4 hesabatında](docs/RESEARCH-2.4.md) verilib. Əvvəlki [qiymətləndirmə](docs/research-decisions.md) və [2.3 hesabatı](docs/RESEARCH-2026-12-03.md) tarixçə kimi saxlanır. Aşağıdakı ilkin qiymətləndirmənin baza versiyası 1.8-dir.
 
 **1 dekabr 2026 · Chrome Manifest V3 · catcher 1.8.0 · baza commit-i [9ac263c](https://github.com/orkhust/catcher/commit/9ac263c03dbba81f648a9d0c06595473b294983c)**
 
@@ -187,4 +187,4 @@ Aşağıdakı yoxlamalar sintetik, yaddaşdakı girişlər və yuxarıdakı comm
 | Proseslər arasında məlumat | Valibot ortaq sxemdən TypeScript tipini çıxarır və gələn mesajı icra vaxtında yoxlayır. Seçilmiş sxemlər brauzer paketinə ayrı-ayrılıqda daxil edilə bilir. Zod da bu ehtiyacı ödəyir. Layihədə bir validator istifadə edilir. | MIT · [Valibot safeParse](https://github.com/open-circle/valibot/blob/1dedcd1fa7e77559192f8104756b37cdec6785c1/library/src/methods/safeParse/safeParse.ts#L20) · [Zod müqayisə mənbəyi](https://github.com/colinhacks/zod/blob/d40c329910436e528d3c26cb1b9179e05abebf05/packages/zod/src/v4/classic/parse.ts#L22) |
 | Sessiya və ixrac | idb yerli IndexedDB tranzaksiyalarını və indekslərini saxlayaraq onlara tip yoxlaması əlavə edir. Sessiya və sübut qeydlərini eyni tranzaksiyada yazmağa uyğundur. Dexie-nin reaktiv sorğularına bu istifadə üçün ehtiyac yoxdur. | ISC · [idb openDB](https://github.com/jakearchibald/idb/blob/654c746bef13f9fe7f5871e03ac58015cebace5a/src/entry.ts#L65) |
 
-Hazırkı tətbiqin imkanları və quraşdırılması üçün [README](README.md) əsas sənəddir. Əvvəlki bölmələrdə araşdırılmış namizədlər və tətbiq edilmiş asılılıqlar həmin sənəddə fərqləndirilir.
+Hazırkı tətbiqin imkanları və quraşdırılması üçün [capture sənədi](docs/RESEARCH-AND-CAPTURE.md) əsas sənəddir. Cari araşdırma və tətbiq qərarları [2.4 hesabatındadır](docs/RESEARCH-2.4.md).

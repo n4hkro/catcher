@@ -81,7 +81,10 @@ export async function exportTo(
     const artifact = row.event;
     const extension = representationExtension("", artifact.mime);
     const generated = ["canvas", "embedded-resource"].includes(artifact.purpose ?? "");
-    const path = artifact.purpose === "storage"
+    const path = artifact.purpose === "runtime" || artifact.purpose === "listeners"
+      ? "runtime/" + (artifact.purpose === "runtime" ? "state" : "listeners") + "/" + artifact.hash + ".json"
+      : artifact.purpose === "shader" ? "runtime/shaders/" + artifact.hash + (artifact.mime === "text/wgsl" ? ".wgsl" : ".glsl")
+      : artifact.purpose === "storage"
       ? "storage/" + artifact.hash + ".json"
       : artifact.purpose === "opfs-file" ? "storage/opfs/files/" + artifact.hash
       : generated ? "generated/" + artifact.hash + "." + (/^[a-z\d]{1,10}$/i.test(extension) ? extension : "bin")

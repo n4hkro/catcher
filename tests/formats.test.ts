@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { inspect } from "../cli/assets";
+import { assertOfficeArchiveBudget, inspect } from "../cli/assets";
 import { extractDocuments } from "../cli/extract";
 import { tableFromArrays, tableToIPC } from "apache-arrow";
 import { encode } from "@msgpack/msgpack";
@@ -133,6 +133,38 @@ test("offline parser recovers streaming manifests, feeds and binary datasets", a
     skins: 0,
     scenes: 1,
   });
+});
+
+test("Office archive metadata must provide safe sizes within the expansion budget", async () => {
+  async function* entries(values: Array<{ uncompressedSize: unknown; encrypted?: boolean }>) {
+    yield* values;
+  }
+  await assertOfficeArchiveBudget(entries([
+    { uncompressedSize: 0 },
+    { uncompressedSize: 2 },
+    { uncompressedSize: 3 },
+  ]));
+  for (const size of [undefined, null, false, true, "", "2", [], {}, NaN, Infinity, -1, 0.5, Number.MAX_SAFE_INTEGER + 1])
+    await assert.rejects(
+      assertOfficeArchiveBudget(entries([{ uncompressedSize: size }])),
+      /processing budget/,
+    );
+  await assert.rejects(
+    assertOfficeArchiveBudget(entries([
+      { uncompressedSize: 64 * 1024 * 1024 },
+      { uncompressedSize: 1 },
+    ])),
+    /processing budget/,
+  );
+  await assert.rejects(
+    assertOfficeArchiveBudget(entries([{ uncompressedSize: 0, encrypted: true }])),
+    /processing budget/,
+  );
+  await assertOfficeArchiveBudget(entries(Array.from({ length: 2000 }, () => ({ uncompressedSize: 0 }))));
+  await assert.rejects(
+    assertOfficeArchiveBudget(entries(Array.from({ length: 2001 }, () => ({ uncompressedSize: 0 })))),
+    /processing budget/,
+  );
 });
 
 test("legacy form-file reader writes complete documents and flags missing chunks", async (t) => {

@@ -82,7 +82,10 @@ export function summarize(doc: Record<string, unknown>) {
       });
     }
     if (kind === "diagnostic" || kind === "capture-diagnostic")
-      diagnostics.push({ record: row.id, code: e.code, count: e.count ?? 1 });
+      diagnostics.push({ record: row.id, code: e.code, count: e.count ?? 1,
+        detail: e.detail ?? null, url: e.url ?? null, rawUrl: e.rawUrl ?? null,
+        frameId: e.frameId ?? null, targetSession: e.targetSession ?? null,
+        securityOrigin: e.securityOrigin ?? null, resourceType: e.resourceType ?? null });
   }
   return {
     pages: [...pages],

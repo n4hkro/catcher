@@ -13,6 +13,26 @@ import {
 } from "./io";
 import { brief, representationExtension } from "../src/core/urls";
 const MAX = 32 * 1024 * 1024;
+export async function assertOfficeArchiveBudget(
+  entries: AsyncIterable<{ uncompressedSize: unknown; encrypted?: boolean }>,
+) {
+  let expanded = 0,
+    count = 0;
+  for await (const entry of entries) {
+    const size = entry.uncompressedSize;
+    // Missing, non-numeric or non-finite ZIP sizes cannot be bounded safely.
+    // Refuse the archive before a library parser expands an untrusted payload.
+    if (
+      ++count > 2000 ||
+      typeof size !== "number" ||
+      !Number.isSafeInteger(size) ||
+      size < 0 ||
+      (expanded += size) > 64 * 1024 * 1024 ||
+      entry.encrypted
+    )
+      throw Error("Office archive exceeds processing budget");
+  }
+}
 function schema(x: unknown, depth = 0): unknown {
   if (depth > 4) return "…";
   if (x === null) return "null";
@@ -501,17 +521,8 @@ export async function inspect(
   if (ext === "xlsx" || ext === "docx") {
     const { ZipReader, Uint8ArrayReader } = await import("@zip.js/zip.js");
     const reader = new ZipReader(new Uint8ArrayReader(bytes));
-    let expanded = 0,
-      count = 0;
     try {
-      for await (const entry of reader.getEntriesGenerator()) {
-        if (
-          ++count > 2000 ||
-          (expanded += entry.uncompressedSize) > 64 * 1024 * 1024 ||
-          entry.encrypted
-        )
-          throw Error("Office archive exceeds processing budget");
-      }
+      await assertOfficeArchiveBudget(reader.getEntriesGenerator());
     } finally {
       await reader.close();
     }

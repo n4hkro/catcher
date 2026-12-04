@@ -1,6 +1,8 @@
 import type { Protocol } from "devtools-protocol";
 import { LIMITS } from "../core/protocol";
 import { decodeBody, type CaptureIO } from "./network";
+import { endpoint } from "../core/urls";
+import { frameAccessUrl } from "./frames";
 
 /** Read representations already held by Chromium; no site requests are made. */
 export class BrowserResources {
@@ -14,7 +16,7 @@ export class BrowserResources {
     const seen = new Set<string>();
     let omitted = 0;
     const walk = (tree: Protocol.Page.FrameResourceTree) => {
-      if (this.io.allows(tree.frame.url)) {
+      if (frameAccessUrl(tree.frame, (url) => this.io.allows(url))) {
         // The document itself is not listed among its subresources.
         const resources: Protocol.Page.FrameResource[] = [
           { url: tree.frame.url, mimeType: tree.frame.mimeType, type: "Document", contentSize: undefined },
@@ -27,21 +29,27 @@ export class BrowserResources {
           seen.add(key);
           if (jobs.length >= LIMITS.resourceEntries) { omitted++; continue; }
           jobs.push(async () => {
+            const diagnostic = (code: string, detail: string) => this.io.emit({
+              kind: "diagnostic", code, count: 1, detail: detail.slice(0, 360),
+              url: endpoint(resource.url), rawUrl: resource.url.slice(0, 8192),
+              frameId: tree.frame.id.slice(0, 120), targetSession: (target || "root").slice(0, 120),
+              resourceType: (resource.type || "Other").slice(0, 64),
+            });
             if (resource.contentSize && resource.contentSize > LIMITS.asset) {
-              await this.io.loss("renderer-resource-size"); return;
+              await diagnostic("renderer-resource-size", "Resource contentSize exceeds " + LIMITS.asset + " bytes: " + resource.contentSize); return;
             }
             try {
               const body = await this.io.send<Protocol.Page.GetResourceContentResponse>(
                 "Page.getResourceContent", { frameId: tree.frame.id, url: resource.url }, target,
               );
               const bytes = decodeBody(body.content, body.base64Encoded, LIMITS.asset);
-              if (!bytes) { await this.io.loss("renderer-resource-size"); return; }
+              if (!bytes) { await diagnostic("renderer-resource-size", "Decoded resource exceeds " + LIMITS.asset + " bytes"); return; }
               await this.io.save(resource.url, resource.mimeType || "application/octet-stream",
                 bytes, "resource", "", JSON.stringify({
                   source: "renderer-resource", frameId: tree.frame.id, type: resource.type,
                   encoding: body.base64Encoded ? "binary" : "utf8",
                 }));
-            } catch { await this.io.loss("renderer-resource-unavailable"); }
+            } catch (error) { await diagnostic("renderer-resource-unavailable", String(error)); }
           });
         }
       }

@@ -179,6 +179,7 @@ export async function saveAsset(
     requestId?: string;
     label?: string;
     document?: string;
+    originalUrl?: string;
   },
 ) {
   const hash = Array.from(
@@ -246,6 +247,7 @@ export async function saveAsset(
               purpose: details?.purpose ?? "resource",
               requestId: details?.requestId,
               label: details?.label,
+              ...(details?.originalUrl ? { originalUrl: details.originalUrl.slice(0, 8192) } : {}),
             }
           : {}),
       },
