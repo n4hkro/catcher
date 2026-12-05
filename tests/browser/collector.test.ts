@@ -14,7 +14,7 @@ test("built collector observes transient DOM, accessibility, open shadows, templ
     res.end(
       req.url === "/asset.css"
         ? "p { color: teal }"
-        : '<!doctype html><html lang="az"><title>Nümunə</title><template><i></i></template><main></main><button aria-label="Məlumat"></button><input value="fixture-private-value"><section id="late-root"></section><p id="copy">Before copy</p><span id="label">Linked name</span><span id="hint">Useful description</span><button aria-label="Lower priority" aria-labelledby="label" aria-describedby="hint"></button><div role="grid" aria-rowcount="1000" aria-colcount="3"><div role="row" aria-rowindex="17"><span role="gridcell" aria-colindex="2">Cell</span></div></div></html>',
+        : '<!doctype html><html lang="az"><title>Nümunə</title><template><i></i></template><main></main><button aria-label="Məlumat"></button><input value="fixture-private-value"><section id="late-root"></section><p id="copy">Before copy</p><div id="nested"><span>Before nested copy</span></div><span id="label">Linked name</span><span id="hint">Useful description</span><button aria-label="Lower priority" aria-labelledby="label" aria-describedby="hint"></button><div role="grid" aria-rowcount="1000" aria-colcount="3"><div role="row" aria-rowindex="17"><span role="gridcell" aria-colindex="2">Cell</span></div></div></html>',
     );
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -74,6 +74,8 @@ test("built collector observes transient DOM, accessibility, open shadows, templ
       .attachShadow({ mode: "open" }).innerHTML =
       "<i>late-first</i><b>late-second</b>";
     document.getElementById("copy")!.firstChild!.nodeValue = "Changed copy";
+    document.getElementById("copy")!.id = "copy-renamed";
+    document.querySelector("#nested span")!.firstChild!.nodeValue = "Changed nested copy";
     await fetch("/asset.css");
     await fetch("/asset.css");
   });
@@ -112,6 +114,8 @@ test("built collector observes transient DOM, accessibility, open shadows, templ
     ),
   );
   assert(nodes.some((n) => n.text === "Changed copy"));
+  assert(nodes.some((n) => n.attributes.id === "copy-renamed"));
+  assert(nodes.some((n) => n.text === "Changed nested copy"));
   assert(nodes.some((n) => n.zone === "shadow" && n.text === "late-first"));
   assert(
     events.some(

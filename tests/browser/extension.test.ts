@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
 test(
   "unpacked MV3 observes only the selected tab, persists changes and drains typed records",
-  { timeout: 20000 },
+  { timeout: 30000 },
   async (t) => {
     const dir = await mkdtemp(path.join(tmpdir(), "site-inventory-"));
     const ext = path.join(dir, "extension");
@@ -17,11 +17,6 @@ test(
       m = JSON.parse(await readFile(mf, "utf8"));
     assert.deepEqual(m.host_permissions ?? [], []);
     assert.equal(m.content_scripts, undefined);
-    // Pre-grant only the disposable fixture host in this test installation.
-    await writeFile(
-      mf,
-      JSON.stringify({ ...m, host_permissions: ["http://127.0.0.1/*"] }),
-    );
     const server = createServer((req, res) => {
       res.setHeader(
         "Content-Type",
@@ -30,7 +25,11 @@ test(
       res.end(
         req.url === "/style.css"
           ? "p{color:red}"
-          : '<!doctype html><title>Fixture</title><link rel="stylesheet" href="/style.css"><template><p>Declared</p></template><main><p>Visible</p></main>',
+          : req.url === "/sandbox-frame"
+            ? "<!doctype html><p>inventory-opaque-sentinel</p>"
+          : req.url === "/foreign-frame"
+            ? "<!doctype html><p>inventory-foreign-sentinel</p>"
+          : '<!doctype html><title>Fixture</title><link rel="stylesheet" href="/style.css"><template><p>Declared</p></template><main><p>Visible</p></main><iframe name="blank"></iframe><iframe name="srcdoc" srcdoc="<p>inventory-srcdoc-sentinel</p>"></iframe>',
       );
     });
     await new Promise<void>((resolve) =>
@@ -61,8 +60,23 @@ test(
       ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
     const workerUrl = new URL(sw.url());
     const base = workerUrl.protocol + "//" + workerUrl.host;
+    const extensions = await ctx.newPage();
+    await extensions.goto("chrome://extensions");
+    const chromeErrors = () => extensions.evaluate(async (id) => {
+      const info = await (chrome as unknown as {
+        developerPrivate: {
+          getExtensionInfo(id: string): Promise<{ runtimeErrors: { message: string }[] }>;
+        };
+      }).developerPrivate.getExtensionInfo(id);
+      return info.runtimeErrors.map(({ message }) => message);
+    }, workerUrl.host);
+    assert.deepEqual(await chromeErrors(), []);
     const target = await ctx.newPage();
     await target.goto(origin);
+    await target.evaluate(() => {
+      document.querySelector<HTMLIFrameElement>('iframe[name="blank"]')!
+        .contentDocument!.body.textContent = "inventory-blank-sentinel";
+    });
     const other = await ctx.newPage();
     await other.goto(origin + "/other");
     const panel = await ctx.newPage();
@@ -72,6 +86,19 @@ test(
     assert.match(await panel.locator("body").innerText(), /token, cookie/);
     assert.match(await panel.locator("body").innerText(), /source map URL-lərinə/);
     assert.match(await panel.locator("body").innerText(), /storage açarlarını/);
+    const host = "http://127.0.0.1/*";
+    assert.equal(await panel.evaluate((origin) =>
+      chrome.permissions.contains({ origins: [origin] }), host), false);
+    // Record the user's approval in this disposable profile so no native prompt is needed.
+    await extensions.evaluate(async ({ id, host }) => {
+      await (chrome as unknown as {
+        developerPrivate: {
+          addHostPermission(id: string, host: string): Promise<void>;
+        };
+      }).developerPrivate.addHostPermission(id, host);
+    }, { id: workerUrl.host, host });
+    assert.equal(await panel.evaluate((origin) =>
+      chrome.permissions.request({ origins: [origin], permissions: ["webRequest"] }), host), true);
     const sid = await panel.evaluate(async (origin) => {
       const tabs = await chrome.tabs.query({});
       const tab = tabs.find((x) => x.url === origin + "/");
@@ -86,6 +113,7 @@ test(
       return res.value.id as string;
     }, origin);
     console.log("started");
+
     await target.evaluate(() => {
       const el = document.createElement("aside");
       el.id = "transient";
@@ -110,13 +138,7 @@ test(
     );
     console.log("requests observed");
     await target.bringToFront();
-    const stopped = await panel.evaluate(
-      (s) => chrome.runtime.sendMessage({ type: "stop", session: s }),
-      sid,
-    );
-    console.log("stopped");
-    assert.equal(stopped.ok, true);
-    const rows = await panel.evaluate(async (sid) => {
+    const read = () => panel.evaluate(async (sid) => {
       const db = await new Promise<IDBDatabase>((ok, no) => {
         const r = indexedDB.open("catcher-inventory-v2");
         r.onsuccess = () => ok(r.result);
@@ -127,8 +149,11 @@ test(
           event: {
             kind: string;
             mode?: string;
+            phase?: string;
+            purpose?: string;
+            hash?: string;
             nodes?: Array<{ zone: string; attributes: { id?: string } }>;
-            url?: { path: string };
+            url?: { origin: string; path: string };
             mime?: string;
           };
         }>
@@ -141,10 +166,88 @@ test(
         r.onsuccess = () => ok(r.result);
         r.onerror = () => no(r.error);
       });
+      const assets = await new Promise<Array<{ hash: string; data: Blob }>>((ok, no) => {
+        const r = db.transaction("assets").objectStore("assets").index("session").getAll(sid);
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => no(r.error);
+      });
+      const mhtml = await Promise.all(assets.filter((asset) =>
+        result.some((row) => row.event.kind === "asset" &&
+          row.event.mime === "multipart/related" && row.event.hash === asset.hash),
+      ).map((asset) => asset.data.text()));
       db.close();
-      return result;
+      return { rows: result, mhtml };
     }, sid);
+    const snapshot = async () => {
+      const response = await panel.evaluate(
+        (session) => chrome.runtime.sendMessage({ type: "snapshot", session }), sid,
+      );
+      assert.equal(response.ok, true, response.error);
+    };
+    await snapshot();
+    const result = await read();
+    await target.evaluate(async () => {
+      document.querySelectorAll("iframe").forEach((frame) => frame.remove());
+      const frame = document.createElement("iframe");
+      frame.sandbox.add("allow-scripts");
+      frame.src = "/sandbox-frame";
+      await new Promise<void>((resolve) => {
+        frame.onload = () => resolve();
+        document.body.append(frame);
+      });
+    });
+    await snapshot();
+    const opaque = await read();
+    assert(!opaque.rows.slice(result.rows.length).some((row) =>
+      row.event.kind === "asset" && row.event.mime === "multipart/related"),
+      "MHTML must exclude opaque sandbox documents even when their URL is allowed");
+    assert(!JSON.stringify(opaque.rows).includes("inventory-opaque-sentinel"));
+    await target.evaluate(async (port) => {
+      document.querySelectorAll("iframe").forEach((frame) => frame.remove());
+      const frame = document.createElement("iframe");
+      frame.src = "http://localhost:" + port + "/foreign-frame";
+      await new Promise<void>((resolve) => {
+        frame.onload = () => resolve();
+        document.body.append(frame);
+      });
+    }, addr.port);
+    await snapshot();
+    const foreign = await read();
+    assert(!foreign.rows.slice(opaque.rows.length).some((row) =>
+      row.event.kind === "asset" && row.event.mime === "multipart/related"),
+      "MHTML must exclude documents outside the approved origins");
+    assert(!JSON.stringify(foreign.rows).includes("inventory-foreign-sentinel"));
+    await extensions.evaluate(async ({ id, host }) => {
+      await (chrome as unknown as {
+        developerPrivate: {
+          addHostPermission(id: string, host: string): Promise<void>;
+        };
+      }).developerPrivate.addHostPermission(id, host);
+    }, { id: workerUrl.host, host: "http://localhost/*" });
+    assert.equal(await panel.evaluate((origin) =>
+      chrome.permissions.request({ origins: [origin] }), "http://localhost/*"), true);
+    const addedOrigin = "http://localhost:" + addr.port;
+    const allowed = await panel.evaluate(
+      ({ session, origin }) => chrome.runtime.sendMessage({ type: "allow", session, origin }),
+      { session: sid, origin: addedOrigin },
+    );
+    assert.equal(allowed.ok, true, allowed.error);
+    await target.evaluate(async (url) => {
+      await fetch(url, { mode: "no-cors" });
+    }, addedOrigin + "/style.css");
+    const stopped = await panel.evaluate(
+      (s) => chrome.runtime.sendMessage({ type: "stop", session: s }), sid,
+    );
+    console.log("stopped");
+    assert.equal(stopped.ok, true);
+    const completed = await read();
+    assert(completed.rows.some((row) => row.event.kind === "network" &&
+      row.event.phase === "complete" && row.event.url?.origin === addedOrigin &&
+      row.event.url.path === "/style.css"),
+      "Newly approved origins must update the active session's webRequest filters");
+    const rows = completed.rows;
     console.log("rows read", rows.length);
+
     console.log("checks", {
       template: rows.some((r) =>
         r.event.nodes?.some((n) => n.zone === "template"),
@@ -177,7 +280,15 @@ test(
         resourceRows: rows.filter((r) => r.event.kind === "resource"),
       }),
     );
-    assert(rows.some((r) => r.event.kind === "network"));
+    assert(rows.some((r) =>
+      r.event.kind === "network" && r.event.phase === "complete" &&
+      r.event.url?.path === "/style.css",
+    ));
     assert(rows.some((r) => r.event.mode === "remove"));
+    assert(result.mhtml.some((text) => text.includes("inventory-blank-sentinel")),
+      JSON.stringify({ losses: stopped.value?.losses,
+        diagnostics: rows.filter((row) => row.event.kind === "diagnostic") }));
+    assert(result.mhtml.some((text) => text.includes("inventory-srcdoc-sentinel")));
+    assert.deepEqual(await chromeErrors(), []);
   },
 );

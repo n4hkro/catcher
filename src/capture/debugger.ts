@@ -14,8 +14,9 @@ import { NativeObserver } from "./native-observer";
 import { frameAccessUrl, sameFrameDocument, type BrowserFrame } from "./frames";
 
 const marker = "catcher-debugger-session";
-type Target = { url: string; initialized: boolean; type: "page" | "iframe" | "worker" };
+type Target = { url: string; initialized: boolean; type: "page" | "iframe" | "worker" | "service-worker" };
 type Context = { url: string; frame: string; internal: boolean; default: boolean };
+const workerTarget = (type: Target["type"]) => type === "worker" || type === "service-worker";
 export class DebuggerCapture {
   private targets = new Map<string, Target>();
   private contexts = new Map<string, Context>();
@@ -31,6 +32,7 @@ export class DebuggerCapture {
     { target: string; event: Protocol.Debugger.ScriptParsedEvent }
   >();
   private tasks = new Set<Promise<void>>();
+  private jobs: Array<{ code: string; run: () => Promise<void> }> = [];
   private network: NetworkCapture;
   private resources: BrowserResources;
   private frameArtifacts: FrameArtifacts;
@@ -106,7 +108,39 @@ export class DebuggerCapture {
       .catch(() => this.io.loss("cdp-observation-error"))
       .catch(() => {});
     this.tasks.add(guarded);
-    void guarded.finally(() => this.tasks.delete(guarded));
+    void guarded.finally(() => {
+      this.tasks.delete(guarded);
+      this.drainJobs();
+    });
+  }
+  private schedule(code: string, run: () => Promise<void>) {
+    if (this.stopping) return;
+    if (this.jobs.length >= LIMITS.captureTasks * 16) {
+      this.track(this.io.loss("cdp-" + code + "-queue-limit"));
+      return;
+    }
+    this.jobs.push({ code, run });
+    this.drainJobs();
+  }
+  private drainJobs() {
+    while (!this.stopping && this.tasks.size < LIMITS.captureTasks && this.jobs.length) {
+      const job = this.jobs.shift()!;
+      this.track(job.run().catch(async (error) => {
+        await this.io.emit({
+          kind: "diagnostic",
+          code: "cdp-" + job.code + "-unavailable",
+          count: 1,
+          detail: String(error).slice(0, 360),
+        });
+      }));
+    }
+  }
+  private async flushJobs() {
+    while (this.jobs.length) {
+      this.drainJobs();
+      if (!this.tasks.size) break;
+      await Promise.allSettled([...this.tasks]);
+    }
   }
   private async save(
     url: string,
@@ -199,19 +233,14 @@ export class DebuggerCapture {
       // Disable it explicitly (also on recovery) and use the renderer buffer.
       await this.send("Network.configureDurableMessages", {}, target).catch(() => {});
       for (const method of [
-        ...(entry.type === "worker" ? [] : ["Page.enable", "DOM.enable", "CSS.enable"]),
+        ...(workerTarget(entry.type) ? [] : ["Page.enable", "DOM.enable", "CSS.enable", "DOMStorage.enable"]),
         "Runtime.enable",
         "Debugger.enable",
       ]) {
-        try {
-          await this.send(method, {}, target);
-        } catch {
-          await this.io.loss(
-            "cdp-" + method.replace(".", "-") + "-unavailable",
-          );
-        }
+        await this.attempt("cdp-" + method.replace(".", "-") + "-unavailable",
+          async () => { await this.send(method, {}, target); });
       }
-      if (entry.type !== "worker") await this.attempt("native-observer-unavailable", () =>
+      if (!workerTarget(entry.type)) await this.attempt("native-observer-unavailable", () =>
         this.native.install(target, false, this.session.origins));
       await this.send(
         "Target.setAutoAttach",
@@ -219,7 +248,13 @@ export class DebuggerCapture {
           autoAttach: true,
           waitForDebuggerOnStart: true,
           flatten: true,
-          filter: [{ type: "iframe" }, { type: "worker" }, { exclude: true }],
+          filter: [
+            { type: "iframe" },
+            { type: "worker" },
+            { type: "shared_worker" },
+            { type: "service_worker" },
+            { exclude: true },
+          ],
         },
         target,
       );
@@ -233,7 +268,7 @@ export class DebuggerCapture {
     // Evaluating JS in a worker held at its initial debugger barrier crashes
     // Chromium 159's renderer. Enable network/debugger before resuming, then
     // install the optional native observer once the worker is runnable.
-    if (entry.type === "worker") await this.attempt("native-observer-unavailable", () =>
+    if (workerTarget(entry.type)) await this.attempt("native-observer-unavailable", () =>
       this.native.install(target, true, this.session.origins));
   }
   update(session: Session) {
@@ -242,12 +277,50 @@ export class DebuggerCapture {
       if (!entry.initialized && (entry.type === "iframe" || this.io.allows(entry.url)))
         this.track(entry.type === "iframe" ? this.initializeFrame(target) : this.initialize(target));
       else if (entry.initialized)
-        this.track(this.native.install(target, entry.type === "worker", session.origins));
+        this.track(this.native.install(target, workerTarget(entry.type), session.origins));
   }
   private rememberFrame(frame: BrowserFrame, target: string) {
     this.frames.set(frame.id, frame);
     this.frameUrls.set(frame.id, frame.url);
     this.frameTargets.set(frame.id, target);
+  }
+  private captureStylesheet(target: string, header: Protocol.CSS.CSSStyleSheetHeader) {
+    const url = header.sourceURL || this.frameUrls.get(header.frameId) || this.targets.get(target)?.url || "";
+    if (!this.io.allows(url)) return;
+    this.schedule("stylesheet", async () => {
+      if (header.sourceMapURL) await this.sourceMaps.capture(header.sourceMapURL, url);
+      const { text } = await this.send<Protocol.CSS.GetStyleSheetTextResponse>(
+        "CSS.getStyleSheetText", { styleSheetId: header.styleSheetId }, target,
+      );
+      await this.save(url, "text/css", new TextEncoder().encode(text), "stylesheet",
+        header.styleSheetId, header.isConstructed ? "Constructed stylesheet" : "CSSOM stylesheet");
+    });
+  }
+  private captureScript(target: string, event: Protocol.Debugger.ScriptParsedEvent) {
+    const context = this.contexts.get(target + "\0" + event.executionContextId);
+    if (event.url.startsWith("catcher://") || context?.internal) return;
+    const url = !event.url || /^(?:blob:|wasm:)/.test(event.url)
+      ? context?.url || this.frameUrls.get(context?.frame ?? "") || this.targets.get(target)?.url || ""
+      : event.url;
+    if (!this.io.allows(url)) return;
+    this.schedule("script", async () => {
+      if (event.sourceMapURL) await this.sourceMaps.capture(event.sourceMapURL, url);
+      const { scriptSource, bytecode } = await this.send<Protocol.Debugger.GetScriptSourceResponse>(
+        "Debugger.getScriptSource", { scriptId: event.scriptId }, target,
+      );
+      const wasm = event.scriptLanguage === "WebAssembly";
+      if (!wasm && scriptSource.length > LIMITS.asset)
+        throw Error("Script source exceeds asset budget: " + event.scriptId);
+      const bytes = wasm
+        ? decodeBody(bytecode ?? "", true, LIMITS.asset)
+        : new TextEncoder().encode(scriptSource);
+      if (!bytes || (wasm && !bytecode))
+        throw Error("Script source unavailable or exceeds asset budget: " + event.scriptId);
+      await this.save(url, wasm ? "application/wasm" : "application/javascript", bytes,
+        "script", event.scriptId, JSON.stringify({
+          inline: !event.url, originalURL: event.url, sourceMapURL: event.sourceMapURL ?? "",
+        }));
+    });
   }
   private frameDiagnostic(code: string, frame: BrowserFrame, target: string, detail: string) {
     return this.io.emit({
@@ -294,9 +367,14 @@ export class DebuggerCapture {
         this.track(this.send<void>("Runtime.runIfWaitingForDebugger", {}, p.sessionId).catch(() => {}));
         return;
       }
-      const type = p.targetInfo.type === "worker" ? "worker" : "iframe";
+      const type: Target["type"] =
+        p.targetInfo.type === "service_worker"
+          ? "service-worker"
+          : p.targetInfo.type === "iframe"
+            ? "iframe"
+            : "worker";
       let targetUrl = p.targetInfo.url;
-      if (type === "worker" && targetUrl.startsWith("blob:")) {
+      if (workerTarget(type) && targetUrl.startsWith("blob:")) {
         try { targetUrl = new URL(targetUrl).origin; } catch { /* opaque worker */ }
       }
       this.targets.set(p.sessionId, {
@@ -353,7 +431,7 @@ export class DebuggerCapture {
         url: c.origin,
         frame: aux?.frameId ?? "",
         internal: c.name === "catcher-storage",
-        default: aux?.isDefault ?? this.targets.get(target)?.type === "worker",
+        default: aux?.isDefault ?? workerTarget(this.targets.get(target)?.type ?? "page"),
       });
     }
     if (method === "Runtime.bindingCalled") {
@@ -386,6 +464,7 @@ export class DebuggerCapture {
           header,
         });
       else this.track(this.io.loss("cdp-stylesheet-limit"));
+      this.captureStylesheet(target, header);
     }
     if (method === "CSS.styleSheetRemoved")
       this.sheets.delete(
@@ -393,12 +472,42 @@ export class DebuggerCapture {
           "\0" +
           (raw as Protocol.CSS.StyleSheetRemovedEvent).styleSheetId,
       );
+    if (method === "CSS.styleSheetChanged") {
+      const id = (raw as Protocol.CSS.StyleSheetChangedEvent).styleSheetId;
+      const entry = this.sheets.get(target + "\0" + id);
+      if (entry) this.captureStylesheet(target, entry.header);
+    }
     if (method === "Debugger.scriptParsed") {
       const event = raw as Protocol.Debugger.ScriptParsedEvent;
       if (event.url.startsWith("catcher://") || this.contexts.get(target + "\0" + event.executionContextId)?.internal) return;
       if (this.scripts.size < LIMITS.files)
         this.scripts.set(target + "\0" + event.scriptId, { target, event });
       else this.track(this.io.loss("cdp-script-limit"));
+      this.captureScript(target, event);
+    }
+    if (
+      method === "DOMStorage.domStorageItemAdded" ||
+      method === "DOMStorage.domStorageItemUpdated" ||
+      method === "DOMStorage.domStorageItemRemoved" ||
+      method === "DOMStorage.domStorageItemsCleared"
+    ) {
+      const event = raw as {
+        storageId: { securityOrigin?: string; storageKey?: string; isLocalStorage: boolean };
+        key?: string;
+        oldValue?: string;
+        newValue?: string;
+      };
+      const origin = event.storageId.securityOrigin ?? event.storageId.storageKey ?? "";
+      if (this.io.allows(origin + "/")) {
+        const at = Date.now();
+        this.schedule("storage-change", async () => {
+          const bytes = new TextEncoder().encode(JSON.stringify({ method, event }));
+          await this.save(origin + "/", "application/json", bytes, "storage", "",
+            "Live DOM storage change: " + method);
+          await this.io.emit({ kind: "diagnostic", code: "cdp-storage-change-recorded",
+            count: 1, detail: method + " at " + origin }, target, at);
+        });
+      }
     }
     if (
       method === "Runtime.consoleAPICalled" ||
@@ -410,8 +519,8 @@ export class DebuggerCapture {
         p.executionContextId ?? p.exceptionDetails?.executionContextId;
       const context = this.contexts.get(target + "\0" + contextId);
       const url = context?.url;
-      if (url && !context?.internal && this.io.allows(url) && this.tasks.size < LIMITS.captureTasks)
-        this.track(this.json(url, { method, event: raw }, "console", method));
+      if (url && !context?.internal && this.io.allows(url))
+        this.schedule("console", () => this.json(url, { method, event: raw }, "console", method));
     }
   }
   async detached(tab: number, reason: string) {
@@ -454,7 +563,7 @@ export class DebuggerCapture {
   private async takeSnapshot() {
     if (!this.attached) return;
     for (const [target, entry] of this.targets) {
-      if (!entry.initialized || entry.type === "worker") continue;
+      if (!entry.initialized || workerTarget(entry.type)) continue;
       let pageUrl: string | null = null;
       const snapshotFrames = new Map<string, BrowserFrame>();
       const excludedFrames = new Map<string, { frame: BrowserFrame; target: string }>();
@@ -663,74 +772,12 @@ export class DebuggerCapture {
     }
     for (const [key, context] of this.contexts) {
       const [target, id] = key.split("\0");
-      if (this.targets.get(target!)?.type === "worker" && context.default && this.io.allows(context.url))
+      if (workerTarget(this.targets.get(target!)?.type ?? "page") && context.default && this.io.allows(context.url))
         jobs.push(() => this.attempt("runtime-state-unavailable", () =>
           this.runtimeState.capture(Number(id), context.url, target)));
     }
-    for (const { target, header } of this.sheets.values()) {
-      const url = header.sourceURL || this.frameUrls.get(header.frameId) || "";
-      if (!this.io.allows(url)) continue;
-      if (header.sourceMapURL) jobs.push(() => this.sourceMaps.capture(header.sourceMapURL!, url));
-      jobs.push(() =>
-        this.attempt("cdp-stylesheet-unavailable", async () => {
-          const { text } =
-            await this.send<Protocol.CSS.GetStyleSheetTextResponse>(
-              "CSS.getStyleSheetText",
-              { styleSheetId: header.styleSheetId },
-              target,
-            );
-          await this.save(
-            url,
-            "text/css",
-            new TextEncoder().encode(text),
-            "stylesheet",
-            header.styleSheetId,
-            header.isConstructed
-              ? "Constructed stylesheet"
-              : "CSSOM stylesheet",
-          );
-        }),
-      );
-    }
-    for (const { target, event } of this.scripts.values()) {
-      const context = this.contexts.get(
-        target + "\0" + event.executionContextId,
-      );
-      const url = !event.url || /^(?:blob:|wasm:)/.test(event.url)
-        ? context?.url || this.targets.get(target)?.url || ""
-        : event.url;
-      if (
-        !this.io.allows(url) ||
-        context?.internal
-      )
-        continue;
-      if (event.sourceMapURL) jobs.push(() => this.sourceMaps.capture(event.sourceMapURL!, url));
-      jobs.push(() =>
-        this.attempt("cdp-script-source-unavailable", async () => {
-          const { scriptSource, bytecode } =
-            await this.send<Protocol.Debugger.GetScriptSourceResponse>(
-              "Debugger.getScriptSource",
-              { scriptId: event.scriptId },
-              target,
-            );
-          const wasm = event.scriptLanguage === "WebAssembly";
-          const bytes = wasm ? decodeBody(bytecode ?? "", true, LIMITS.asset) : new TextEncoder().encode(scriptSource);
-          if (!bytes || (wasm && !bytecode)) { await this.io.loss("cdp-wasm-unavailable"); return; }
-          await this.save(
-            url,
-            wasm ? "application/wasm" : "application/javascript",
-            bytes,
-            "script",
-            event.scriptId,
-            JSON.stringify({
-              inline: !event.url,
-              originalURL: event.url,
-              sourceMapURL: event.sourceMapURL ?? "",
-            }),
-          );
-        }),
-      );
-    }
+    // CSS and script contents are captured at their CDP events and retained in
+    // the bounded FIFO; rereading only at a checkpoint misses transient files.
     // Only inspect storage for documents observed in this tab and allowed in this session.
     const origins = new Map<string, string>();
     const cookieUrls: string[] = [];
@@ -766,7 +813,9 @@ export class DebuggerCapture {
       await this.checkpoint();
     } finally {
       clearInterval(this.heartbeat);
+      await this.flushJobs();
       await this.native.stop(this.defaultContexts()).catch(() => this.io.loss("native-observer-stop-error"));
+      await this.flushJobs();
       this.stopping = true;
       try {
         await this.network.stop();

@@ -310,7 +310,7 @@ async function deepEntry(
   return entry;
 }
 
-async function* entries(s: Session): AsyncGenerator<HarEntry> {
+async function* unsortedEntries(s: Session): AsyncGenerator<HarEntry> {
   const extraHeaders = await extraHeaderIndex(s);
   const groups = new Map<string, NetworkRow[]>();
   const deep: HttpExchange[] = [],
@@ -458,12 +458,17 @@ async function* entries(s: Session): AsyncGenerator<HarEntry> {
   }
 }
 
+/** Order every capture source together before serializing HAR's entry array. */
+async function* entries(s: Session): AsyncGenerator<HarEntry> {
+  const pending: HarEntry[] = [];
+  for await (const entry of unsortedEntries(s)) pending.push(entry);
+  pending.sort((a, b) => Date.parse(a.startedDateTime) - Date.parse(b.startedDateTime));
+  yield* pending;
+}
+
 export async function har(s: Session) {
   const all: HarEntry[] = [];
   for await (const entry of entries(s)) all.push(entry);
-  all.sort(
-    (a, b) => Date.parse(a.startedDateTime) - Date.parse(b.startedDateTime),
-  );
   return {
     log: {
       version: "1.2",

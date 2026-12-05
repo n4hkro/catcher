@@ -6,7 +6,7 @@ import {
   startSession,
   writeBatch,
 } from "../src/storage/database";
-import { har } from "../src/export/har";
+import { har, harStream } from "../src/export/har";
 import type { Evidence, Sample, SourceContext } from "../src/core/protocol";
 
 test("HAR export preserves request phases and redacts query values", async () => {
@@ -195,13 +195,36 @@ test("HAR deduplication consumes each nearby CDP match only once", async () => {
       error: null,
     },
   });
+  rows.push({
+    at: at + 1,
+    event: {
+      kind: "network", phase: "request", requestId: "earlier-web", method: "GET",
+      resourceType: "fetch",
+      url: { origin: "https://example.test", path: "/early", queryKeys: [], hashRoute: null },
+      status: null, fromCache: null, redirect: null, mime: null, size: null,
+      error: null, headerNames: [],
+    },
+  });
   await writeBatch(
     { session: session.id, producer: "har-matching", sequence: 0, items: rows },
     { source: "webRequest", frame: 0, document: "doc", page: null },
   );
   const completed = await finishSession(session.id);
   const entries = (await har(completed)).log.entries;
-  assert.equal(entries.length, 2);
+  assert.equal(entries.length, 3);
   assert.equal(entries.filter((entry) => entry._rawCapture.source === "debugger").length, 1);
-  assert.equal(entries.filter((entry) => entry._rawCapture.source === undefined).length, 1);
+  assert.equal(entries.filter((entry) => entry._rawCapture.source === undefined).length, 2);
+  const reader = harStream(completed).getReader();
+  const chunks: Uint8Array[] = [];
+  for (;;) {
+    const item = await reader.read();
+    if (item.done) break;
+    chunks.push(item.value);
+  }
+  const bytes = Buffer.concat(chunks);
+  const streamed = JSON.parse(bytes.toString("utf8")) as {
+    log: { entries: Array<{ startedDateTime: string }> };
+  };
+  const times = streamed.log.entries.map((entry) => Date.parse(entry.startedDateTime));
+  assert.deepEqual(times, [...times].sort((a, b) => a - b));
 });

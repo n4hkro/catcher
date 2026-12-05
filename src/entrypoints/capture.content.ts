@@ -77,6 +77,10 @@ export default defineContentScript({
       }
     }
     chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+      if (msg?.command === "probe") {
+        reply({ url: location.href, origin: globalThis.origin });
+        return;
+      }
       if (msg?.command === "begin") {
         void begin().then(
           () => reply(true),
