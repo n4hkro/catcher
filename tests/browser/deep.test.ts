@@ -177,18 +177,23 @@ test(
           const store = request.result.createObjectStore("records", { keyPath: "id" });
           store.createIndex("name", "name", { unique: true });
           request.result.createObjectStore("empty");
+          request.result.createObjectStore("sparse");
         };
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
       await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction("records", "readwrite");
+        const tx = db.transaction(["records", "sparse"], "readwrite");
         const value: Record<string, unknown> = { id: 1, name: "idb-record-fixture",
           date: new Date("2026-12-03T00:00:00Z"), bytes: new Uint8Array([0, 255, 128]),
           blob: new Blob([new Uint8Array([9, 0, 255])], { type: "application/octet-stream" }),
           bigint: 9007199254740993n, map: new Map([["key", "map-value"]]), set: new Set([1, 2]) };
         value.self = value;
         tx.objectStore("records").put(value);
+        const sparse = new Array(100_000);
+        sparse[1] = undefined;
+        sparse[2] = "sparse-fixture";
+        tx.objectStore("sparse").put(sparse, "holes");
         tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
       });
       db.close();
@@ -414,13 +419,24 @@ test(
     const originalMapCaptured = rows.some((r) => r.event.kind === "asset" && r.event.purpose === "source-map" &&
       data.assets.some((a) => a.hash === (r.event as { hash: string }).hash && a.text.includes("original-source-fixture")));
     assert(originalMapCaptured, JSON.stringify(rows.filter((r) => r.event.kind === "diagnostic" || r.event.kind === "asset" && r.event.purpose === "source-map")));
-    const pageState = storage.find((s) => s.format === "CATCHER_PAGE_STATE_V1" && s.records === 1);
+    const pageState = storage.find((s) => s.format === "CATCHER_PAGE_STATE_V1" && s.records === 2);
     assert(pageState, JSON.stringify(result.value.losses));
     const database = pageState.databases.find((d: { name: string }) => d.name === "deep-fixture-data");
     const store = database.stores.find((s: { name: string }) => s.name === "records");
     assert.equal(store.count, 1);
     assert.equal(store.complete, true);
     assert.equal(store.indexes[0].unique, true);
+    const sparseStore = database.stores.find((s: { name: string }) => s.name === "sparse");
+    const sparseRecord = sparseStore.records[0];
+    assert.equal(sparseRecord.value.$type, "Array");
+    assert.equal(sparseRecord.value.length, 100_000);
+    assert.deepEqual(sparseRecord.value.entries.slice(0, 3),
+      [{ $type: "Hole" }, { $type: "Undefined" }, "sparse-fixture"]);
+    assert(sparseRecord.value.entries.length < 20_000, "Sparse array must respect the snapshot budget in Chromium");
+    assert.equal(sparseRecord.complete, false);
+    assert.equal(sparseStore.complete, false);
+    assert.equal(pageState.complete, false);
+    assert(JSON.stringify(sparseRecord.value).includes("array-budget"));
     const encoded = JSON.stringify(store.records[0].value);
     for (const expected of ["idb-record-fixture", "9007199254740993", '"$type":"Date"', '"$type":"Map"', '"$ref":0', '"base64":"AP+A"', '"base64":"CQD/"'])
       assert(encoded.includes(expected), expected + " missing from " + encoded);

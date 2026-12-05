@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 export const FORMAT = "CATCHER" as const;
-export const VERSION = "2.4.3" as const;
+export const VERSION = "2.4.4" as const;
 export const LIMITS = {
   events: 100_000,
   nodes: 14_000,

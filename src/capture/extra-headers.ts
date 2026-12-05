@@ -60,8 +60,8 @@ export class ExtraHeaders {
     if (!chain) return;
     chain.finished = true;
     // CORS/network failures may have ExtraInfo without responseReceived.
-    if (failed && chain.hops.at(-1)?.expects === undefined)
-      chain.hops.at(-1)!.expects = true;
+    const hop = chain.hops.at(-1);
+    if (failed && hop && hop.expects === undefined) hop.expects = true;
     this.sync(key, chain);
   }
   private sync(key: string, chain: Chain) {
@@ -82,7 +82,13 @@ export class ExtraHeaders {
       }
     }
     if (chain.finished && chain.hops.every((h) => h.expects === false || h.request && h.response))
-      this.chains.delete(key);
+      this.remove(key, chain);
+  }
+  private remove(key: string, chain: Chain) {
+    // Attaching during a request can leave headers with no observed hop.
+    // Discarding a finished chain must also release those buffered bytes.
+    for (const extra of [...chain.request, ...chain.response]) this.bytes -= extra.bytes;
+    this.chains.delete(key);
   }
   private invalidate(chain: Chain) {
     this.limit();
@@ -95,8 +101,7 @@ export class ExtraHeaders {
     for (const [key, chain] of this.chains)
       if (target === undefined || key.startsWith(target + "\0")) {
         missing += chain.hops.filter((h) => h.expects && (!h.request || !h.response)).length;
-        for (const extra of [...chain.request, ...chain.response]) this.bytes -= extra.bytes;
-        this.chains.delete(key);
+        this.remove(key, chain);
       }
     return missing;
   }

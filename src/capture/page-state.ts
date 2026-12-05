@@ -122,6 +122,11 @@ export async function collectPageState(limits: PageStateLimits) {
           if (!available() || result.bytes - started >= limits.valueBytes) {
             entries.push(truncated("array-budget")); break;
           }
+          // Holes still allocate output markers. Account for them just like
+          // ordinary values so a sparse array cannot bypass the size limit.
+          if (!(i in value) && (++nodes > 100_000 || !spend(64))) {
+            entries.push(truncated("array-budget")); break;
+          }
           entries.push(i in value ? encode(value[i], depth + 1) : { $type: "Hole" });
         }
         return { $id: id, $type: "Array", length: value.length, entries };

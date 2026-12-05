@@ -57,6 +57,35 @@ test("ExtraInfo drops oversized aggregate buffers without shifting later headers
   capture.clear();
 });
 
+test("ExtraInfo tolerates request failures observed without a request hop", () => {
+  const events: Evidence[] = [];
+  const capture = new ExtraHeaders((event) => events.push(event), () => true, () => assert.fail("unexpected limit"));
+  capture.extra("worker\0in-flight", "request", [{ name: "x-observed", value: "orphan" }], null);
+  assert.doesNotThrow(() => capture.finish("worker\0in-flight", true));
+  assert.equal(events.length, 0, "Unmatched headers must not be assigned to another request");
+  assert.equal(capture.clear(), 0);
+});
+
+test("completed unmatched ExtraInfo releases its aggregate buffer capacity", () => {
+  const events: Evidence[] = [];
+  let limits = 0;
+  const capture = new ExtraHeaders((event) => events.push(event), () => true, () => limits++);
+  const headers = Array.from({ length: 128 }, (_, i) => ({ name: "x-observed-" + i, value: "a".repeat(8192) }));
+  for (let i = 0; i < 8; i++) {
+    capture.extra("orphan-" + i, "response", headers, 200);
+    capture.finish("orphan-" + i);
+  }
+  capture.request("later", "later", "https://allowed.test/later");
+  capture.response("later", true);
+  capture.extra("later", "request", headers, null);
+  capture.extra("later", "response", [{ name: "x-response", value: "retained" }], 200);
+  capture.finish("later");
+  assert.equal(limits, 0, "Finished orphan headers must release their capacity");
+  assert.equal(events.length, 2);
+  assert(events.every((event) => event.kind === "http-headers" && event.requestId === "later"));
+  assert.equal(capture.clear(), 0);
+});
+
 function nativeFixture(overrides: Partial<NativeConfig> = {}) {
   const messages: Array<Record<string, unknown>> = [];
   let urls = 0, shaderCalls = 0, getters = 0;
