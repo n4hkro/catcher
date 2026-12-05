@@ -178,6 +178,25 @@ Mənbə və 2.4.3 paket commit-i: [`9713a448906ced7a3962ae0b96b0e92ffa11282b`](h
 
 Bu push/CI nəticəsini saxlayan sonrakı commit yalnız audit, inventar və verification sənədlərini tamamlayır; test edilmiş mənbə fingerprint-i və ZIP dəyişmir. Force push, history rewrite və production deploy edilmədi.
 
+## Yekun checkout üzrə təkrar yoxlama
+
+5 dekabr 2026, 18:41 Asia/Baku-da protokolun son gate-ləri hazırkı `0ac696948072444204cf914d51de43ea7221771f` checkout-unda yenidən icra edildi. Bu commit `9713a448906ced7a3962ae0b96b0e92ffa11282b` mənbə commitindən yalnız audit/inventar/verification sənədlərində fərqlənir; `src`, `cli`, `tests`, `scripts`, workflow, dependency lock və release ZIP dəyişməyib. Başlanğıc iş ağacı təmiz idi.
+
+| Yoxlama | Nəticə |
+| --- | --- |
+| `npm run lint` | Keçdi, warning yoxdur |
+| `npm run typecheck` | Keçdi |
+| `npm test` | 49/49 keçdi, 0 fail/skip |
+| `npm audit --audit-level=high` | 0 zəiflik |
+| `npm ls --all --json` | Keçdi, dependency tree problemi yoxdur |
+| `npm run test:browser` | Build və Chromium 5/5 keçdi |
+| `npm run zip` | Keçdi; 170302 byte paket yarandı |
+| `npm run verify:release` | Keçdi; 11 fayl, CRC/manifest/build bytes/version/source fingerprint uyğundur |
+| Gitleaks tarixçə və 98 tracked fayl | Hər iki skan keçdi, 0 tapıntı |
+| `git diff --check`, branch və remote | Keçdi; yoxlama zamanı diff yox idi, `main` `origin/main` ilə eyni SHA-da idi |
+
+Yenidən yoxlamada yeni bug tapılmadı; kod və release artefaktına əlavə düzəliş lazım olmadı. GitHub Actions-ın cari checkout commit-i üçün son run-ı [#47531012640](https://github.com/n4hkro/catcher/actions/runs/47531012640) success ilə tamamlanıb; 12 addımın hamısı uğurludur. Bu təkrar yoxlamanın secret scan JSON/log-ları lokal, ignored `test-results/audit-2026-12-05-revalidation/` qovluğunda saxlanır. Bu hesabat yeniləməsindən sonra push yalnız sənəd commit-i olacaq; yeni source/ZIP dəyişikliyi yoxdur.
+
 ## Son yoxlama siyahısı
 
 - [x] Başlanğıc vəziyyəti və əvvəlcədən mövcud dəyişikliklər qorundu.
