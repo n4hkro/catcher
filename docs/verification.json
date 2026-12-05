@@ -25,7 +25,19 @@
       "BUILD-002",
       "DOC-002"
     ],
-    "provenance": "BUG-006 through BUG-010 fixes and their regressions were already present in the initial worktree. They were preserved, reviewed and independently reproduced against baseline HEAD. BUG-011 was reproduced and fixed during this execution."
+    "provenance": "BUG-006 through BUG-010 fixes and their regressions were already present in the initial worktree. They were preserved, reviewed and independently reproduced against baseline HEAD. BUG-011 was reproduced and fixed during this execution.",
+    "baselinePreservation": {
+      "initialBackups": 20,
+      "preexistingFilesPreservedByteForByte": 15,
+      "intentionallyRefreshedFiles": [
+        "README.md",
+        "dist/catcher-2.4.3-chrome.zip",
+        "docs/RESEARCH-AND-CAPTURE.md",
+        "docs/verification-2.4.3.json",
+        "docs/verification.json"
+      ],
+      "packageSha256": "3e7f105c30df0c05e5815a258a8552049c5d69f58149798aa1baf175a518cd6c"
+    }
   },
   "environment": {
     "os": "Windows 11 10.0.26300",
@@ -519,7 +531,8 @@
     "Oxlint/TypeScript checks and manual trust-boundary review were performed; no separate Semgrep/CodeQL taint-engine result is claimed. There is no formatter script, server database migration or production deployment in this repository.",
     "npm ci warned about deprecated lodash.isequal and unapproved optional install scripts for cbor-extract/esbuild. Global script-approval policy was not changed; build and format tests passed.",
     "Source fingerprints hash raw working-tree bytes. Git line-ending conversion can change this fingerprint; the distributed ZIP has its own SHA-256 and CRC verification.",
-    "The initial UI helper failed on chrome-extension URL.origin == null before loading the product. Its URL construction was corrected and the smoke passed; this is not a product defect."
+    "The initial UI helper failed on chrome-extension URL.origin == null before loading the product. Its URL construction was corrected and the smoke passed; this is not a product defect.",
+    "GitHub Actions passed but reported that actions/checkout@v4, setup-node@v4 and upload-artifact@v4 target deprecated Node 20 and are forced to Node 24; action-internal punycode/url.parse warnings also appeared. Action upgrades remain maintenance work, not a failed check."
   ],
   "github": {
     "repository": "n4hkro/catcher",
@@ -527,7 +540,40 @@
     "branch": "main",
     "baselineCommit": "f8958759cee41eab0b152eac4feeb31f8e187197",
     "protectedAtStart": false,
-    "pushStatus": "not-yet-performed"
+    "pushStatus": "pushed-and-verified",
+    "sourceCommit": "9713a448906ced7a3962ae0b96b0e92ffa11282b",
+    "sourceCommitUrl": "https://github.com/n4hkro/catcher/commit/9713a448906ced7a3962ae0b96b0e92ffa11282b",
+    "remoteBranchCommitVerified": "9713a448906ced7a3962ae0b96b0e92ffa11282b",
+    "verifiedAt": "2026-12-05T14:29:53.775494+00:00",
+    "dryRun": "passed",
+    "remoteLsRemote": "matched local source commit",
+    "commitApi": "matched local source commit",
+    "actions": {
+      "runId": 47530605827,
+      "url": "https://github.com/n4hkro/catcher/actions/runs/47530605827",
+      "status": "completed",
+      "conclusion": "success",
+      "headSha": "9713a448906ced7a3962ae0b96b0e92ffa11282b",
+      "startedAt": "2026-12-05T14:27:11Z",
+      "updatedAt": "2026-12-05T14:28:14Z",
+      "environment": {
+        "os": "Ubuntu hosted runner",
+        "node": "v24.22.3",
+        "npm": "11.19.1",
+        "chromium": "159.0.8154.6"
+      },
+      "unitTests": {
+        "pass": 49,
+        "fail": 0
+      },
+      "browserTests": {
+        "pass": 5,
+        "fail": 0
+      },
+      "artifact": "catcher-chrome",
+      "artifactUploaded": true
+    },
+    "documentationNote": "This push/CI evidence is committed after the tested source commit. Follow-up changes only audit and verification documents; the source fingerprint and distributed ZIP are unchanged."
   },
   "extension": {
     "file": "dist/catcher-2.4.3-chrome.zip",

@@ -14,7 +14,7 @@ Mühit: Windows 11 `10.0.26300`, Node `v26.13.1`, npm `11.20.0`, Python `3.15.2`
 
 Başlanğıcda 18 dəyişmiş fayl vardı: `INTEGRATION-RESEARCH.md`, `README.md`, `docs/RESEARCH-AND-CAPTURE.md`, `docs/verification.json`, `package.json`, `package-lock.json`, `src/capture/{debugger,document,network}.ts`, `src/core/protocol.ts`, `src/export/{har,site}.ts`, `tests/browser/{collector,frames}.test.ts`, `tests/{capture-jobs,har,network,resources}.test.ts`. İki untracked fayl `dist/catcher-2.4.3-chrome.zip` və `docs/verification-2.4.3.json` idi.
 
-Başlanğıc status, HEAD, tracked siyahı, binary diff, index diff və həmin 20 faylın ayrıca surətləri `test-results/audit-2026-12-05-followup/baseline/` altında saxlanıldı. İstifadəçi dəyişiklikləri geri çevrilmədi. BUG-006–BUG-010 düzəlişləri və testləri artıq iş ağacında idi; bu icrada onlar tam nəzərdən keçirildi və əvvəlki HEAD üzərində müstəqil reproduksiya edildi. Əlavə BUG-011 bu icrada tapıldı, əvvəlcə failing test ilə təsdiqləndi, sonra bir sətirlik düzəliş edildi. Mövcud 2.4.3 ZIP və verification sənədlərinin köhnə nəticələri yeni icranın nəticələri ilə yeniləndi.
+Başlanğıc status, HEAD, tracked siyahı, binary diff, index diff və həmin 20 faylın ayrıca surətləri `test-results/audit-2026-12-05-followup/baseline/` altında saxlanıldı. İstifadəçi dəyişiklikləri geri çevrilmədi. İlkin 20 fayldan 15-i byte-byte eyni saxlanıldı; yalnız README, capture giriş sənədi, iki verification JSON və cari ZIP məqsədli yeniləndi (`preservation.json`). BUG-006–BUG-010 düzəlişləri və testləri artıq iş ağacında idi; bu icrada onlar tam nəzərdən keçirildi və əvvəlki HEAD üzərində müstəqil reproduksiya edildi. Əlavə BUG-011 bu icrada tapıldı, əvvəlcə failing test ilə təsdiqləndi, sonra bir sətirlik düzəliş edildi. Mövcud 2.4.3 ZIP və verification sənədlərinin köhnə nəticələri yeni icranın nəticələri ilə yeniləndi.
 
 ## Arxitektura və dizayn qiymətləndirməsi
 
@@ -68,7 +68,7 @@ node --import tsx --test '--test-name-pattern=metadata HAR|origin is revoked|aut
 
 BUG-011 ayrıca `--test-name-pattern='original source filenames'` ilə düzəlişdən əvvəl fail, sonra pass verdi (`source-path-before.log`, `source-path-after.log`). Əlaqəli `deep-additions`, `resources`, `export-safety`, `inventory` dəsti 18/18 keçdi (`related-unit.log`), sonra 49/49 unit və 5/5 browser yoxlandı.
 
-Bu fail nəticələri bug sübutudur, keçmiş test kimi təqdim edilmir. Bundan başqa ilkin release gate köhnə `background.js` ölçüsünü aşkarladı. UI smoke helper-in ilk icrası `chrome-extension:` URL üçün `URL.origin === null` səbəbi ilə səhifəni açmadan dayandı; fixture URL-si protocol + host ilə düzəldildi və yoxlama keçdi. Bu test helper xətası məhsul bug-u sayılmır (`ui-fixture-before.log`).
+Bu fail nəticələri bug sübutudur, keçmiş test kimi təqdim edilmir. Bundan başqa ilkin release gate köhnə `background.js` ölçüsünü aşkarladı. UI smoke helper-in ilk icrası `chrome-extension:` URL üçün `URL.origin === null` səbəbi ilə səhifəni açmadan dayandı; fixture URL-si protocol + host ilə düzəldildi və yoxlama keçdi. Bu test helper xətası məhsul bug-u sayılmır (`ui-fixture-before.log`). Son JSON bərabərlik gate-i iki verification faylının `verifiedAt` sahəsində mikro-saniyə fərqini də tutdu; eyni sübut vaxtı ilə sinxronlaşdırıldı və gate təkrar keçdi (`report-equality-before.log`). Mənbə və ZIP dəyişmədi.
 
 ## Tapıntıların xülasəsi
 
@@ -165,13 +165,18 @@ Public command/API, CATCHER formatı və IndexedDB sxemi 1 saxlanır; migration 
 - Oxlint/TypeScript/unused yoxlamaları və manual trust-boundary review var; ayrıca Semgrep/CodeQL taint-engine skanı yoxdur. Repo formatter script-i, server DB migration-ı, backend/tenant və production deployment olmadığı üçün həmin kateqoriyalara passed yazılmayıb.
 - `npm ci` lodash.isequal deprecation və cbor-extract/esbuild install-script allowScripts xəbərdarlıqları verdi. Qlobal script icazə siyasəti dəyişdirilmədi; build, parser və browser testləri keçdi.
 - Research-in 108 checkout-u üçün metadata/2640 hash replay edildi; onların bütün mənbələri, dependency-ləri, testləri və cari GitHub search sıralaması yenidən audit edilmədi. Tarixi sənədlərin məhdud əhatə izahı saxlanır.
+- GitHub Actions keçdi, lakin mövcud `actions/checkout@v4`, `setup-node@v4`, `upload-artifact@v4` üçün Node 20 deprecation/Node 24-ə məcburi keçid və action daxilində `punycode`/`url.parse()` xəbərdarlıqları verdi. Bunlar cari build xətası deyil; Actions versiyalarının ayrıca yenilənməsi texniki borc olaraq qalır.
 - Screen reader, zoom və bütün UI vəziyyətlərinin kontrastı yoxlanılmayıb. Native file picker və permission dialoqları proqramatik təsdiq fixture-ləri ilə əvəz edilən axınlarda ayrıca end-to-end yoxlanmış sayılmır.
 
 ## GitHub nəticəsi
 
 Remote: `origin` → `https://github.com/n4hkro/catcher.git`. Branch: `main` → `origin/main`.
 
-Push statusu: lokal yoxlamalar, 98 fayllıq secret scan və diff review tamamlanıb; commit və push mərhələsi davam edir. Commit SHA, remote branch təsdiqi və GitHub Actions nəticəsi əməliyyatdan sonra burada qeyd ediləcək.
+Mənbə və 2.4.3 paket commit-i: [`9713a448906ced7a3962ae0b96b0e92ffa11282b`](https://github.com/n4hkro/catcher/commit/9713a448906ced7a3962ae0b96b0e92ffa11282b), `Fix capture origin checks and export fidelity for 2.4.3`. 24 məqsədli fayl dəyişib. `git push --dry-run origin main` və `git push origin main` uğurlu oldu; `git ls-remote --heads origin main` və GitHub commit API-si həmin SHA-nı təsdiqlədi. Push-dan sonra iş ağacı təmiz idi.
+
+[GitHub Actions — Verify extension #47530605827](https://github.com/n4hkro/catcher/actions/runs/47530605827) **success** ilə tamamlandı. Ubuntu hosted runner, Node `v24.22.3`, npm `11.19.1`, Chromium `159.0.8154.6`: təmiz install, lint, type-check, 49/49 unit, dependency audit, 5/5 browser, ZIP build və `catcher-chrome` artifact upload keçdi. Lokal sübutlar `push-source.log`, `github-source-run.json`, `github-source-ci.log`, `github-source-artifacts.json` daxilindədir.
+
+Bu push/CI nəticəsini saxlayan sonrakı commit yalnız audit, inventar və verification sənədlərini tamamlayır; test edilmiş mənbə fingerprint-i və ZIP dəyişmir. Force push, history rewrite və production deploy edilmədi.
 
 ## Son yoxlama siyahısı
 
@@ -184,4 +189,4 @@ Push statusu: lokal yoxlamalar, 98 fayllıq secret scan və diff review tamamlan
 - [x] Paket yenidən quruldu; CRC/manifest/byte/source fingerprint yoxlandı.
 - [x] Test edilməyən hissələr, uyğunluq və rollback yazıldı.
 - [x] Yekun iş ağacı secret/link/diff gate-i tamamlandı; 52 yerli keçid işləyir.
-- [ ] Commit və GitHub push/remote nəticəsi təsdiqləndi.
+- [x] Commit, GitHub push/remote və test olunmuş mənbənin GitHub Actions nəticəsi təsdiqləndi.
