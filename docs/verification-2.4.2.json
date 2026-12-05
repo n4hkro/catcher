@@ -2,7 +2,7 @@
   "version": "2.4.2",
   "date": "2026-12-05",
   "timezone": "Asia/Baku",
-  "verifiedAt": "2026-12-05T11:34:32.772318+00:00",
+  "verifiedAt": "2026-12-05T11:44:58.089501+00:00",
   "audit": {
     "baseCommit": "8f8a40b2d78ff2df9834bf3cbe0c663484f75563",
     "branch": "main",
@@ -43,7 +43,7 @@
       "passed": 5,
       "failed": 0,
       "skipped": 0,
-      "durationMs": 253991.5072,
+      "durationMs": 40206.8736,
       "version": "159.0.8154.6",
       "headless": true,
       "serial": true,
@@ -72,7 +72,8 @@
           "mhtml-frame-origin-unavailable": 3,
           "runtime-state-partial": 3
         }
-      }
+      },
+      "verifiesNativeMhtmlFailureAndManualRetry": true
     },
     "npmAudit": {
       "info": 0,
@@ -128,7 +129,7 @@
     "zipMatchesBuiltFiles": "passed",
     "packageAndLockVersionsMatch": "passed",
     "noPermanentHostPermissionsOrContentScripts": "passed",
-    "releaseSourceFingerprintSha256": "53d53e2ed8ec3974ed3169f33185722c2b9213f63b6dfc3b8b8130f9e420f236",
+    "releaseSourceFingerprintSha256": "a464c8498596809424617db10e51c099372df37864a7f27e29b5a13e84a40533",
     "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts.",
     "trackedArtifactValidation": {
       "zipArchives": 7,
@@ -146,7 +147,30 @@
       "leaks": 0,
       "archiveDepth": 1,
       "redacted": true
-    }
+    },
+    "mhtmlFailureAndManualRetry": {
+      "controlledRejectionBefore": "failed as expected",
+      "after": "passed",
+      "failedCaptureCreatesNoArchive": true,
+      "failureRemainsInLosses": true,
+      "manualRetryLimit": 3,
+      "exactInheritedArchiveContentStillRequired": true,
+      "applicationCaptureBehaviorChanged": false,
+      "nativeBrowserRejectionRootCause": "not established by the generic loss counter",
+      "artifacts": [
+        "mhtml-fixture-before.log",
+        "mhtml-fixture-after.log",
+        "github-ci-retry-failure.log"
+      ],
+      "fullBrowserSuite": {
+        "passed": 5,
+        "failed": 0,
+        "durationMs": 40206.8736,
+        "artifact": "followup-browser.log"
+      },
+      "lintAndTypecheck": "passed"
+    },
+    "initialLocalBrowserDurationMs": 253991.5072
   },
   "extension": {
     "file": "dist/catcher-2.4.2-chrome.zip",
@@ -238,6 +262,16 @@
       "command": "gitleaks dir --redact=100 --no-banner --max-archive-depth=1 --report-format json --report-path .git/audit-2026-12-05/gitleaks-staged.json .git/audit-2026-12-05/staged-scan",
       "result": "0 leaks",
       "artifact": "gitleaks-staged.log"
+    },
+    {
+      "command": "npm run test:browser (after controlled MHTML failure fixture)",
+      "result": "5 passed",
+      "artifact": "followup-browser.log"
+    },
+    {
+      "command": "npm run lint; npm run typecheck (after fixture change)",
+      "result": "passed",
+      "artifact": "followup-lint.log / followup-typecheck.log"
     }
   ],
   "artifactRoot": ".git/audit-2026-12-05 (local, excluded from Git)",
@@ -249,7 +283,8 @@
     "Research JSON is generated metadata; external code/test suites were not executed. Live discovery was not rerun.",
     "No formatter script or separate Semgrep/CodeQL taint scan; Oxlint, TypeScript, manual boundary review, npm audit and Gitleaks were used.",
     "Source fingerprint is raw-byte based and changes with checkout line endings; the ZIP hash is separate.",
-    "Release verifier checks artifact/source consistency; it does not run or mark test suites passed."
+    "Release verifier checks artifact/source consistency; it does not run or mark test suites passed.",
+    "Native MHTML capture rejected once in a post-push CI run; underlying browser exception was not retained by the existing generic loss counter. The fixture now exercises a controlled failure and bounded manual Snapshot retries; persistent failure still fails the test."
   ],
   "github": {
     "remote": "https://github.com/n4hkro/catcher.git",
@@ -273,6 +308,15 @@
       "typecheck": "passed",
       "dependencyAudit": "passed",
       "zipAndArtifactUpload": "passed"
+    },
+    "intermediateDocumentationCi": {
+      "commit": "7503af59086690ef0b8895cb06b56eb8cdc665c7",
+      "url": "https://github.com/n4hkro/catcher/actions/runs/47515517420",
+      "conclusion": "failure",
+      "unitPassed": 42,
+      "browserPassed": 4,
+      "browserFailed": 1,
+      "evidence": "Native pageCapture failure recorded as mhtml-error; fixture assumed the first snapshot always succeeds."
     }
   }
 }

@@ -141,6 +141,16 @@ test(
     );
     console.log("requests observed");
     await target.bringToFront();
+    // Exercise the browser API's existing failure/diagnostic path before a
+    // successful user-requested snapshot in this disposable extension worker.
+    await sw.evaluate(`(() => {
+      const original = chrome.pageCapture.saveAsMHTML.bind(chrome.pageCapture);
+      let first = true;
+      chrome.pageCapture.saveAsMHTML = (details) => {
+        if (first) { first = false; return Promise.reject(new Error("fixture temporary page capture failure")); }
+        return original(details);
+      };
+    })()`);
     const read = () => panel.evaluate(async (sid) => {
       const db = await new Promise<IDBDatabase>((ok, no) => {
         const r = indexedDB.open("catcher-inventory-v2");
@@ -188,7 +198,17 @@ test(
       assert.equal(response.ok, true, response.error);
     };
     await snapshot();
-    const result = await read();
+    let result = await read();
+    assert.equal(result.mhtml.length, 0, "The injected browser failure must not manufacture an archive");
+    const failed = await panel.evaluate(() => chrome.runtime.sendMessage({ type: "state" }));
+    assert.equal(failed.value?.active?.losses["mhtml-error"], 1, "Capture failure must remain visible in session losses");
+    // Browser pageCapture can reject one snapshot. A later manual Snapshot is
+    // the supported retry; bound retries and still require exact archive text.
+    for (let attempt = 0; attempt < 3 && !result.mhtml.length; attempt++) {
+      await target.bringToFront();
+      await snapshot();
+      result = await read();
+    }
     for (const sentinel of ["inventory-blank-sentinel", "inventory-srcdoc-sentinel", "inventory-blob-sentinel"])
       assert(result.rows.some((row) => row.event.kind === "dom" && row.event.mode === "snapshot" &&
         row.event.nodes?.some((n) => n.text === sentinel)), "Inventory mode missing inherited DOM: " + sentinel);
