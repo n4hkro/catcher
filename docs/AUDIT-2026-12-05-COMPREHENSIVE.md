@@ -108,9 +108,13 @@ Migration və production deployment yoxdur. Eyni extension identity/profili ilə
 
 ## GitHub nəticəsi
 
-`origin`, `main`, upstream əlaqəsi və uzaq repository adı təsdiqləndi. GitHub API branch-i unprotected, ruleset siyahısını boş qaytardı; fetch sonrası branch-də fərq yox idi. Push normal fast-forward ilə aparılacaq; force push, history rewrite və deployment nəzərdə tutulmur.
+`origin`, `main`, upstream əlaqəsi və uzaq repository adı təsdiqləndi. GitHub API branch-i unprotected, ruleset siyahısını boş qaytardı; fetch sonrası branch-də fərq yox idi. Normal fast-forward push tamamlandı; force push, history rewrite və deployment edilmədi.
 
-Lokal yoxlamalar tamamlandı. Mənbə commit-i push edildikdən və GitHub Actions bitdikdən sonra commit/run sübutu bu hissəyə əlavə ediləcək.
+Mənbə commit-i: [`db589adcfc8ae3e4dd3c13171719827d0753b622`](https://github.com/n4hkro/catcher/commit/db589adcfc8ae3e4dd3c13171719827d0753b622). `git push --dry-run origin main` və `git push origin main` exit 0 verdi. `git ls-remote` və GitHub commit API-si uzaq `main` üçün eyni SHA-nı qaytardı; iş ağacı təmiz idi.
+
+[GitHub Actions 47534199480](https://github.com/n4hkro/catcher/actions/runs/47534199480) həmin source SHA üçün **success** ilə tamamlandı (15:05:47–15:06:48 UTC). Ubuntu/Node 24.22.3/npm 11.19.1/Chromium 159.0.8154.6-də install, lint, type, 53/53 unit, dependency audit, 5/5 browser, ZIP və `catcher-chrome` upload addımları keçdi. Lokal/CI platform paketlərinin eyni ZIP byte-ları olduğu iddia edilmir; paylanmış Windows paketi ayrıca verify:release ilə təsdiqlənib.
+
+Actions v4 checkout/setup-node/upload-artifact Node 20 deprecation və action daxilində punycode/url.parse xəbərdarlıqları verdi; check-lər uğurludur. Action upgrade ayrıca texniki qulluq olaraq qalır. Bu nəticələr test edilmiş source commit-dən sonrakı sənədləşmə commit-ində saxlanır; tətbiq kodu, source fingerprint və paylanmış ZIP dəyişmir.
 
 ## Son yoxlama
 
@@ -120,4 +124,4 @@ Lokal yoxlamalar tamamlandı. Mənbə commit-i push edildikdən və GitHub Actio
 - [x] Təmiz install, lint, type, unit, browser, CLI, UI, dependency və performans yoxlamaları keçdi.
 - [x] Qalan risklər, generated/vendor sərhədləri, migration/rollback təsiri yazıldı.
 - [x] Yekun secret, release, inventar və diff yoxlaması tamamlandı.
-- [ ] GitHub push və uzaq CI nəticəsi təsdiqləndi.
+- [x] GitHub source commit push-u və uzaq CI nəticəsi təsdiqləndi.

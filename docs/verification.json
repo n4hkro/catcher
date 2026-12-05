@@ -741,6 +741,54 @@
       "exitCode": 0,
       "log": "unused.log",
       "status": "passed"
+    },
+    {
+      "name": "push-dry-run",
+      "command": [
+        "git",
+        "push",
+        "--dry-run",
+        "origin",
+        "main"
+      ],
+      "started": "2026-12-05T15:05:29.785916+00:00",
+      "seconds": 1.393,
+      "exitCode": 0,
+      "log": "push-dry-run.log",
+      "status": "passed"
+    },
+    {
+      "name": "push",
+      "command": [
+        "git",
+        "push",
+        "origin",
+        "main"
+      ],
+      "started": "2026-12-05T15:05:40.422832+00:00",
+      "seconds": 2.983,
+      "exitCode": 0,
+      "log": "push.log",
+      "status": "passed"
+    },
+    {
+      "name": "github-ci-source",
+      "command": [
+        "gh",
+        "run",
+        "watch",
+        "47534199480",
+        "--repo",
+        "n4hkro/catcher",
+        "--exit-status",
+        "--interval",
+        "10"
+      ],
+      "started": "2026-12-05T15:08:02.632485+00:00",
+      "seconds": 0.934,
+      "exitCode": 0,
+      "log": "github-ci-source.log",
+      "status": "passed"
     }
   ],
   "artifactRoot": "test-results/audit-2026-12-05-comprehensive/",
@@ -806,6 +854,16 @@
       "sha256": "a26c7cc36b3d3e8ef306c40c9a2ced570c4f1df1ce2db39e800940f7c10a65dc"
     },
     {
+      "file": "github-ci-source.log",
+      "bytes": 72,
+      "sha256": "d92cde4b23f652d6de487c03ccdfdee595d1d624ea93d7c2bb4d72ebbd9b63ae"
+    },
+    {
+      "file": "github-source.log",
+      "bytes": 88711,
+      "sha256": "cc8df9c7da435e8a4c608070500036fba00c00ee7d060f3bbe547cb67388b459"
+    },
+    {
       "file": "package.log",
       "bytes": 1373,
       "sha256": "df8131628d2a5b34d38f7082beb0847e40fa8b8f50e5db7f8c75779d92c9076c"
@@ -814,6 +872,16 @@
       "file": "performance.log",
       "bytes": 713,
       "sha256": "30228584470582bdcb4acf3f31742c250b3613d02db3d18df53222778907cb17"
+    },
+    {
+      "file": "push-dry-run.log",
+      "bytes": 75,
+      "sha256": "d29f1b6d7cac17b9e52b91d480beae53ad657a72af3abade3ad9e55f74f5b8bb"
+    },
+    {
+      "file": "push.log",
+      "bytes": 75,
+      "sha256": "d29f1b6d7cac17b9e52b91d480beae53ad657a72af3abade3ad9e55f74f5b8bb"
     },
     {
       "file": "python.log",
@@ -882,7 +950,8 @@
     "External research inventory and 2640 module hashes were replayed, but external repo tests, complete transitive dependencies, live search rankings and remote link availability were not audited.",
     "Manual trust-boundary review, Oxlint and TypeScript ran. No separate Semgrep/CodeQL taint-engine result is claimed. No formatter script, server schema migration or production deployment applies.",
     "npm ci warns about deprecated lodash.isequal and optional install scripts for cbor-extract/esbuild not covered by allowScripts. Global policy was not changed; build and format tests passed.",
-    "Source fingerprints use raw working-tree bytes; Git line-ending conversion can change fingerprints. The distributed ZIP has separate CRC and SHA-256 evidence."
+    "Source fingerprints use raw working-tree bytes; Git line-ending conversion can change fingerprints. The distributed ZIP has separate CRC and SHA-256 evidence.",
+    "GitHub Actions passed but v4 checkout/setup-node/upload-artifact target deprecated Node 20 and are forced to Node 24. Action-internal punycode/url.parse warnings remain maintenance work; no check failed."
   ],
   "github": {
     "repository": "n4hkro/catcher",
@@ -891,7 +960,40 @@
     "baselineCommit": "c82e820f2d53f604c9d8aadf9a16ada6adc01247",
     "protectedAtStart": false,
     "rulesets": [],
-    "pushStatus": "pending"
+    "pushStatus": "pushed-and-verified",
+    "sourceCommit": "db589adcfc8ae3e4dd3c13171719827d0753b622",
+    "sourceCommitUrl": "https://github.com/n4hkro/catcher/commit/db589adcfc8ae3e4dd3c13171719827d0753b622",
+    "remoteBranchCommitVerified": "db589adcfc8ae3e4dd3c13171719827d0753b622",
+    "verifiedAt": "2026-12-05T15:09:07.440534+00:00",
+    "dryRun": "passed",
+    "remoteLsRemote": "matched local source commit",
+    "commitApi": "matched local source commit",
+    "actions": {
+      "runId": 47534199480,
+      "conclusion": "success",
+      "createdAt": "2026-12-05T15:05:47Z",
+      "headSha": "db589adcfc8ae3e4dd3c13171719827d0753b622",
+      "status": "completed",
+      "updatedAt": "2026-12-05T15:06:48Z",
+      "url": "https://github.com/n4hkro/catcher/actions/runs/47534199480",
+      "environment": {
+        "os": "Ubuntu hosted runner",
+        "node": "v24.22.3",
+        "npm": "11.19.1",
+        "chromium": "159.0.8154.6"
+      },
+      "unitTests": {
+        "passed": 53,
+        "failed": 0
+      },
+      "browserTests": {
+        "passed": 5,
+        "failed": 0
+      },
+      "artifact": "catcher-chrome",
+      "artifactUploaded": true
+    },
+    "documentationNote": "This push and CI evidence is recorded in a follow-up documentation commit. The source fingerprint and distributed ZIP remain those of the tested source commit."
   },
   "extension": {
     "file": "dist/catcher-2.4.4-chrome.zip",
