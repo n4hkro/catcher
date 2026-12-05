@@ -64,6 +64,7 @@ type HarEntry = {
     source?: string;
     requestBodyState?: string;
     responseBodyState?: string;
+    fromCache?: boolean | null;
     fromServiceWorker?: boolean;
     wireStatus?: number;
     requestHeadersSource?: string;
@@ -136,7 +137,7 @@ function hopEntry(rows: NetworkRow[]): HarEntry {
       headersSize: -1,
       bodySize: size,
     },
-    cache: { beforeRequest: rows.some((row) => row.event.fromCache === true) },
+    cache: {},
     timings: {
       blocked: -1,
       dns: -1,
@@ -155,6 +156,7 @@ function hopEntry(rows: NetworkRow[]): HarEntry {
       document: event.document,
       phases: [...new Set(rows.map((row) => row.event.phase))],
       error: error ?? "",
+      fromCache: latest.find((row) => row.event.fromCache !== null)?.event.fromCache ?? null,
     },
   };
 }
@@ -278,6 +280,7 @@ async function deepEntry(
       error: e.error ?? "",
       requestBodyState: e.requestBodyState,
       responseBodyState: e.responseBodyState,
+      fromCache: e.fromCache,
       fromServiceWorker: e.fromServiceWorker,
       wireStatus: e.wireStatus,
       requestHeadersSource: e.requestHeadersSource ?? "provisional",

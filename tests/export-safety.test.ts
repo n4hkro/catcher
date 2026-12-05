@@ -101,6 +101,8 @@ test("HAR retains cached representation headers and charset after a wire 304", a
     assert.equal(entry.response.content.encoding, undefined);
     assert.equal(entry.response.status, 200);
     assert.equal(entry._rawCapture.wireStatus, 304);
+    assert.equal(entry._rawCapture.fromCache, true);
+    assert.deepEqual(entry.cache, {});
     assert.equal(entry.response.bodySize, 2);
     assert.deepEqual(entry.response.headers, [
       event.responseHeaders[0], event.responseHeaders[1], { name: "etag", value: '"validated"' },

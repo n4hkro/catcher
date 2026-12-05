@@ -25,6 +25,10 @@ async function* recordBytes(record: WARCRecord) {
   yield* serializer;
 }
 
+function bodyKey(hash: string, url: string, purpose: "request" | "response") {
+  return JSON.stringify([hash, url, purpose]);
+}
+
 async function* archiveBytes(session: Session) {
   const info = WARCRecord.createWARCInfo(
     {
@@ -106,6 +110,7 @@ async function* archiveBytes(session: Session) {
       requestBody ? blobBytes(requestBody.data) : undefined,
     );
     yield* recordBytes(request);
+    if (requestBody) captured.add(bodyKey(requestBody.hash, target, "request"));
     if (e.status !== null) {
       const response = WARCRecord.create(
         {
@@ -132,17 +137,18 @@ async function* archiveBytes(session: Session) {
         responseBody ? blobBytes(responseBody.data) : undefined,
       );
       yield* recordBytes(response);
+      if (responseBody) captured.add(bodyKey(responseBody.hash, target, "response"));
     }
-    if (e.requestBody) captured.add(e.requestBody);
-    if (e.responseBody) captured.add(e.responseBody);
   }
 
   const seen = new Set<string>();
   for await (const row of records(session.id)) {
     if (row.event.kind !== "asset") continue;
+    const target =
+      row.event.rawUrl ?? row.event.url.origin + row.event.url.path;
     if (
       (row.event.purpose === "request" || row.event.purpose === "response") &&
-      captured.has(row.event.hash)
+      captured.has(bodyKey(row.event.hash, target, row.event.purpose))
     )
       continue;
     const key = [
@@ -155,8 +161,6 @@ async function* archiveBytes(session: Session) {
     seen.add(key);
     const asset = byHash.get(row.event.hash);
     if (!asset) continue;
-    const target =
-      row.event.rawUrl ?? row.event.url.origin + row.event.url.path;
     const record = WARCRecord.create(
       {
         url: target,

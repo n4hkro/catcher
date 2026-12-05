@@ -1,22 +1,25 @@
 {
-  "version": "2.4.6",
-  "audit": "full-protocol-2026-12-05-to-06",
-  "recordedAt": "2026-12-05T20:19:56.063367+00:00",
+  "version": "2.4.7",
+  "audit": "repository-protocol-2026-12-06",
+  "recordedAt": "2026-12-05T20:48:22.320671+00:00",
   "baseline": {
-    "commit": "0989614f9fe1db9290cfa7964ce4500388465995",
+    "commit": "9d8d3f1607ebba868b5264594ac2e64eb85bc60e",
     "branch": "main",
-    "capturedAt": "2026-12-05T23:51:08.8208712+04:00",
-    "trackedFiles": 106,
+    "capturedAt": "2026-12-06T00:23:16+04:00",
+    "trackedFiles": 110,
     "trackedWorkingTreeInitiallyClean": true,
     "untrackedFiles": 11
   },
   "environment": {
-    "os": "Windows NT 10.0.26300.0",
-    "powershell": "7.7.0",
-    "node": "26.13.1",
     "npm": "11.20.0",
-    "python": "3.15.2",
-    "git": "2.56.0.windows.4",
+    "node": "v26.13.1",
+    "timezone": "Azerbaijan Standard Time",
+    "gh": "gh version 2.103.3 (2026-10-26)",
+    "python": "Python 3.15.2",
+    "powershell": "7.7.0",
+    "git": "git version 2.56.0.windows.4",
+    "os": "Microsoft Windows NT 10.0.26300.0",
+    "recordedAt": "2026-12-06T00:42:20.1136467+04:00",
     "wxt": "0.21.5",
     "typescript": "7.0.2",
     "oxlint": "1.96.0",
@@ -24,536 +27,209 @@
     "chromium": "159.0.8154.6"
   },
   "scope": {
-    "finalInventoryFiles": 110,
-    "sourceFilesFullyRead": 63,
-    "generatedScope": "Full JSON parse, 449 lock registry/SHA-512 records, 10 historical ZIP CRC/path/version checks, 13 bundled notice package versions; historical Markdown context/headings/local links. No fresh external research checkout replay or external test execution."
+    "finalInventoryFiles": 115,
+    "sourceFilesFullyRead": 64,
+    "initialSourceFiles": 63,
+    "newSourceFiles": 1,
+    "generatedScope": "Full JSON parse; all 449 registry/SHA-512 lock records; historical ZIP CRC/path/manifest/hash checks; 13 notice package versions. Historical Markdown context/headings/limitations/local links; no replay of external research repositories."
   },
   "findings": [
     {
-      "id": "BUG-016",
+      "id": "BUG-017",
       "severity": "Medium",
       "category": "Data/export",
       "status": "fixed",
-      "file": "src/export/http-headers.ts:24",
-      "summary": "Retain absent cached representation headers after wire 304; preserve charset and share merge with WARC",
-      "regressionBefore": {
-        "pass": 1,
-        "fail": 1
-      },
-      "regressionAfter": {
-        "pass": 2,
-        "fail": 0
-      },
-      "relatedTests": 14,
-      "fullUnitPassed": 60,
-      "fullBrowserPassed": 5,
-      "skipped": 0
+      "file": "src/export/har.ts:140",
+      "summary": "HAR cache object no longer contains a boolean beforeRequest; observed cache hit/miss/unknown is retained in _rawCapture.fromCache."
+    },
+    {
+      "id": "BUG-018",
+      "severity": "High",
+      "category": "Data/export",
+      "status": "fixed",
+      "file": "src/export/warc.ts:28",
+      "summary": "WARC suppresses only an actually serialized HTTP body with matching hash, URL and request/response direction; orphan representations remain exportable."
+    },
+    {
+      "id": "DOC-003",
+      "severity": "Low",
+      "category": "Documentation",
+      "status": "fixed",
+      "file": "docs/RESEARCH-AND-CAPTURE.md:3,100",
+      "summary": "Removed stale current-release 2.4.5 pointers; linked current audit without changing historical research results."
     }
   ],
   "checks": {
+    "cleanInstall": "passed",
+    "lint": "passed",
+    "typecheck": "passed",
+    "unit": {
+      "tests": 64,
+      "pass": 64,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "browser": {
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "dependencyAuditVulnerabilities": 0,
+    "formatter": "No configured formatter; git diff --check used.",
     "zipCrcAndManifest": "passed",
     "zipMatchesBuiltFiles": "passed",
     "packageAndLockVersionsMatch": "passed",
     "noPermanentHostPermissionsOrContentScripts": "passed",
-    "releaseSourceFingerprintSha256": "8e0b5a9e01ff725fb365336eee64c4a8eb0836b2e6209e1372fb28aa3cb68a2d",
-    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
+    "releaseSourceFingerprintSha256": "88df6969e379643e4ee9d35b311f6a0e1de16e72c835519e0bf8cb2d248baf08",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts.",
+    "finalStructure": "passed: 115 files, 64 source files, 15 JSON, 70 local links, 12 ZIPs, 11 preserved untracked files",
+    "finalSecretSnapshot": "passed: 0 findings, archive depth 1"
   },
-  "localExecution": [
-    {
-      "seconds": 6.54,
-      "log": "test-results/audit-full-20261205-235108/baseline-lint.log",
-      "exitCode": 0,
-      "name": "baseline-lint",
-      "command": "npm run lint",
-      "logSha256": "a28e91445dbb6f88da3aaf65753fa4a54af9a6734586fde9857c89c84e0eaaea"
-    },
-    {
-      "seconds": 16.36,
-      "log": "test-results/audit-full-20261205-235108/baseline-typecheck.log",
-      "exitCode": 0,
-      "name": "baseline-typecheck",
-      "command": "npm run typecheck",
-      "logSha256": "2aa5433b65739eb37b432ecff0211e6253be27a5ffe55c3bdc94be8f4056aeba"
-    },
-    {
-      "seconds": 14.51,
-      "log": "test-results/audit-full-20261205-235108/baseline-unit.log",
-      "exitCode": 0,
-      "name": "baseline-unit",
-      "command": "npm test",
-      "logSha256": "da35f67a8ddfbeba2978c6653fd6baf93f972dfa0e87cd1ca8b7c079d65a3879"
-    },
-    {
-      "seconds": 9.34,
-      "log": "test-results/audit-full-20261205-235108/baseline-dependencies.log",
-      "exitCode": 0,
-      "name": "baseline-dependencies",
-      "command": "npm audit --json",
-      "logSha256": "00153415ba4a57f8b1d29cc8dc39e07d1256c7c0effdc68b0625776b4f02df8c"
-    },
-    {
-      "exitCode": 0,
-      "log": "test-results/audit-full-20261205-235108/baseline-browser.log",
-      "name": "baseline-browser",
-      "seconds": 38.57,
-      "command": "npm run test:browser",
-      "logSha256": "940d10da7db40a85ea3bcaebd8f2f92066dbf37f64762043cde647d762ddd8cb"
-    },
+  "commands": [
     {
       "name": "clean-install",
       "command": "npm ci",
-      "startedAt": "2026-12-06T00:04:38.2952120+04:00",
-      "seconds": 38.752,
+      "seconds": 39.691,
       "exitCode": 0,
-      "log": "test-results/audit-full-20261205-235108/clean-install.log",
-      "logSha256": "714cf78f0ae6f1a592ddbc217a423c8fafa204e579032c5aa738dcaae3ff5e58"
+      "started": "2026-12-06T00:37:52.5795347+04:00"
     },
     {
       "name": "final-lint",
       "command": "npm run lint",
-      "startedAt": "2026-12-06T00:05:17.1843103+04:00",
-      "seconds": 1.036,
+      "seconds": 1.265,
       "exitCode": 0,
-      "log": "test-results/audit-full-20261205-235108/final-lint.log",
-      "logSha256": "8db501dc2aeb3d7e0371c11e918f73bb1d3c457f00eb0ba4b2a7181d32cd47f6"
+      "started": "2026-12-06T00:38:32.3695780+04:00"
     },
     {
       "name": "final-typecheck",
       "command": "npm run typecheck",
-      "startedAt": "2026-12-06T00:05:18.2408737+04:00",
-      "seconds": 5.795,
+      "seconds": 7.503,
       "exitCode": 0,
-      "log": "test-results/audit-full-20261205-235108/final-typecheck.log",
-      "logSha256": "31cec12b9e5c0b52bba6874ec1cab890f242a45fd4fb6cfe54f0c7b419847bf4"
+      "started": "2026-12-06T00:38:33.6433813+04:00"
     },
     {
       "name": "final-unit",
       "command": "npm test",
-      "startedAt": "2026-12-06T00:05:24.0510392+04:00",
-      "seconds": 8.746,
+      "seconds": 39.215,
       "exitCode": 0,
-      "log": "test-results/audit-full-20261205-235108/final-unit.log",
-      "logSha256": "20ef9e65c7118eedfd6240fa29979985a5411c32fee598429e56b7a5853c69fa"
+      "started": "2026-12-06T00:38:41.1515351+04:00"
     },
     {
       "name": "final-dependencies",
       "command": "npm audit --json",
-      "startedAt": "2026-12-06T00:05:32.8263600+04:00",
-      "seconds": 2.248,
+      "seconds": 29.984,
       "exitCode": 0,
-      "log": "test-results/audit-full-20261205-235108/final-dependencies.log",
-      "logSha256": "00153415ba4a57f8b1d29cc8dc39e07d1256c7c0effdc68b0625776b4f02df8c"
+      "started": "2026-12-06T00:39:20.3822708+04:00"
+    },
+    {
+      "name": "dependency-tree",
+      "command": "npm ls --all --json",
+      "seconds": 22.735,
+      "exitCode": 0,
+      "started": "2026-12-06T00:39:50.3806734+04:00"
     },
     {
       "name": "final-browser",
       "command": "npm run test:browser",
-      "startedAt": "2026-12-06T00:05:35.0827764+04:00",
-      "seconds": 42.224,
+      "seconds": 455.045,
       "exitCode": 0,
-      "log": "test-results/audit-full-20261205-235108/final-browser.log",
-      "logSha256": "0eaca369a52cebb867d5a72395b9d2540c26d1ab8f0c1f73f4adc80a487894c1"
+      "started": "2026-12-06T00:40:13.1203391+04:00"
     },
     {
       "name": "final-benchmark",
       "command": "npm run bench:export",
-      "startedAt": "2026-12-06T00:06:17.3427824+04:00",
-      "seconds": 2.737,
+      "seconds": 3.747,
       "exitCode": 0,
-      "log": "test-results/audit-full-20261205-235108/final-benchmark.log",
-      "logSha256": "aba85f023d3709efa925434d7d625edbc8d2d1cb5cbefde326ebfef51e23950a"
+      "started": "2026-12-06T00:47:48.1754040+04:00"
     },
     {
       "name": "final-zip",
       "command": "npm run zip",
-      "startedAt": "2026-12-06T00:06:20.1077660+04:00",
-      "seconds": 6.225,
+      "seconds": 13.135,
       "exitCode": 0,
-      "log": "test-results/audit-full-20261205-235108/final-zip.log",
-      "logSha256": "ef53aa36bf94df5d34e55d3d8caa73d56ee198ec515fa1ddb2e06eaa82f1ff7d"
+      "started": "2026-12-06T00:47:51.9276888+04:00"
     }
   ],
-  "sourceReview": [
+  "baselineChecks": [
     {
-      "path": "cli/analyze.ts",
-      "lines": 112,
-      "sha256": "6e4e1a5a76157fd56182aa159438337b2a0ff4e9c264a41764da9b4892b52a4d",
-      "status": "full source read; risks and checks mapped in inventory"
+      "name": "baseline-release",
+      "command": "npm run verify:release",
+      "exitCode": 0,
+      "seconds": 8.16,
+      "log": "C:\\Users\\Acer\\AppData\\Local\\Temp\\catcher-audit-20261206-0023\\baseline-release.log"
     },
     {
-      "path": "cli/assets.ts",
-      "lines": 679,
-      "sha256": "93b339c6d431d62d8d58dffbd81b5ead8c637336aa6734fa665ae0cae90d066d",
-      "status": "full source read; risks and checks mapped in inventory"
+      "name": "baseline-lint",
+      "command": "npm run lint",
+      "exitCode": 0,
+      "seconds": 6.123,
+      "log": "C:\\Users\\Acer\\AppData\\Local\\Temp\\catcher-audit-20261206-0023\\baseline-lint.log"
     },
     {
-      "path": "cli/extract.ts",
-      "lines": 94,
-      "sha256": "2e97816f61207b5d0397492f2238b8ed671f3e18177fbcd6e40819b01ff0a45a",
-      "status": "full source read; risks and checks mapped in inventory"
+      "name": "baseline-typecheck",
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "seconds": 53.631,
+      "log": "C:\\Users\\Acer\\AppData\\Local\\Temp\\catcher-audit-20261206-0023\\baseline-typecheck.log"
     },
     {
-      "path": "cli/io.ts",
-      "lines": 67,
-      "sha256": "8c35ed7e99749321dbc035e8a4cf20a7a521399b5540e9aa5b9f446a2a1a5e94",
-      "status": "full source read; risks and checks mapped in inventory"
+      "name": "baseline-unit",
+      "command": "npm test",
+      "exitCode": 0,
+      "seconds": 65.675,
+      "log": "C:\\Users\\Acer\\AppData\\Local\\Temp\\catcher-audit-20261206-0023\\baseline-unit.log"
     },
     {
-      "path": "cli/vendor.d.ts",
-      "lines": 25,
-      "sha256": "f509b1376cdbe86ad11daece71eaae05212e3542cff92d4afa6f62d8cb767a9b",
-      "status": "full source read; risks and checks mapped in inventory"
+      "name": "baseline-dependencies",
+      "command": "npm audit --json",
+      "exitCode": 0,
+      "seconds": 15.936,
+      "log": "C:\\Users\\Acer\\AppData\\Local\\Temp\\catcher-audit-20261206-0023\\baseline-dependencies.log"
     },
     {
-      "path": "scripts/audit_research.py",
-      "lines": 285,
-      "sha256": "931209c646bfff06ee502f15f19493f931f1ae760d2adbabed3e21122339ec00",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "scripts/benchmark_export.ts",
-      "lines": 67,
-      "sha256": "25527073241891772b4eb70cb8ddc3b18e038c3235cfe5318c81434df4d7a9fc",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "scripts/search_github.py",
-      "lines": 97,
-      "sha256": "255495b9d856d65ada9392d99581e381fe7a271cce269a4865fd3baa8d9aec12",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "scripts/verify_release.ts",
-      "lines": 108,
-      "sha256": "693d93b4d97084d8d4957a061299a8f1ad9b248b4469165a898a2c3a77378418",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/debugger.ts",
-      "lines": 843,
-      "sha256": "4a7cb1116e1aea39e62838ff9ba1565e550dd7331b726e05c54df45db9e7a0d0",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/document.ts",
-      "lines": 668,
-      "sha256": "9981a2f74373180b1fe6a390edc6fbc5a82d005a9a0786eb40c6ad60a07a37d9",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/extra-headers.ts",
-      "lines": 108,
-      "sha256": "f8fd8eb96c23e049395dd3f4295bd91d962813fe5c77011b3e340474b84daf0f",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/file-system.ts",
-      "lines": 91,
-      "sha256": "b5e98b4eaf5610ddd6a895013b9d6a2211c50f9e2b91653371d3fa7ccf29d1ad",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/frame-artifacts.ts",
-      "lines": 52,
-      "sha256": "3564d960101ca2f3720c455374ffde6fc3d98a07cc989864ae016c1da3339caa",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/frames.ts",
-      "lines": 31,
-      "sha256": "d0295b3760bdeb472fb9da93c89087efd80cafd77aa1a89acd2d5c45a4e0ac54",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/generated.ts",
-      "lines": 102,
-      "sha256": "8fe6e808ecc1b29c21bc1ed3b40559aad21c299856b617cd1607391eea01c566",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/listeners.ts",
-      "lines": 51,
-      "sha256": "1a12b0a7f3d435c9c9f7e736463c5787d073c390862cd3f5c6cbda9b04fb7b8f",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/native-observer.ts",
-      "lines": 228,
-      "sha256": "b8210feb7f259129977bd1b4312ff39c54e3c7aef0707c1d51bca8d274140801",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/network.ts",
-      "lines": 586,
-      "sha256": "6ed4f18c7a90b287658769fa0794360d76c5b413d3ccc25a1e35da791d93d46a",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/page-state.ts",
-      "lines": 279,
-      "sha256": "0c107f64d084fbcd11d8c9d6bb456c6ee8a1a72bc97be7f1cc41681ee918b5d4",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/resources.ts",
-      "lines": 136,
-      "sha256": "2a1dc6c4b0d1c19363f6cdd197beb1dff1c1a2a402a6bfffeda94db43927a8d1",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/response-stream.ts",
-      "lines": 99,
-      "sha256": "55abe7c7d751fdd9d937e1d68346033ca9df05ff106c5ad4af2f5e0700506cf3",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/runtime-state.ts",
-      "lines": 165,
-      "sha256": "a77d91342242dff79c36bf4ed80fe62dae981da133c2d60a9f3d0a88e4f67497",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/runtime.ts",
-      "lines": 101,
-      "sha256": "b3f075d3aae8285baf139cb6f7cddb87dc2298c4cb5c28788ffaca422bfc1987",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/snapshot.ts",
-      "lines": 114,
-      "sha256": "8d532abb3bb5c349235fcef611d7ffee284e3dce485905adb05379244e744160",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/capture/source-maps.ts",
-      "lines": 65,
-      "sha256": "f203cf6429bbc5e3c7603b3761cbecd49bc1006fa52d045a11d70353c9268a88",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/core/identifier.ts",
-      "lines": 6,
-      "sha256": "52fe1146008a939ae6e327d1af79687b997a307d4c888cbd8b0a6f06d22b2343",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/core/protocol.ts",
-      "lines": 408,
-      "sha256": "22cb9c93af8e1421a4e6f202a21998f88ce2eb31b41333f03778a9324b8025bd",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/core/urls.ts",
-      "lines": 177,
-      "sha256": "cf8150d4395ec35ed7fe560a44e175a0b5b370311b69247284178bd603290c7d",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/entrypoints/background.ts",
-      "lines": 730,
-      "sha256": "0e8f8f46084707e9af13088cdb9d3d2f04c6ba5e32238437d72d1b3db566adf3",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/entrypoints/capture.content.ts",
-      "lines": 112,
-      "sha256": "57725cd81de39cc23fee8ab3034141162f65f41ac7cb9d57a528a6027f055f3d",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/entrypoints/devtools/index.html",
-      "lines": 10,
-      "sha256": "8768c1038b40ec861aa6a6530c41f865e0e04980558f0f095497b4d67b10d184",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/entrypoints/devtools/main.ts",
-      "lines": 66,
-      "sha256": "57cdd7263844bb45eadd5cc53edab6a4be9409fa0f2c40111f053b679a4e0979",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/entrypoints/export/index.html",
-      "lines": 25,
-      "sha256": "d4bc4bfda68d50da7d5f8420ad83624f4c1825e13293d407757f3c7220ed986b",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/entrypoints/export/main.ts",
-      "lines": 66,
-      "sha256": "b49ee7f78d7ad1b7762fdc6c455802f35f9ec12216dcc1a9fecc17a5d1d185f5",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/entrypoints/popup/index.html",
-      "lines": 83,
-      "sha256": "bf56d5a7433078df153cccf0d700b999c1f54410ccac5d578b455c6f42bdde46",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/entrypoints/popup/main.ts",
-      "lines": 129,
-      "sha256": "87dce4a886b16e5531768d2d884fed218d072d17d5eb0913fb0e834841bf38b3",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/export/archive.ts",
-      "lines": 128,
-      "sha256": "f7ad5a9ae66a77ef939e96f333460c1e922b723639e47cc573c67da84ba8f550",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/export/har.ts",
-      "lines": 493,
-      "sha256": "46b0e36a95a238f423f99c6ffb3996413b1c802377466d761710276745115f0c",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/export/http-headers.ts",
-      "lines": 37,
-      "sha256": "7eca548f7dff80c7e09693129498f6822a8b1ba509690ee7ee0d14836c1759c0",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/export/report.ts",
-      "lines": 128,
-      "sha256": "d1f4d69d9fd9abebd74318d3b336e0fbb7636dde7a03ed574bd43dd57e83c9f8",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/export/site.ts",
-      "lines": 84,
-      "sha256": "a0df8b12e92fe618b39bacbcddce3f3e6e291a9dc4848a618b916234b8c692e4",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/export/sources.ts",
-      "lines": 55,
-      "sha256": "2b8315484d970d43fe41d0248a928603f47feb699a39c855efe66026fa73d3f4",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/export/streams.ts",
-      "lines": 60,
-      "sha256": "a6fc086c3cf9c5d061bdd4808cd56d383696d762b0ab3e474c8dd9c0f94d677b",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/export/warc.ts",
-      "lines": 196,
-      "sha256": "d5bb491dedbe79028b39a4b985f5e872d375fea986f37d4c2ec9038a96942cca",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "src/storage/database.ts",
-      "lines": 302,
-      "sha256": "7eb082c5876371c8c332f72f892591d550c41163fb8f9376390fc75a30148da2",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/browser/collector.test.ts",
-      "lines": 165,
-      "sha256": "4a9db2996face74dd2c7c81186063bc81e238ee73a907f99e2d4f4d2801e8f87",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/browser/deep.test.ts",
-      "lines": 619,
-      "sha256": "8ae7129e31a4da8d4fb9d56ef6fd1fb1400951ab2ec100c03e0f34c83c2da3c1",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/browser/extension.test.ts",
-      "lines": 320,
-      "sha256": "55325075e197fc51719d6c3d8696683d94fe364f408fce622ec37c844a8a67b5",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/browser/frames.test.ts",
-      "lines": 151,
-      "sha256": "aa44ee0e37aabcab4d5afce7cedcf28bf0e5a19fd185fb1a8565ff2d92d60d7d",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/browser/runtime.test.ts",
-      "lines": 160,
-      "sha256": "35d89d922c85dd1980b323fa487087ea4d6526bdb8a52f53505c54671904ad66",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/capture-jobs.test.ts",
-      "lines": 199,
-      "sha256": "631d726dd6ae6c4f03dea43b1055d5d43bdaf9a3131068201945c28934c91a30",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/deep-additions.test.ts",
-      "lines": 164,
-      "sha256": "3f314334ec5f7b0498f303b571ee533483ebb566d4acb6944dfa416ffca5ac4f",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/export-safety.test.ts",
-      "lines": 135,
-      "sha256": "3400f69aad3a8485bc001f6ba470029671ffd23bfee3460de1b1ffc88c8d6547",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/formats.test.ts",
-      "lines": 222,
-      "sha256": "c46cae61f53e01f1931fe32898b39fb21f71ed907759c32f368313e5c5a8c9dc",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/frames.test.ts",
-      "lines": 105,
-      "sha256": "4de1c4d93f3973f7950cb8fd0515a64a1aed65874a28102e76a7074f6dcfb13b",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/har.test.ts",
-      "lines": 260,
-      "sha256": "5a0e59b2353e51ac52dbad480d793cd69d04e352653b241f04de24f8bedc99bf",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/inventory.test.ts",
-      "lines": 181,
-      "sha256": "769f90907900866ecad4fcc58b036177feec87e47d7cbfa1fc2c540d9505bc13",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/network.test.ts",
-      "lines": 439,
-      "sha256": "7922ad9cdb740b6e00d8f94ba05483d6d062348a510d05c72e394e743fe35528",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/resources.test.ts",
-      "lines": 154,
-      "sha256": "bdb5a495f22b928dc7b87bc12e6424e3275d142b6a6855b4832aaeaa0843a01f",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/runtime-capture.test.ts",
-      "lines": 168,
-      "sha256": "bb0222aeee824a5f34963f228972da09e86702825751f72bcf1c27338b46777d",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "tests/state.test.ts",
-      "lines": 169,
-      "sha256": "f4e694619a98a84148e439c89fe9a3c3eb51410d9eb8dab912b670be3eb67b1c",
-      "status": "full source read; risks and checks mapped in inventory"
-    },
-    {
-      "path": "wxt.config.ts",
-      "lines": 27,
-      "sha256": "c832069f2c2a738f7929e59886aff252639e14b4a2073c89923e739e0903a0ff",
-      "status": "full source read; risks and checks mapped in inventory"
+      "name": "baseline-build",
+      "command": "npm run build",
+      "exitCode": 0,
+      "seconds": 19.485,
+      "log": "C:\\Users\\Acer\\AppData\\Local\\Temp\\catcher-audit-20261206-0023\\baseline-build.log"
     }
   ],
+  "baselineBrowser": {
+    "command": "npm run test:browser",
+    "exitCode": 0,
+    "seconds": 333.19,
+    "log": "C:\\Users\\Acer\\AppData\\Local\\Temp\\catcher-audit-20261206-0023\\baseline-browser.log"
+  },
+  "regressions": {
+    "command": "node --import tsx --test --test-name-pattern='HAR (cache metadata|retains cached)|WARC (retains a distinct|deduplication distinguishes|suppresses an asset)' tests/har.test.ts tests/export-safety.test.ts tests/warc.test.ts",
+    "before": {
+      "tests": 5,
+      "pass": 0,
+      "fail": 5,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "after": {
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "relatedCommand": "node --import tsx --test tests/har.test.ts tests/export-safety.test.ts tests/warc.test.ts tests/network.test.ts tests/inventory.test.ts",
+    "related": {
+      "tests": 21,
+      "pass": 21,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    }
+  },
   "security": {
-    "dependencies": {
+    "dependencyMetadata": {
       "vulnerabilities": {
         "info": 0,
         "low": 0,
@@ -576,13 +252,12 @@
     "gitleaks": {
       "version": "8.30.1",
       "binarySha256": "17157e2ee8b76fc8b1d8bee607a250e34b8a8023c8bc81822d4b5ee4d78fcb7c",
-      "historyCommits": 22,
+      "historyCommits": 24,
       "historyFindings": 0,
       "snapshotFindings": 0,
       "archiveDepth": 1,
       "redacted": true,
-      "finalSnapshotFindings": 0,
-      "stagedFindings": 0
+      "finalSnapshotFindings": 0
     },
     "bandit": {
       "version": "1.9.4",
@@ -594,279 +269,15 @@
         {
           "rule": "B404/B603",
           "path": "scripts/audit_research.py:12,130",
-          "decision": "Fixed git/rg argument arrays, shell disabled; no external repository code executed. PATH/local-tool trust remains."
+          "decision": "Fixed git/rg argument vectors, no shell, read-only metadata. Trusted PATH/local checkout environment remains an assumption."
         },
         {
           "rule": "B310",
           "path": "scripts/search_github.py:68",
-          "decision": "Initial URL fixed to HTTPS api.github.com; query URL-encoded and timeout 40s. Mocked contract checks passed; standard TLS/redirect trust remains."
+          "decision": "Initial URL fixed to HTTPS api.github.com with URL-encoded query and timeout 40s; local success/error contract tests passed. Standard TLS and urllib redirect behavior remain."
         }
       ]
-    },
-    "typescript": "Oxlint, strict compiler, manual sink/auth/origin review and behavior tests; no full taint scanner",
-    "commands": {
-      "history": "test-results/audit-2026-12-05-followup/tools/gitleaks/gitleaks.exe git --redact --no-banner --no-color --report-format json --report-path test-results/audit-full-20261205-235108/gitleaks-history.json .",
-      "finalSnapshot": "test-results/audit-2026-12-05-followup/tools/gitleaks/gitleaks.exe dir --redact --no-banner --no-color --max-archive-depth 1 --report-format json --report-path test-results/audit-full-20261205-235108/gitleaks-final-snapshot.json test-results/audit-full-20261205-235108/final-secret-snapshot",
-      "bandit": "PYTHONPATH=test-results/audit-2026-12-05-protocol/tools/bandit; python -m bandit -r scripts -f json -o test-results/audit-full-20261205-235108/bandit.json"
     }
-  },
-  "supplemental": {
-    "pythonCompiled": 2,
-    "mockedSearchContracts": 4,
-    "researchHelperCases": 3,
-    "cliAndUi": {
-      "cases": [
-        {
-          "name": "analyze-valid",
-          "command": "node --import tsx cli/analyze.ts <temporary-fixture>\\inventory.json <temporary-fixture>\\analysis",
-          "exitCode": 0,
-          "expectedExit": 0,
-          "milliseconds": 598
-        },
-        {
-          "name": "analyze-nonempty-rejected",
-          "command": "node --import tsx cli/analyze.ts <temporary-fixture>\\inventory.json <temporary-fixture>\\analysis",
-          "exitCode": 1,
-          "expectedExit": 1,
-          "milliseconds": 479
-        },
-        {
-          "name": "invalid-format-rejected",
-          "command": "node --import tsx cli/analyze.ts <temporary-fixture>\\invalid.json <temporary-fixture>\\invalid-out",
-          "exitCode": 1,
-          "expectedExit": 1,
-          "milliseconds": 805
-        },
-        {
-          "name": "assets-single-file",
-          "command": "node --import tsx cli/assets.ts <temporary-fixture>\\fixture.html <temporary-fixture>\\asset-result.json",
-          "exitCode": 0,
-          "expectedExit": 0,
-          "milliseconds": 8145
-        },
-        {
-          "name": "assets-no-overwrite",
-          "command": "node --import tsx cli/assets.ts <temporary-fixture>\\fixture.html <temporary-fixture>\\asset-result.json",
-          "exitCode": 1,
-          "expectedExit": 1,
-          "milliseconds": 24282
-        },
-        {
-          "name": "assets-traversal-rejected",
-          "command": "node --import tsx cli/assets.ts <temporary-fixture>\\traversal.json <temporary-fixture>\\assets <temporary-fixture>\\traversal-result.json",
-          "exitCode": 0,
-          "expectedExit": 0,
-          "milliseconds": 1799
-        },
-        {
-          "name": "extract-complete",
-          "command": "node --import tsx cli/extract.ts <temporary-fixture>\\legacy.json <temporary-fixture>\\extract",
-          "exitCode": 0,
-          "expectedExit": 0,
-          "milliseconds": 548
-        },
-        {
-          "name": "extract-invalid-base64",
-          "command": "node --import tsx cli/extract.ts <temporary-fixture>\\legacy-invalid.json <temporary-fixture>\\extract-invalid",
-          "exitCode": 0,
-          "expectedExit": 0,
-          "milliseconds": 642
-        }
-      ],
-      "chromium": "159.0.8154.6",
-      "popup": {
-        "emptyState": true,
-        "disabledControls": 7,
-        "associatedLabels": true,
-        "keyboardCheckboxes": true,
-        "visibleNativeFocus": true,
-        "layout": [
-          {
-            "width": 392,
-            "documentWidth": 392,
-            "bodyWidth": 360,
-            "color": "rgb(23, 35, 51)",
-            "focusOutline": "auto"
-          },
-          {
-            "width": 480,
-            "documentWidth": 480,
-            "bodyWidth": 360,
-            "color": "rgb(23, 35, 51)",
-            "focusOutline": "auto"
-          }
-        ]
-      },
-      "exportInvalidSession": {
-        "disabled": true,
-        "error": "Error: Bitmiş sessiya tapılmadı."
-      },
-      "limitations": [
-        "Synthetic extension pages in disposable Chromium; native permission/file picker and screen reader not tested",
-        "Popup fixed-width layout checked at 392 and 480 CSS pixels; not a full WCAG or all-zoom audit"
-      ]
-    },
-    "navigationProbe": {
-      "chromium": "159.0.8154.6",
-      "mainFrameEvents": [
-        {
-          "id": "8",
-          "document": "",
-          "frame": 0,
-          "phase": "request",
-          "path": "/",
-          "at": 1796500961054.143
-        },
-        {
-          "id": "8",
-          "document": "",
-          "frame": 0,
-          "phase": "request-headers",
-          "path": "/",
-          "at": 1796500961054.368
-        },
-        {
-          "id": "8",
-          "document": "",
-          "frame": 0,
-          "phase": "headers",
-          "path": "/",
-          "at": 1796500961059.746
-        },
-        {
-          "id": "8",
-          "document": "",
-          "frame": 0,
-          "phase": "response",
-          "path": "/",
-          "at": 1796500961060.039
-        },
-        {
-          "id": "8",
-          "document": "",
-          "frame": 0,
-          "phase": "complete",
-          "path": "/",
-          "at": 1796500961063.45
-        },
-        {
-          "id": "9",
-          "document": "",
-          "frame": 0,
-          "phase": "request",
-          "path": "/redirect",
-          "at": 1796500961098.123
-        },
-        {
-          "id": "9",
-          "document": "",
-          "frame": 0,
-          "phase": "request-headers",
-          "path": "/redirect",
-          "at": 1796500961098.964
-        },
-        {
-          "id": "9",
-          "document": "",
-          "frame": 0,
-          "phase": "headers",
-          "path": "/redirect",
-          "at": 1796500961114.082
-        },
-        {
-          "id": "9",
-          "document": "",
-          "frame": 0,
-          "phase": "redirect",
-          "path": "/redirect",
-          "at": 1796500961114.384
-        },
-        {
-          "id": "9",
-          "document": "",
-          "frame": 0,
-          "phase": "request",
-          "path": "/destination",
-          "at": 1796500961116.248
-        },
-        {
-          "id": "9",
-          "document": "",
-          "frame": 0,
-          "phase": "request-headers",
-          "path": "/destination",
-          "at": 1796500961116.641
-        },
-        {
-          "id": "9",
-          "document": "",
-          "frame": 0,
-          "phase": "headers",
-          "path": "/destination",
-          "at": 1796500961121.138
-        },
-        {
-          "id": "9",
-          "document": "",
-          "frame": 0,
-          "phase": "response",
-          "path": "/destination",
-          "at": 1796500961121.559
-        },
-        {
-          "id": "9",
-          "document": "",
-          "frame": 0,
-          "phase": "complete",
-          "path": "/destination",
-          "at": 1796500961125.443
-        }
-      ],
-      "mainFrameHar": [
-        {
-          "requestId": "8",
-          "document": "",
-          "phases": [
-            "request",
-            "request-headers",
-            "headers",
-            "response",
-            "complete"
-          ],
-          "url": "http://127.0.0.1:54599/",
-          "status": 200,
-          "time": 9.306884765625
-        },
-        {
-          "requestId": "9",
-          "document": "",
-          "phases": [
-            "request",
-            "request-headers",
-            "headers",
-            "redirect"
-          ],
-          "url": "http://127.0.0.1:54599/redirect",
-          "status": 302,
-          "time": 16.260986328125
-        },
-        {
-          "requestId": "9",
-          "document": "",
-          "phases": [
-            "request",
-            "request-headers",
-            "headers",
-            "response",
-            "complete"
-          ],
-          "url": "http://127.0.0.1:54599/destination",
-          "status": 200,
-          "time": 9.195068359375
-        }
-      ]
-    },
-    "navigationConclusion": "No defect reproduced: main-frame events use consistent document IDs; reload + redirect generate exactly three expected HAR hops."
   },
   "benchmark": {
     "environment": {
@@ -876,312 +287,633 @@
     },
     "requests": 128,
     "uniqueStoredBodyBytes": 1048576,
-    "exportedBytes": 134341606,
+    "exportedBytes": 134343910,
     "entries": 128,
-    "milliseconds": 1007.9299,
-    "mebibytesPerSecond": 127.11016834302443,
-    "heapBeforeBytes": 10165208,
-    "heapPeakBytes": 58423224,
-    "heapAfterGcBytes": 10625816,
-    "rssBeforeBytes": 64659456,
-    "rssPeakBytes": 216588288,
+    "milliseconds": 1295.1053999999997,
+    "mebibytesPerSecond": 98.92657117528256,
+    "heapBeforeBytes": 10149216,
+    "heapPeakBytes": 60626712,
+    "heapAfterGcBytes": 10627024,
+    "rssBeforeBytes": 64552960,
+    "rssPeakBytes": 206721024,
     "garbageCollectionExposed": true,
     "limitation": "Node synthetic export with payload/ordering checks; not browser peak memory, disk throughput or a max-quota stress test."
   },
-  "untrackedRecovery": {
-    "detectedAt": "2026-12-05T20:06:38.131837+00:00",
-    "cause": "Not established. Baseline untracked directory was absent when preservation check ran.",
-    "recoveredFrom": "dist/catcher-2.4.4-chrome.zip",
-    "sha256VerifiedAgainstInitialBaseline": true,
-    "overwrittenExistingFiles": 0,
-    "recoveredFiles": [
-      "dist/catcher-2.4.4-chrome/THIRD-PARTY-NOTICES.txt",
-      "dist/catcher-2.4.4-chrome/background.js",
-      "dist/catcher-2.4.4-chrome/chunks/devtools-B1kk-Lb1.js",
-      "dist/catcher-2.4.4-chrome/chunks/export-C0Dg91Ol.js",
-      "dist/catcher-2.4.4-chrome/chunks/popup-Cr9ARldD.js",
-      "dist/catcher-2.4.4-chrome/chunks/urls-ybkOypev.js",
-      "dist/catcher-2.4.4-chrome/content-scripts/capture.js",
-      "dist/catcher-2.4.4-chrome/devtools.html",
-      "dist/catcher-2.4.4-chrome/export.html",
-      "dist/catcher-2.4.4-chrome/manifest.json",
-      "dist/catcher-2.4.4-chrome/popup.html"
+  "cliAndUiSmoke": {
+    "cases": [
+      {
+        "name": "analyze-valid",
+        "command": "node --import tsx cli/analyze.ts <temporary-fixture>\\inventory.json <temporary-fixture>\\analysis",
+        "exitCode": 0,
+        "expectedExit": 0,
+        "milliseconds": 541
+      },
+      {
+        "name": "analyze-nonempty-rejected",
+        "command": "node --import tsx cli/analyze.ts <temporary-fixture>\\inventory.json <temporary-fixture>\\analysis",
+        "exitCode": 1,
+        "expectedExit": 1,
+        "milliseconds": 529
+      },
+      {
+        "name": "invalid-format-rejected",
+        "command": "node --import tsx cli/analyze.ts <temporary-fixture>\\invalid.json <temporary-fixture>\\invalid-out",
+        "exitCode": 1,
+        "expectedExit": 1,
+        "milliseconds": 502
+      },
+      {
+        "name": "assets-single-file",
+        "command": "node --import tsx cli/assets.ts <temporary-fixture>\\fixture.html <temporary-fixture>\\asset-result.json",
+        "exitCode": 0,
+        "expectedExit": 0,
+        "milliseconds": 7798
+      },
+      {
+        "name": "assets-no-overwrite",
+        "command": "node --import tsx cli/assets.ts <temporary-fixture>\\fixture.html <temporary-fixture>\\asset-result.json",
+        "exitCode": 1,
+        "expectedExit": 1,
+        "milliseconds": 11309
+      },
+      {
+        "name": "assets-traversal-rejected",
+        "command": "node --import tsx cli/assets.ts <temporary-fixture>\\traversal.json <temporary-fixture>\\assets <temporary-fixture>\\traversal-result.json",
+        "exitCode": 0,
+        "expectedExit": 0,
+        "milliseconds": 475
+      },
+      {
+        "name": "extract-complete",
+        "command": "node --import tsx cli/extract.ts <temporary-fixture>\\legacy.json <temporary-fixture>\\extract",
+        "exitCode": 0,
+        "expectedExit": 0,
+        "milliseconds": 243
+      },
+      {
+        "name": "extract-invalid-base64",
+        "command": "node --import tsx cli/extract.ts <temporary-fixture>\\legacy-invalid.json <temporary-fixture>\\extract-invalid",
+        "exitCode": 0,
+        "expectedExit": 0,
+        "milliseconds": 229
+      }
+    ],
+    "chromium": "159.0.8154.6",
+    "popup": {
+      "emptyState": true,
+      "disabledControls": 7,
+      "associatedLabels": true,
+      "keyboardCheckboxes": true,
+      "visibleNativeFocus": true,
+      "layout": [
+        {
+          "width": 392,
+          "documentWidth": 392,
+          "bodyWidth": 360,
+          "color": "rgb(23, 35, 51)",
+          "focusOutline": "auto"
+        },
+        {
+          "width": 480,
+          "documentWidth": 480,
+          "bodyWidth": 360,
+          "color": "rgb(23, 35, 51)",
+          "focusOutline": "auto"
+        }
+      ]
+    },
+    "exportInvalidSession": {
+      "disabled": true,
+      "error": "Error: Bitmiş sessiya tapılmadı."
+    },
+    "limitations": [
+      "Synthetic extension pages in disposable Chromium; native permission/file picker and screen reader not tested",
+      "Popup fixed-width layout checked at 392 and 480 CSS pixels; not a full WCAG or all-zoom audit"
     ]
   },
-  "releaseCompatibility": {
-    "apiChanged": false,
-    "indexedDbSchemaChanged": false,
-    "dependenciesChanged": false,
-    "rollbackArtifact": "dist/catcher-2.4.5-chrome.zip",
-    "historicalArchivesUntouched": 10
+  "visualReview": {
+    "file": "popup-smoke.png",
+    "inspected": true,
+    "result": "Labels, disclosure, controls and native focus outline readable; no clipping in full-page 392px rendering. No full accessibility certification."
   },
+  "auxiliary": {
+    "jsonFilesParsed": 14,
+    "historicalZipCount": 11,
+    "noticePackages": [
+      {
+        "package": "@zip.js/zip.js",
+        "version": "2.25.1"
+      },
+      {
+        "package": "wxt",
+        "version": "0.21.5"
+      },
+      {
+        "package": "idb",
+        "version": "8.0.4"
+      },
+      {
+        "package": "valibot",
+        "version": "1.5.0"
+      },
+      {
+        "package": "tabbable",
+        "version": "6.5.2"
+      },
+      {
+        "package": "dom-accessibility-api",
+        "version": "0.7.1"
+      },
+      {
+        "package": "web-vitals",
+        "version": "6.2.3"
+      },
+      {
+        "package": "warcio",
+        "version": "2.4.12"
+      },
+      {
+        "package": "hash-wasm",
+        "version": "4.13.0"
+      },
+      {
+        "package": "pako",
+        "version": "1.0.11"
+      },
+      {
+        "package": "uuid-random",
+        "version": "1.3.2"
+      },
+      {
+        "package": "base32-encode",
+        "version": "2.0.0"
+      },
+      {
+        "package": "to-data-view",
+        "version": "2.0.0"
+      }
+    ],
+    "localMarkdownLinksInitiallyMissing": [],
+    "pythonCompiled": 2,
+    "searchContractCases": 4,
+    "researchHelperCases": 3,
+    "externalResearchExecuted": false
+  },
+  "sourceReview": [
+    {
+      "path": "cli/analyze.ts",
+      "lines": 112,
+      "sha256": "6e4e1a5a76157fd56182aa159438337b2a0ff4e9c264a41764da9b4892b52a4d",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "cli/assets.ts",
+      "lines": 679,
+      "sha256": "93b339c6d431d62d8d58dffbd81b5ead8c637336aa6734fa665ae0cae90d066d",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "cli/extract.ts",
+      "lines": 94,
+      "sha256": "2e97816f61207b5d0397492f2238b8ed671f3e18177fbcd6e40819b01ff0a45a",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "cli/io.ts",
+      "lines": 67,
+      "sha256": "8c35ed7e99749321dbc035e8a4cf20a7a521399b5540e9aa5b9f446a2a1a5e94",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "cli/vendor.d.ts",
+      "lines": 25,
+      "sha256": "f509b1376cdbe86ad11daece71eaae05212e3542cff92d4afa6f62d8cb767a9b",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "scripts/audit_research.py",
+      "lines": 285,
+      "sha256": "931209c646bfff06ee502f15f19493f931f1ae760d2adbabed3e21122339ec00",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "scripts/benchmark_export.ts",
+      "lines": 67,
+      "sha256": "25527073241891772b4eb70cb8ddc3b18e038c3235cfe5318c81434df4d7a9fc",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "scripts/search_github.py",
+      "lines": 97,
+      "sha256": "255495b9d856d65ada9392d99581e381fe7a271cce269a4865fd3baa8d9aec12",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "scripts/verify_release.ts",
+      "lines": 108,
+      "sha256": "693d93b4d97084d8d4957a061299a8f1ad9b248b4469165a898a2c3a77378418",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/debugger.ts",
+      "lines": 843,
+      "sha256": "4a7cb1116e1aea39e62838ff9ba1565e550dd7331b726e05c54df45db9e7a0d0",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/document.ts",
+      "lines": 668,
+      "sha256": "9981a2f74373180b1fe6a390edc6fbc5a82d005a9a0786eb40c6ad60a07a37d9",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/extra-headers.ts",
+      "lines": 108,
+      "sha256": "f8fd8eb96c23e049395dd3f4295bd91d962813fe5c77011b3e340474b84daf0f",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/file-system.ts",
+      "lines": 91,
+      "sha256": "b5e98b4eaf5610ddd6a895013b9d6a2211c50f9e2b91653371d3fa7ccf29d1ad",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/frame-artifacts.ts",
+      "lines": 52,
+      "sha256": "3564d960101ca2f3720c455374ffde6fc3d98a07cc989864ae016c1da3339caa",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/frames.ts",
+      "lines": 31,
+      "sha256": "d0295b3760bdeb472fb9da93c89087efd80cafd77aa1a89acd2d5c45a4e0ac54",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/generated.ts",
+      "lines": 102,
+      "sha256": "8fe6e808ecc1b29c21bc1ed3b40559aad21c299856b617cd1607391eea01c566",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/listeners.ts",
+      "lines": 51,
+      "sha256": "1a12b0a7f3d435c9c9f7e736463c5787d073c390862cd3f5c6cbda9b04fb7b8f",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/native-observer.ts",
+      "lines": 228,
+      "sha256": "b8210feb7f259129977bd1b4312ff39c54e3c7aef0707c1d51bca8d274140801",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/network.ts",
+      "lines": 586,
+      "sha256": "6ed4f18c7a90b287658769fa0794360d76c5b413d3ccc25a1e35da791d93d46a",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/page-state.ts",
+      "lines": 279,
+      "sha256": "0c107f64d084fbcd11d8c9d6bb456c6ee8a1a72bc97be7f1cc41681ee918b5d4",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/resources.ts",
+      "lines": 136,
+      "sha256": "2a1dc6c4b0d1c19363f6cdd197beb1dff1c1a2a402a6bfffeda94db43927a8d1",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/response-stream.ts",
+      "lines": 99,
+      "sha256": "55abe7c7d751fdd9d937e1d68346033ca9df05ff106c5ad4af2f5e0700506cf3",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/runtime-state.ts",
+      "lines": 165,
+      "sha256": "a77d91342242dff79c36bf4ed80fe62dae981da133c2d60a9f3d0a88e4f67497",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/runtime.ts",
+      "lines": 101,
+      "sha256": "b3f075d3aae8285baf139cb6f7cddb87dc2298c4cb5c28788ffaca422bfc1987",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/snapshot.ts",
+      "lines": 114,
+      "sha256": "8d532abb3bb5c349235fcef611d7ffee284e3dce485905adb05379244e744160",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/capture/source-maps.ts",
+      "lines": 65,
+      "sha256": "f203cf6429bbc5e3c7603b3761cbecd49bc1006fa52d045a11d70353c9268a88",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/core/identifier.ts",
+      "lines": 6,
+      "sha256": "52fe1146008a939ae6e327d1af79687b997a307d4c888cbd8b0a6f06d22b2343",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/core/protocol.ts",
+      "lines": 408,
+      "sha256": "cbfaa44335e0ec2627aac566ca87618c23ceabc973d677e20ff81e832b0bbde7",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/core/urls.ts",
+      "lines": 177,
+      "sha256": "cf8150d4395ec35ed7fe560a44e175a0b5b370311b69247284178bd603290c7d",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/entrypoints/background.ts",
+      "lines": 730,
+      "sha256": "0e8f8f46084707e9af13088cdb9d3d2f04c6ba5e32238437d72d1b3db566adf3",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/entrypoints/capture.content.ts",
+      "lines": 112,
+      "sha256": "57725cd81de39cc23fee8ab3034141162f65f41ac7cb9d57a528a6027f055f3d",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/entrypoints/devtools/index.html",
+      "lines": 10,
+      "sha256": "8768c1038b40ec861aa6a6530c41f865e0e04980558f0f095497b4d67b10d184",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/entrypoints/devtools/main.ts",
+      "lines": 66,
+      "sha256": "57cdd7263844bb45eadd5cc53edab6a4be9409fa0f2c40111f053b679a4e0979",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/entrypoints/export/index.html",
+      "lines": 25,
+      "sha256": "d4bc4bfda68d50da7d5f8420ad83624f4c1825e13293d407757f3c7220ed986b",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/entrypoints/export/main.ts",
+      "lines": 66,
+      "sha256": "b49ee7f78d7ad1b7762fdc6c455802f35f9ec12216dcc1a9fecc17a5d1d185f5",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/entrypoints/popup/index.html",
+      "lines": 83,
+      "sha256": "bf56d5a7433078df153cccf0d700b999c1f54410ccac5d578b455c6f42bdde46",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/entrypoints/popup/main.ts",
+      "lines": 129,
+      "sha256": "87dce4a886b16e5531768d2d884fed218d072d17d5eb0913fb0e834841bf38b3",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/export/archive.ts",
+      "lines": 128,
+      "sha256": "f7ad5a9ae66a77ef939e96f333460c1e922b723639e47cc573c67da84ba8f550",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/export/har.ts",
+      "lines": 496,
+      "sha256": "bb7b403dcc0cf60180772fa13615af83c9b8a0a7bf797ea25e0e041828464e83",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/export/http-headers.ts",
+      "lines": 37,
+      "sha256": "7eca548f7dff80c7e09693129498f6822a8b1ba509690ee7ee0d14836c1759c0",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/export/report.ts",
+      "lines": 128,
+      "sha256": "d1f4d69d9fd9abebd74318d3b336e0fbb7636dde7a03ed574bd43dd57e83c9f8",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/export/site.ts",
+      "lines": 84,
+      "sha256": "a0df8b12e92fe618b39bacbcddce3f3e6e291a9dc4848a618b916234b8c692e4",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/export/sources.ts",
+      "lines": 55,
+      "sha256": "2b8315484d970d43fe41d0248a928603f47feb699a39c855efe66026fa73d3f4",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/export/streams.ts",
+      "lines": 60,
+      "sha256": "a6fc086c3cf9c5d061bdd4808cd56d383696d762b0ab3e474c8dd9c0f94d677b",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/export/warc.ts",
+      "lines": 200,
+      "sha256": "5469891580cbe43337f7a336d1a28f695a52d739084cf2b7371e4f5eaa12c72b",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "src/storage/database.ts",
+      "lines": 302,
+      "sha256": "7eb082c5876371c8c332f72f892591d550c41163fb8f9376390fc75a30148da2",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/browser/collector.test.ts",
+      "lines": 165,
+      "sha256": "4a9db2996face74dd2c7c81186063bc81e238ee73a907f99e2d4f4d2801e8f87",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/browser/deep.test.ts",
+      "lines": 619,
+      "sha256": "8ae7129e31a4da8d4fb9d56ef6fd1fb1400951ab2ec100c03e0f34c83c2da3c1",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/browser/extension.test.ts",
+      "lines": 320,
+      "sha256": "55325075e197fc51719d6c3d8696683d94fe364f408fce622ec37c844a8a67b5",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/browser/frames.test.ts",
+      "lines": 151,
+      "sha256": "aa44ee0e37aabcab4d5afce7cedcf28bf0e5a19fd185fb1a8565ff2d92d60d7d",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/browser/runtime.test.ts",
+      "lines": 160,
+      "sha256": "35d89d922c85dd1980b323fa487087ea4d6526bdb8a52f53505c54671904ad66",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/capture-jobs.test.ts",
+      "lines": 199,
+      "sha256": "631d726dd6ae6c4f03dea43b1055d5d43bdaf9a3131068201945c28934c91a30",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/deep-additions.test.ts",
+      "lines": 164,
+      "sha256": "3f314334ec5f7b0498f303b571ee533483ebb566d4acb6944dfa416ffca5ac4f",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/export-safety.test.ts",
+      "lines": 137,
+      "sha256": "f0302e8fe2679a8255179172c9b72ce2d493177aeade5d0dcc651a7472c58e53",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/formats.test.ts",
+      "lines": 222,
+      "sha256": "c46cae61f53e01f1931fe32898b39fb21f71ed907759c32f368313e5c5a8c9dc",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/frames.test.ts",
+      "lines": 105,
+      "sha256": "4de1c4d93f3973f7950cb8fd0515a64a1aed65874a28102e76a7074f6dcfb13b",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/har.test.ts",
+      "lines": 285,
+      "sha256": "2b7a44add57e28ccae1d5a6e1c9fde49ef2777169ca874c69b7e92a9303fa8fa",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/inventory.test.ts",
+      "lines": 181,
+      "sha256": "769f90907900866ecad4fcc58b036177feec87e47d7cbfa1fc2c540d9505bc13",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/network.test.ts",
+      "lines": 439,
+      "sha256": "7922ad9cdb740b6e00d8f94ba05483d6d062348a510d05c72e394e743fe35528",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/resources.test.ts",
+      "lines": 154,
+      "sha256": "bdb5a495f22b928dc7b87bc12e6424e3275d142b6a6855b4832aaeaa0843a01f",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/runtime-capture.test.ts",
+      "lines": 168,
+      "sha256": "bb0222aeee824a5f34963f228972da09e86702825751f72bcf1c27338b46777d",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/state.test.ts",
+      "lines": 169,
+      "sha256": "f4e694619a98a84148e439c89fe9a3c3eb51410d9eb8dab912b670be3eb67b1c",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "tests/warc.test.ts",
+      "lines": 89,
+      "sha256": "2602204416a6f6c099b41f91358a3d6461637e9c51014930a713ea31a59b7212",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    },
+    {
+      "path": "wxt.config.ts",
+      "lines": 27,
+      "sha256": "c832069f2c2a738f7929e59886aff252639e14b4a2073c89923e739e0903a0ff",
+      "review": "Full line-by-line source and contract review; evidence coverage and limitations in per-file inventory."
+    }
+  ],
   "github": {
-    "repository": {
-      "archived": false,
-      "default_branch": "main",
-      "full_name": "n4hkro/catcher",
-      "permissions": {
-        "admin": true,
-        "maintain": true,
-        "pull": true,
-        "push": true,
-        "triage": true
-      }
-    },
-    "branchBefore": {
-      "commit": {
-        "sha": "0989614f9fe1db9290cfa7964ce4500388465995"
-      },
-      "name": "main",
-      "protected": false
-    },
-    "rules": [],
-    "pushStatus": "confirmed",
-    "sourceCommit": "e5e68511286c0b8e5c0f70f69c2ee24224672da7",
-    "sourceCommitSubject": "Preserve cached response headers in HAR and verify 2.4.6",
-    "dryRunExitCode": 0,
-    "pushExitCode": 0,
-    "remoteMainShaAfterSourcePush": "e5e68511286c0b8e5c0f70f69c2ee24224672da7",
-    "commitApi": {
-      "html_url": "https://github.com/n4hkro/catcher/commit/e5e68511286c0b8e5c0f70f69c2ee24224672da7",
-      "message": "Preserve cached response headers in HAR and verify 2.4.6",
-      "sha": "e5e68511286c0b8e5c0f70f69c2ee24224672da7"
-    },
-    "ci": {
-      "run": {
-        "conclusion": "success",
-        "created_at": "2026-12-05T20:17:01Z",
-        "head_sha": "e5e68511286c0b8e5c0f70f69c2ee24224672da7",
-        "html_url": "https://github.com/n4hkro/catcher/actions/runs/47564477937",
-        "id": 47564477937,
-        "path": ".github/workflows/verify.yml",
-        "run_attempt": 1,
-        "run_started_at": "2026-12-05T20:17:01Z",
-        "status": "completed",
-        "updated_at": "2026-12-05T20:18:01Z"
-      },
-      "jobs": {
-        "jobs": [
-          {
-            "check_run_url": "https://api.github.com/repos/n4hkro/catcher/check-runs/145813005091",
-            "completed_at": "2026-12-05T20:18:00Z",
-            "conclusion": "success",
-            "id": 145813005091,
-            "labels": [
-              "ubuntu-latest"
-            ],
-            "name": "verify",
-            "runner_name": "GitHub Actions 1000000097",
-            "started_at": "2026-12-05T20:17:03Z",
-            "status": "completed",
-            "steps": [
-              {
-                "completed_at": "2026-12-05T20:17:04Z",
-                "conclusion": "success",
-                "name": "Set up job",
-                "number": 1,
-                "started_at": "2026-12-05T20:17:03Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:05Z",
-                "conclusion": "success",
-                "name": "Run actions/checkout@v4",
-                "number": 2,
-                "started_at": "2026-12-05T20:17:04Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:06Z",
-                "conclusion": "success",
-                "name": "Run actions/setup-node@v4",
-                "number": 3,
-                "started_at": "2026-12-05T20:17:05Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:12Z",
-                "conclusion": "success",
-                "name": "Run npm ci",
-                "number": 4,
-                "started_at": "2026-12-05T20:17:06Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:12Z",
-                "conclusion": "success",
-                "name": "Run npm run lint",
-                "number": 5,
-                "started_at": "2026-12-05T20:17:12Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:13Z",
-                "conclusion": "success",
-                "name": "Run npm run typecheck",
-                "number": 6,
-                "started_at": "2026-12-05T20:17:12Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:17Z",
-                "conclusion": "success",
-                "name": "Run npm test",
-                "number": 7,
-                "started_at": "2026-12-05T20:17:13Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:17Z",
-                "conclusion": "success",
-                "name": "Run npm audit --audit-level=high",
-                "number": 8,
-                "started_at": "2026-12-05T20:17:17Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:35Z",
-                "conclusion": "success",
-                "name": "Run npx playwright-core install --with-deps chromium",
-                "number": 9,
-                "started_at": "2026-12-05T20:17:17Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:54Z",
-                "conclusion": "success",
-                "name": "Run npm run test:browser",
-                "number": 10,
-                "started_at": "2026-12-05T20:17:35Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:55Z",
-                "conclusion": "success",
-                "name": "Run npm run zip",
-                "number": 11,
-                "started_at": "2026-12-05T20:17:54Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:56Z",
-                "conclusion": "success",
-                "name": "Run actions/upload-artifact@v4",
-                "number": 12,
-                "started_at": "2026-12-05T20:17:55Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:58Z",
-                "conclusion": "success",
-                "name": "Post Run actions/setup-node@v4",
-                "number": 23,
-                "started_at": "2026-12-05T20:17:56Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:59Z",
-                "conclusion": "success",
-                "name": "Post Run actions/checkout@v4",
-                "number": 24,
-                "started_at": "2026-12-05T20:17:58Z",
-                "status": "completed"
-              },
-              {
-                "completed_at": "2026-12-05T20:17:59Z",
-                "conclusion": "success",
-                "name": "Complete job",
-                "number": 25,
-                "started_at": "2026-12-05T20:17:59Z",
-                "status": "completed"
-              }
-            ]
-          }
-        ],
-        "total_count": 1
-      },
-      "annotations": [
-        {
-          "annotation_level": "warning",
-          "end_line": 2,
-          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/",
-          "path": ".github",
-          "start_line": 2,
-          "title": ""
+    "remote": "https://github.com/n4hkro/catcher.git",
+    "branch": "main",
+    "preflight": {
+      "repository": {
+        "archived": false,
+        "default_branch": "main",
+        "full_name": "n4hkro/catcher",
+        "permissions": {
+          "push": true
         }
-      ],
-      "artifacts": {
-        "artifacts": [
-          {
-            "created_at": "2026-12-05T20:17:56Z",
-            "digest": "sha256:35b0f0b8cf5401722acc00b1d7a4dfc1bf1ba27952a3c0fe596cad3610f8a76d",
-            "expired": false,
-            "id": 15951630704,
-            "name": "catcher-chrome",
-            "size_in_bytes": 169940
-          }
-        ],
-        "total_count": 1
       },
-      "logSha256": "85bed4c4e5360992ae327d60e675513902e0ca896c8072a62f20af536b4b57c2",
-      "observedTests": {
-        "unit": {
-          "tests": 60,
-          "pass": 60,
-          "fail": 0,
-          "skipped": 0
-        },
-        "browser": {
-          "tests": 5,
-          "pass": 5,
-          "fail": 0,
-          "skipped": 0
-        },
-        "dependencyVulnerabilities": 0
-      }
+      "branch": {
+        "name": "main",
+        "protected": false,
+        "sha": "9d8d3f1607ebba868b5264594ac2e64eb85bc60e"
+      },
+      "rules": [],
+      "headAndOriginInitiallyEqual": true
     },
-    "documentationEvidence": "Post-push evidence is committed separately; final documentation-commit remote SHA is verified in terminal results."
+    "pushStatus": "Not yet executed when this pre-push report was written; post-push evidence will be recorded separately."
   },
   "limitations": [
-    "Chromium 159 disposable profiles and synthetic fixtures; minimum Chrome 125, all OS/browser versions and real-user sites not tested.",
-    "Native permission/file picker, live DevTools fallback, screen reader and full WCAG/zoom audit not tested.",
-    "No maximum-quota, hostile-parser CPU/memory sandbox proof, long soak or atomic navigation/snapshot guarantee.",
-    "No complete node_modules or external research repository source/history audit.",
-    "Audit logs/fixtures are ignored local evidence, not committed captures; hashes are recorded here."
+    "Chromium 159, synthetic fixtures and disposable profiles only; minimum Chrome 125, all OS/browser versions and real-user sites not tested.",
+    "Native permission and file-picker dialogs, live DevTools fallback, screen reader, contrast ratios and full WCAG/zoom coverage not tested. Popup keyboard/focus/layout and screenshot were checked.",
+    "No max-quota soak, browser peak-memory proof, hostile-parser CPU/RAM sandbox proof, or atomic navigation/snapshot guarantee. HAR benchmark is Node/fake-indexeddb with sampled memory.",
+    "Metadata/index memory still scales with event/URL count; CDP may materialize large objects before application budgets. File-picker fallback buffers export data in RAM.",
+    "All tracked application/test/helper source was read. Dependencies, generated research excerpts and 108 external checkout histories were not exhaustively audited or re-executed.",
+    "Oxlint/TypeScript/manual authorization and sink review plus tests are not a complete TypeScript taint-analysis SAST. Bandit still exits 1 for three triaged warnings; no rules were suppressed.",
+    "Local logs and synthetic screenshots are external/ignored evidence. The report records their hashes, not captured real-user browsing data.",
+    "Past exported files do not repair themselves. Re-export an intact stored session with 2.4.7; already uncaptured events remain missing and are reported as losses."
   ],
-  "localEvidenceDirectory": "test-results/audit-full-20261205-235108",
+  "localEvidenceDirectory": "C:\\Users\\Acer\\AppData\\Local\\Temp\\catcher-audit-20261206-0023",
   "evidenceFiles": {
     "auxiliary.json": {
-      "bytes": 47268,
-      "sha256": "f44da4aa274dd82cdd103d97df0efd065646eba6080b11738d3d52b442d08754"
+      "bytes": 56929,
+      "sha256": "45b75dfc126e562b645ae66d5116ec2cc5a1769e7948c3b62bed1e20a6bed272"
     },
     "auxiliary.log": {
-      "bytes": 19989,
-      "sha256": "66df6ec71ed0db6b2f0bde0e9362ad8030d9c611630e10a16893ed500d7c021e"
+      "bytes": 23032,
+      "sha256": "f01b0f59bc44872dbe862d59579968274805f930c69deb0581f45c4779b18b3d"
     },
     "auxiliary.py": {
-      "bytes": 6615,
-      "sha256": "e9dec8f26df6ca9cbeeeaf094769aff68d9ca3031e71b471bf52502da4a73019"
+      "bytes": 6883,
+      "sha256": "9b98cb101e4edb48e0e1f7503e72262fac02aaccd561d95cb289d338cdbde6b3"
     },
     "bandit.json": {
       "bytes": 3743,
-      "sha256": "1011c0b313c155fd68f7724aa571fcf3760e513c0ac3bb827b165424fd3f7b8b"
+      "sha256": "0d7898af4d1181802bcff6115fad261dc1561d368adae3a6bcc252648146d772"
     },
     "bandit.log": {
-      "bytes": 250,
-      "sha256": "6c55b784cb66dc7fa0d6bdfbf127e79e0bc383338b554bf50ec3a58b19ad8a38"
+      "bytes": 271,
+      "sha256": "4c0fe0ee639a4271bbaad88da7f13486f371a32eaad4ae38327348f0ef00c3d0"
     },
     "baseline-browser.json": {
-      "bytes": 187,
-      "sha256": "d22d347701ad3f9a724e127d61716c2b3a72efeb701478f04943b669d8e679e8"
+      "bytes": 185,
+      "sha256": "ab5696a1dd1875b0b33ac2fca9e41626fdf7dbb27a8f04de381646e352a84be7"
     },
     "baseline-browser.log": {
-      "bytes": 3412,
-      "sha256": "940d10da7db40a85ea3bcaebd8f2f92066dbf37f64762043cde647d762ddd8cb"
+      "bytes": 4969,
+      "sha256": "5c6621ac6578d0892282fbd581c77c05e57a1aa7515d1accb589fdc29223f9e4"
+    },
+    "baseline-build.log": {
+      "bytes": 2196,
+      "sha256": "d2d9d5f63e7b9d329d1d3d5156c9405a947f1dbb1e8cd7aa378c76faed7c6025"
     },
     "baseline-checks.json": {
-      "bytes": 786,
-      "sha256": "307c37f7b9e5fde38448cf0eb99abab179e75f79e6c7ddea037f1693ef276f97"
+      "bytes": 1354,
+      "sha256": "f981e31d3108f16d500645b224a8616db5b4c47345d440ae7d6c1624fe282ca8"
     },
     "baseline-dependencies.log": {
       "bytes": 389,
@@ -1189,39 +921,51 @@
     },
     "baseline-lint.log": {
       "bytes": 88,
-      "sha256": "a28e91445dbb6f88da3aaf65753fa4a54af9a6734586fde9857c89c84e0eaaea"
+      "sha256": "8db501dc2aeb3d7e0371c11e918f73bb1d3c457f00eb0ba4b2a7181d32cd47f6"
+    },
+    "baseline-release.log": {
+      "bytes": 892,
+      "sha256": "a2b3fcd0a218a19f9643a363da403a2633a239abf7abe45ba3d8522a37e947a8"
     },
     "baseline-typecheck.log": {
       "bytes": 126,
-      "sha256": "2aa5433b65739eb37b432ecff0211e6253be27a5ffe55c3bdc94be8f4056aeba"
+      "sha256": "475eac5b05adc96733c974e30987079e7a1d480cc24974205de370c06823ab04"
     },
     "baseline-unit.log": {
-      "bytes": 6114,
-      "sha256": "da35f67a8ddfbeba2978c6653fd6baf93f972dfa0e87cd1ca8b7c079d65a3879"
+      "bytes": 6331,
+      "sha256": "edef4de73ca17cbc5f9fc5ea0b1d37bac377465abdb87fbe19a788f509a84d2e"
     },
     "clean-install.log": {
       "bytes": 779,
-      "sha256": "714cf78f0ae6f1a592ddbc217a423c8fafa204e579032c5aa738dcaae3ff5e58"
+      "sha256": "b29838e7da342b8580df6ba6e41779e2b9f4ac48182e5d434b51602d20396900"
     },
-    "dependency-tree.json": {
-      "bytes": 7297,
-      "sha256": "a0cb9ef6b3a51f7c4bd974cd8a44460760c03d663a1e7568291553a73706ee3d"
+    "dependency-tree.log": {
+      "bytes": 99482,
+      "sha256": "715f3ec764442ae66c9a6cbdb7840dc13f3ac9483ecc7a7725c0a20c76b73d0a"
+    },
+    "diff-check.log": {
+      "bytes": 233,
+      "sha256": "1a0253e5ab1cce6aa89f2e73c9e445523aad69b5297e4e39d36b7b451671d0fa"
+    },
+    "environment.json": {
+      "bytes": 334,
+      "sha256": "f7aa47ff55e9a89d51af48a1de15f90973ebcab12d22b53cc6b04a497983a4e1"
     },
     "fetch-origin.log": {
       "bytes": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "final-benchmark.log": {
-      "bytes": 728,
-      "sha256": "aba85f023d3709efa925434d7d625edbc8d2d1cb5cbefde326ebfef51e23950a"
+      "bytes": 736,
+      "sha256": "c5871e7255de8f842978c6f1cc98cd940ed19b3e637058809231f3c59e92f814"
     },
     "final-browser.log": {
-      "bytes": 3322,
-      "sha256": "0eaca369a52cebb867d5a72395b9d2540c26d1ab8f0c1f73f4adc80a487894c1"
+      "bytes": 3541,
+      "sha256": "c7ada2f3daf0480c90e8d29fc9f1af0c114e565e66354c27d121725dff2eeed9"
     },
     "final-checks.json": {
-      "bytes": 2651,
-      "sha256": "e2474ec179a77ca04fbd3577f2abc198aa41d9f414363699737e178fff824a11"
+      "bytes": 1546,
+      "sha256": "a90489b2af4e9d930fb3800863c21677ee83fb87f9cd8731aa306a83da749a9b"
     },
     "final-dependencies.log": {
       "bytes": 389,
@@ -1229,39 +973,51 @@
     },
     "final-lint.log": {
       "bytes": 88,
-      "sha256": "8db501dc2aeb3d7e0371c11e918f73bb1d3c457f00eb0ba4b2a7181d32cd47f6"
+      "sha256": "2b817ea1b287d1e135db72f45cd91cda4fd6d3f2a3b6dcf27b74d654464f1f89"
     },
     "final-typecheck.log": {
       "bytes": 125,
-      "sha256": "31cec12b9e5c0b52bba6874ec1cab890f242a45fd4fb6cfe54f0c7b419847bf4"
+      "sha256": "aa0c34cf326985ee56d085d32266d30b8cb2aa99755332e4460f285670300428"
     },
     "final-unit.log": {
-      "bytes": 6311,
-      "sha256": "20ef9e65c7118eedfd6240fa29979985a5411c32fee598429e56b7a5853c69fa"
+      "bytes": 6744,
+      "sha256": "03c10822c47a30985512d8fd7ff2b0e0950e2ccb4dd63cbdfd16cde7993ddcc2"
     },
     "final-zip.log": {
-      "bytes": 1546,
-      "sha256": "ef53aa36bf94df5d34e55d3d8caa73d56ee198ec515fa1ddb2e06eaa82f1ff7d"
+      "bytes": 1584,
+      "sha256": "695dfc040b4467b3c6d033f55c2008138fca42b338833e7d8b372e13c17a0894"
+    },
+    "final_check.py": {
+      "bytes": 3998,
+      "sha256": "69b5ccadfd8634d2e2eff3a01a1f48e92092cda3fb844498eb48c553b26ad08f"
     },
     "github-branch-before.json": {
-      "bytes": 95,
-      "sha256": "e48b944a25af375216c2ad2363fb51076a53e23eb03d876343e021d65097d997"
+      "bytes": 83,
+      "sha256": "8b4ef3a1949ac83a7d460dc1601a3630f390d3d77453ad8fd94f5c60b8c7c920"
     },
     "github-repository.json": {
-      "bytes": 156,
-      "sha256": "3e7571ba097dca35f525bd73e8082bfcd89c0e8ecde00a19f0c885f361b731c9"
+      "bytes": 100,
+      "sha256": "fea1bbd574c4fe578b7620a0fb082ac25b010546ddf94c74f618eef944c06557"
     },
     "github-rules.json": {
-      "bytes": 4,
-      "sha256": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f"
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "gitleaks-final-snapshot.json": {
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "gitleaks-final-snapshot.log": {
+      "bytes": 85,
+      "sha256": "f152a1cc03b8be4c6d1613b50d53597ff72ef80b9155b981fbb21ea2adc2447e"
     },
     "gitleaks-history.json": {
       "bytes": 3,
       "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
     },
     "gitleaks-history.log": {
-      "bytes": 115,
-      "sha256": "53929df5d3f9a124650d9985d8de79bc68b86cfc285e55eeabdf612bdad8799e"
+      "bytes": 116,
+      "sha256": "4cb69557d16f47a4e108610d81ab780cc6387b4575c2426056142101177876b0"
     },
     "gitleaks-snapshot.json": {
       "bytes": 3,
@@ -1269,169 +1025,109 @@
     },
     "gitleaks-snapshot.log": {
       "bytes": 83,
-      "sha256": "38c03a503723c876e6588cc4ef4cfe7117a5f7cc85501f38caf55ea466494b04"
+      "sha256": "b3000904c1c871e08f4c27664f5ff2b899bbd8f758316e80db099cd9669aeaed"
     },
-    "navigation-probe.json": {
-      "bytes": 3068,
-      "sha256": "2aa694eeafd025deaea3542fcee76f387e150f453686850c69e343f50fd6550c"
+    "initial-head.txt": {
+      "bytes": 40,
+      "sha256": "2e4a89f828fa2244df0c1ae207dc8aede25636f402156919b4853f526c52724f"
     },
-    "navigation-probe.log": {
-      "bytes": 3229,
-      "sha256": "597ca49e758ca795a273b0510376476ecce08fa738282f3376eaf1d86a3a5d52"
+    "initial-index.patch": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
-    "navigation-probe.mjs": {
-      "bytes": 4227,
-      "sha256": "681110d030dd4c40fefd68b5b0d54b0237b05dce27734baca5d79bae6851bbb1"
+    "initial-status.txt": {
+      "bytes": 54,
+      "sha256": "6e0b97cf708dcf808a9382583f73f2a4319b4d433d0d70496e88779404e96142"
+    },
+    "initial-tracked-inventory.csv": {
+      "bytes": 12026,
+      "sha256": "229b2807d2f3c9939a079ac90a3a51d1126a05237ca1ccd30c23c32041fa8c08"
+    },
+    "initial-untracked-hashes.csv": {
+      "bytes": 1292,
+      "sha256": "0842868f0dbe90aae06118ad8a857b76da41c2c6c0e065d26d94bf02110f2cf5"
+    },
+    "initial-worktree.patch": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "popup-smoke.png": {
       "bytes": 41328,
       "sha256": "3a54b3be05ec875711a258dc393c808a50a27b20752fbf24764c8e96574e9147"
     },
-    "regression-har-304-after.log": {
-      "bytes": 316,
-      "sha256": "7fc38b166b34f203461a0e356bc1e0ad2828d4482a4454908aac491922f65eea"
+    "pre-report-status.txt": {
+      "bytes": 275,
+      "sha256": "73e87eeedb7924a602375c8bb2b20aa9e67ea3c9d0c26ebd32b9abcd6f92d625"
     },
-    "regression-har-304-before.log": {
-      "bytes": 1128,
-      "sha256": "8d3c0afa503630987854ce358558eb003bf42c9bc52fd84eafff9349f58edc1a"
+    "regression-export-after.log": {
+      "bytes": 640,
+      "sha256": "1e047b97336cbe0c28be0d5cac97d9833ce60ce4d1733447b4873d3312daa2e4"
     },
-    "regression-har-related.log": {
-      "bytes": 1488,
-      "sha256": "cd99ee02eb9f93419aedd4d5bc0e3504ac82224fe33b30622f1107783161e0b9"
+    "regression-export-before.log": {
+      "bytes": 5186,
+      "sha256": "afe06d5ca66ebd31f53c655fc00a08bbcc15bdb88a328cb1c31f50fafeada9d8"
     },
-    "remote-before.log": {
-      "bytes": 58,
-      "sha256": "099731c40535ce70b2be6e1a5521ef8b6bf0276d6ad74b930f865992b77f84bb"
-    },
-    "security-summary.json": {
-      "bytes": 129,
-      "sha256": "b28a7814c504c7af60da78c9f2489e98ac68fda65f6077daa30de3fb5f4e3e6e"
-    },
-    "smoke.json": {
-      "bytes": 2906,
-      "sha256": "42e5edf2edfdb122dce5bc6eb979bee598af0c4d621faac14b5937b656f4fc6c"
-    },
-    "smoke.log": {
-      "bytes": 2998,
-      "sha256": "21a165ed338089d9cc114465cbeef6382b3a01efc3a874aee951a456063b3d25"
-    },
-    "smoke.mjs": {
-      "bytes": 7032,
-      "sha256": "1a02f7b12445e575c1e5007afccd8e622bbc9bd026eb83ec2ba10e9adaa2adc9"
-    },
-    "untracked-recovery.json": {
-      "bytes": 916,
-      "sha256": "3d4f019a3d70184bac0b25ae25f846ce47daa3f7381fca9b7aab8abb2fa46694"
-    },
-    "write_reports.py": {
-      "bytes": 30901,
-      "sha256": "9f338cc8e5f8c5784e714908d19f618f4e9ed2a41ec856e1a52ac16cf9d0eb65"
-    },
-    "final_check.py": {
-      "bytes": 3623,
-      "sha256": "64c93f50c03cf6bc72f4b8f2b4097a301c0f4cc05b278f38bba10871974a77fc"
-    },
-    "gitleaks-final-snapshot.json": {
-      "bytes": 3,
-      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
-    },
-    "gitleaks-final-snapshot.log": {
-      "bytes": 83,
-      "sha256": "c2727aedea2295d46ffd79cc3bdf70cd139d4d27e78c12137c0fb4c1dcbf9b63"
+    "regression-export-related.log": {
+      "bytes": 2167,
+      "sha256": "d9b66d29e8020a245789a7ccbda0f2ae67717d68061b3fed55cdbfbe94ee6e41"
     },
     "release-update.log": {
       "bytes": 901,
-      "sha256": "d7dece4a959ec96feaf47eadba896a99c9cfad3dfb6e07eccbe66049d8609cea"
+      "sha256": "5ca4b516b44acf761fe5933600494a85fdc2d65682a199d48cca4a27cebd9091"
     },
     "release-verify.log": {
       "bytes": 892,
-      "sha256": "a2b3fcd0a218a19f9643a363da403a2633a239abf7abe45ba3d8522a37e947a8"
+      "sha256": "81a71a9af3eeda1a31800ef68ed26a4918033a81b703ecbcff20b8c607a7d908"
+    },
+    "reviewed-diff.patch": {
+      "bytes": 16071,
+      "sha256": "1af95fe4bc76b88c8747c95ea868e605d812ca1bacfa2c6be7129f846ba2a3d6"
+    },
+    "security-summary.json": {
+      "bytes": 68,
+      "sha256": "43c28c964dec027a3b35fb6518b66ecb55134786bc7e96bbf4cf60be750ce7d5"
+    },
+    "smoke.json": {
+      "bytes": 2905,
+      "sha256": "fa317175b2bf40b691376b207c0e01ffa30aaf28da88ffc8869a2f3bb9b05e20"
+    },
+    "smoke.log": {
+      "bytes": 2997,
+      "sha256": "46b5b173839db130ff2d1056abf2f56531242940b716b080ac81636817acfeff"
+    },
+    "smoke.mjs": {
+      "bytes": 7130,
+      "sha256": "aadb4780eb604f0f3dfbfe69cc1c2305bfcde440f78ab1021ede39a7e50f6f07"
     },
     "structure-final.json": {
-      "bytes": 2728,
-      "sha256": "ed411ecd910870a1458ab5df86531d58d3bef66c04e1c7b76a418b6c9094d851"
+      "bytes": 2940,
+      "sha256": "52940ccf4ea673f0ab6e3f0baae45e3f0c54a07938912709c7907c347887162c"
     },
     "structure-final.log": {
-      "bytes": 268,
-      "sha256": "3823c6be42a98ee517220d2799bfeb251f145e5dea85f58c7c49d4de02683ad4"
+      "bytes": 269,
+      "sha256": "ff3eca51c2493871978276bf9d4a20d298789ed503686d54a28a2a8175b744d0"
     },
-    "commit-source.log": {
-      "bytes": 323,
-      "sha256": "7cae70cfbacd88bef7dbb599547c0ffa9c8908ccc90f4102322d0eb75c7e91ce"
+    "write-reports.log": {
+      "bytes": 232,
+      "sha256": "40c8971bfedbaea72659d821e6a9a874c08e6e32a6cc8ce074c17c44a09e1d02"
     },
-    "github-source-annotations.json": {
-      "bytes": 400,
-      "sha256": "c59be9c18235e61af2db02214ed7464a47322837ef541bd9ca6a9fda22b90523"
-    },
-    "github-source-artifacts.json": {
-      "bytes": 234,
-      "sha256": "b33eeab40dbbe4f1d1970c877f90f6e9fec447a61310a8c2e35e8ccf79ed9a8a"
-    },
-    "github-source-ci.log": {
-      "bytes": 90480,
-      "sha256": "85bed4c4e5360992ae327d60e675513902e0ca896c8072a62f20af536b4b57c2"
-    },
-    "github-source-commit.json": {
-      "bytes": 216,
-      "sha256": "c00b72d2eeffd5f8b4db9768a261f343a24286bb1477abe07aea4fe1301dc004"
-    },
-    "github-source-jobs.json": {
-      "bytes": 2808,
-      "sha256": "726c0935da346d1ba1d38d3200233e7676baf09c4776d3c6bb56a4139a621ff2"
-    },
-    "github-source-run.json": {
-      "bytes": 356,
-      "sha256": "110442e3147ac42bd7dce3b42c47710f7db060e190b5ee2741d6a79648243bb2"
-    },
-    "github-source-runs.json": {
-      "bytes": 285,
-      "sha256": "eee3bf898933c8aa403e038ab6bd74497f1c6d3fc3c24ef4c6d077e67aa7afa5"
-    },
-    "github-source-watch.log": {
-      "bytes": 2157,
-      "sha256": "dba92179e9db3b4a065e7160a17d9dec84723e9f686aa8cebd84d319d598d8c3"
-    },
-    "gitleaks-staged.json": {
-      "bytes": 3,
-      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
-    },
-    "gitleaks-staged.log": {
-      "bytes": 116,
-      "sha256": "be1ad0f1f3fb65f5ef61502bf7d84f6a9aa1b2ab3bb9e9df0eaec79cd950f23f"
-    },
-    "push-source-dry-run.log": {
-      "bytes": 77,
-      "sha256": "abd4172907cbc381d23335e092971194acb3a096cbad02afd779365853806f12"
-    },
-    "push-source.log": {
-      "bytes": 77,
-      "sha256": "abd4172907cbc381d23335e092971194acb3a096cbad02afd779365853806f12"
-    },
-    "record_github.py": {
-      "bytes": 5661,
-      "sha256": "76093bbaece0ad2d84e6b3fa1652564efad1e15f86d01bc7aef25435fa0d23f1"
-    },
-    "release-after-commit.log": {
-      "bytes": 892,
-      "sha256": "a2b3fcd0a218a19f9643a363da403a2633a239abf7abe45ba3d8522a37e947a8"
-    },
-    "remote-source-after.log": {
-      "bytes": 58,
-      "sha256": "c8574c79161c61487df3d1bb86178571742f929be9cff9d140f0911d57fc3f70"
+    "write_reports.py": {
+      "bytes": 32605,
+      "sha256": "b49adcac5c84b98bfef65af4bacb8a9303e7633adee2bb6cdcd11662ea28628d"
     }
   },
   "extension": {
-    "file": "dist/catcher-2.4.6-chrome.zip",
-    "bytes": 170342,
+    "file": "dist/catcher-2.4.7-chrome.zip",
+    "bytes": 170371,
     "files": 11,
-    "sha256": "e93f846155917d78dd41347f43c513672d0fed49c677b98712cfdfd2d2352a61"
+    "sha256": "4addb93cf00adc35298386e01370fc533d9c1849a145c6312c14f2c77fc03365"
   },
   "finalStructure": {
-    "files": 110,
-    "inventoryRows": 110,
-    "sourceFiles": 63,
-    "jsonFiles": 14,
-    "localMarkdownLinksChecked": 66,
+    "files": 115,
+    "inventoryRows": 115,
+    "sourceFiles": 64,
+    "jsonFiles": 15,
+    "localMarkdownLinksChecked": 70,
     "brokenLinks": 0,
     "archives": [
       {
@@ -1499,21 +1195,28 @@
         "version": "2.4.6",
         "entries": 11,
         "sha256": "e93f846155917d78dd41347f43c513672d0fed49c677b98712cfdfd2d2352a61"
+      },
+      {
+        "file": "dist/catcher-2.4.7-chrome.zip",
+        "version": "2.4.7",
+        "entries": 11,
+        "sha256": "4addb93cf00adc35298386e01370fc533d9c1849a145c6312c14f2c77fc03365"
       }
     ],
     "noticeMatchesBuild": true,
     "baselineTrackedChanges": [
       "README.md",
+      "docs/RESEARCH-AND-CAPTURE.md",
       "docs/verification.json",
       "package-lock.json",
       "package.json",
       "src/core/protocol.ts",
-      "src/export/http-headers.ts",
+      "src/export/har.ts",
       "src/export/warc.ts",
-      "tests/browser/runtime.test.ts",
-      "tests/export-safety.test.ts"
+      "tests/export-safety.test.ts",
+      "tests/har.test.ts"
     ],
-    "historicalArchivesUnchanged": 10,
+    "historicalArchivesUnchanged": 11,
     "untrackedFilesMatchBaseline": 11
   }
 }

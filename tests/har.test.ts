@@ -258,3 +258,28 @@ test("metadata HAR retains response headers' MIME, size and status when terminal
     assert.equal(entry._rawCapture.error, terminal === "error" ? "net::ERR_ABORTED" : "");
   }
 });
+
+test("HAR cache metadata stays schema-compatible and preserves observed hit, miss and unknown states", async (t) => {
+  const session = await startSession(24, "https://example.test", false);
+  t.after(() => finishSession(session.id));
+  for (const [sequence, fromCache] of [true, false, null].entries()) {
+    const event: Extract<Evidence, { kind: "network" }> = {
+      kind: "network", phase: "complete", requestId: "cache-" + sequence,
+      method: "GET", resourceType: "xmlhttprequest",
+      url: { origin: session.origin, path: "/cache/" + sequence, queryKeys: [], hashRoute: null },
+      status: 200, fromCache, redirect: null, mime: "text/plain", size: 0,
+      error: null, headerNames: [],
+    };
+    await writeBatch({ session: session.id, producer: "cache-contract", sequence,
+      items: [{ at: session.created + sequence, event }] },
+    { source: "webRequest", frame: 0, document: "cache", page: null });
+  }
+  const completed = await finishSession(session.id);
+  for (const archive of [await har(completed), await new Response(harStream(completed)).json()]) {
+    assert.equal(archive.log.entries.length, 3);
+    for (const entry of archive.log.entries)
+      assert.deepEqual(entry.cache, {}, "HAR beforeRequest is a cache-entry object, not a cache-hit flag");
+    assert.deepEqual(archive.log.entries.map((entry: { _rawCapture: { fromCache?: boolean | null } }) =>
+      entry._rawCapture.fromCache), [true, false, null]);
+  }
+});
