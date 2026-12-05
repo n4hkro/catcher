@@ -292,6 +292,7 @@ export class NetworkCapture {
         if (finalState === "captured" && response.state === "unavailable")
           await this.io.loss("cdp-response-body-unavailable");
         const requestBody = await r.post;
+        if (!this.io.allows(r.request.url)) return;
         const url = endpoint(r.request.url);
         if (!url) return;
         const timing: HttpExchange["timing"] = {};
@@ -466,6 +467,7 @@ export class NetworkCapture {
     if (!socket && !sse) return;
     if (method === "Network.webSocketClosed") this.sockets.delete(key);
     const url = socket?.url ?? r!.request.url;
+    if (!this.io.allows(url)) return;
     const u = endpoint(url);
     if (!u) return;
     const frame = (raw as Protocol.Network.WebSocketFrameReceivedEvent)
@@ -510,6 +512,7 @@ export class NetworkCapture {
                 id,
               )
             : null;
+        if (!this.io.allows(url)) return;
         await this.io.emit(
           {
             kind: "stream",

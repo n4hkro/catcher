@@ -140,3 +140,15 @@ test("site file paths preserve content versions and remain relative and portable
   assert(!one.includes("secret"));
   assert.equal(sitePath({ ...artifact, purpose: "storage" }), null);
 });
+
+test("site paths trim dots and spaces after shortening hostnames and directories", () => {
+  for (const separator of [".", " "]) {
+    const rawUrl = "https://" + "h".repeat(31) + ".example.test/" +
+      encodeURIComponent("d".repeat(15) + separator + "tail") + "/file.js";
+    const file = sitePath({ kind: "asset", purpose: "resource", rawUrl,
+      url: endpoint(rawUrl)!, hash: "a".repeat(64), mime: "application/javascript", bytes: 1 });
+    assert(file);
+    for (const part of file.split("/"))
+      assert(!/[. ]$/.test(part), "Nonportable component after shortening: " + JSON.stringify(part));
+  }
+});

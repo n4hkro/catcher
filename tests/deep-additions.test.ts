@@ -146,3 +146,19 @@ test("original source export handles indexed maps, absent content and hostile na
   assert(!sources[0]!.file!.split("/").includes(".."));
   assert(!sources[0]!.file!.includes("\\"));
 });
+
+test("original source filenames remain portable after shortening long names", () => {
+  const names = ["a".repeat(63) + ".tail.ts", ".".repeat(64) + "tail.ts", "../CON.ts"];
+  const sources = originalSources({ version: 3, sources: names,
+    sourcesContent: names.map(() => "export const fixture = true;") }, "b".repeat(64), 3);
+  assert.equal(sources.length, 3);
+  assert.equal(new Set(sources.map((source) => source.file)).size, 3);
+  for (const source of sources) {
+    assert.equal(source.state, "embedded");
+    assert(source.file);
+    for (const component of source.file.split("/")) {
+      assert(!/[. ]$/.test(component), "Nonportable shortened source filename: " + component);
+      assert(!/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(component));
+    }
+  }
+});

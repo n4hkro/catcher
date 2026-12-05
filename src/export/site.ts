@@ -5,9 +5,9 @@ import { textStream } from "./streams";
 
 type Artifact = Extract<Evidence, { kind: "asset" }>;
 const sitePurposes = new Set(["resource", "response", "cache-response", "script", "stylesheet", "source-map"]);
-function component(value: string) {
+function component(value: string, length = 48) {
   const cleaned = value.replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "_")
-    .replace(/[. ]+$/g, "").slice(0, 48) || "_";
+    .slice(0, length).replace(/[. ]+$/g, "") || "_";
   return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(cleaned) ? "_" + cleaned : cleaned;
 }
 
@@ -28,9 +28,9 @@ export function sitePath(artifact: Artifact) {
   const suffix = /^[a-z\d]{1,10}$/i.test(extension) ? "." + extension.toLowerCase() : ".bin";
   // Bound directory depth and component length for Windows extraction. The
   // full original URL is always retained in the accompanying JSONL manifest.
-  const directories = parts.slice(0, 2).map((part) => part.slice(0, 16));
+  const directories = parts.slice(0, 2).map((part) => component(part, 16));
   const stem = filename.replace(/\.[a-z\d]{1,10}$/i, "").slice(0, 36) || "index";
-  return ["site", "files", component(url.host).slice(0, 32), ...directories,
+  return ["site", "files", component(url.host, 32), ...directories,
     stem + "__" + artifact.hash + suffix].join("/");
 }
 

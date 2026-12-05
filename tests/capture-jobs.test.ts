@@ -128,3 +128,72 @@ test("CDP preserves a bounded FIFO of script capture work and reports queue over
     await finishSession(session.id);
   }
 });
+
+test("native bindings require the execution context origin even when a stale frame URL is allowed", async () => {
+  const session = await startSession(803, origin, false, true);
+  const capture = new DebuggerCapture(session);
+  const f = harness(capture, async () => { throw Error("Unexpected CDP read"); });
+  const native = (capture as unknown as { native: { binding: string; io: CaptureIO } }).native;
+  Object.assign(native, { io: f.state.io });
+  const writes: string[] = [];
+  f.state.io.save = async (_url, _mime, bytes) => {
+    writes.push(new TextDecoder().decode(bytes));
+    return "a".repeat(64);
+  };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "chrome");
+  Object.defineProperty(globalThis, "chrome", { configurable: true,
+    value: { storage: { session: { set: async () => {} } } } });
+  const event = { name: native.binding, executionContextId: 1,
+    payload: JSON.stringify({ kind: "blob", mime: "text/plain", sequence: 1,
+      data: Buffer.from("native-origin-fixture").toString("base64") }) };
+  try {
+    capture.handle({ tabId: session.tab }, "Runtime.bindingCalled", event);
+    await idle(f.state);
+    assert.deepEqual(writes, ["native-origin-fixture"], "The approved control must reach asset storage");
+    for (const url of ["null", "://", "https://excluded.test"]) {
+      f.state.contexts.get("\0" + 1)!.url = url;
+      capture.handle({ tabId: session.tab }, "Runtime.bindingCalled", event);
+      await idle(f.state);
+      assert.equal(writes.length, 1, "Excluded context reached native asset storage: " + url);
+    }
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "chrome", previous);
+    else Reflect.deleteProperty(globalThis, "chrome");
+    await finishSession(session.id);
+  }
+});
+
+test("sourceURL labels cannot authorize scripts or stylesheets from excluded browser origins", async () => {
+  const session = await startSession(804, origin, false, true);
+  const capture = new DebuggerCapture(session);
+  const reads: string[] = [];
+  const f = harness(capture, async (method) => {
+    reads.push(method);
+    if (method === "CSS.getStyleSheetText") return { text: "body { --fixture: approved; }" };
+    if (method === "Debugger.getScriptSource") return { scriptSource: "window.approvedFixture = true;" };
+    throw Error("Unexpected CDP read: " + method);
+  });
+  const observeSources = () => {
+    capture.handle({ tabId: session.tab }, "Debugger.scriptParsed", script("origin-script"));
+    capture.handle({ tabId: session.tab }, "CSS.styleSheetAdded", {
+      header: { styleSheetId: "origin-sheet", frameId: "main", sourceURL: origin + "/pretend.css" },
+    });
+    return idle(f.state);
+  };
+  try {
+    await observeSources();
+    assert.equal(f.saved.length, 2, "The approved context must retain both source types");
+    assert.equal(reads.length, 2);
+    for (const url of ["null", "://", "https://excluded.test"]) {
+      f.state.contexts.get("\0" + 1)!.url = url;
+      await observeSources();
+      assert.equal(reads.length, 2, "Excluded context reached a source read: " + url);
+      assert.equal(f.saved.length, 2, "Excluded context reached asset storage: " + url);
+    }
+    f.state.contexts.clear();
+    await observeSources();
+    assert.equal(reads.length, 2, "Unknown execution contexts must remain excluded");
+  } finally {
+    await finishSession(session.id);
+  }
+});

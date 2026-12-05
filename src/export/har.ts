@@ -83,20 +83,12 @@ function endpointUrl(event: NetworkEvent) {
 function hopEntry(rows: NetworkRow[]): HarEntry {
   const first = rows[0]!;
   const event = rows.find((row) => row.event.phase === "request") ?? first;
-  const response =
-    [...rows]
-      .reverse()
-      .find((row) =>
-        ["headers", "response", "redirect", "complete", "error"].includes(
-          row.event.phase,
-        ),
-      ) ?? first;
+  // Completion/error events can omit fields observed in earlier header events.
+  const latest = [...rows].reverse();
   const requestHeaders = rows.find(
     (row) => row.event.phase === "request-headers",
   )?.event.headerNames;
-  const responseHeaders = [...rows]
-    .reverse()
-    .find((row) => row.event.phase === "headers")?.event.headerNames;
+  const responseHeaders = latest.find((row) => row.event.phase === "headers")?.event.headerNames;
   const start = first.at;
   const end = rows.at(-1)!.at;
   const headerAt = rows.find((row) =>
@@ -107,7 +99,7 @@ function hopEntry(rows: NetworkRow[]): HarEntry {
   const wait = headerAt === undefined ? -1 : Math.max(0, headerAt - start);
   const duration = Math.max(0, end - start);
   const receive = wait < 0 ? -1 : Math.max(0, duration - wait);
-  const size = response.event.size ?? -1;
+  const size = latest.find((row) => row.event.size !== null)?.event.size ?? -1;
   const error = rows.find((row) => row.event.phase === "error")?.event.error;
   const redirect = rows.find((row) => row.event.phase === "redirect")?.event
     .redirect;
@@ -131,14 +123,14 @@ function hopEntry(rows: NetworkRow[]): HarEntry {
       bodySize: -1,
     },
     response: {
-      status: response.event.status ?? 0,
+      status: latest.find((row) => row.event.status !== null)?.event.status ?? 0,
       statusText: "",
       httpVersion: "unknown",
       headers: toHeaders(responseHeaders),
       cookies: [],
       content: {
         size,
-        mimeType: response.event.mime ?? "",
+        mimeType: latest.find((row) => row.event.mime !== null)?.event.mime ?? "",
       },
       redirectURL: redirect ? redirect.origin + redirect.path : "",
       headersSize: -1,

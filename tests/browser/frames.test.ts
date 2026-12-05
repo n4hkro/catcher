@@ -12,6 +12,15 @@ test("MV3 preserves inherited frame DOM/MHTML and reports opaque and foreign fra
   let ctx: BrowserContext | undefined;
   const server = createServer((req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
+    if (req.url === "/spoofed-sources") {
+      const owner = "http://" + req.headers.host!.replace("localhost", "127.0.0.1");
+      res.end(`<!doctype html><title>Unapproved source fixture</title>
+        <style>body{--unapproved:"foreign-css-probe"}/*# sourceURL=${owner}/pretend.css */</style>
+        <script>window.unapprovedSourceReady=true;window.sourceFixture="foreign-script-probe";
+        //# sourceURL=${owner}/pretend.js
+        </script>`);
+      return;
+    }
     res.end(req.url === "/sandbox-frame" ? "<!doctype html><p>opaque-frame-body-sentinel</p>"
       : req.url === "/foreign" ? "<!doctype html><p>foreign-frame-body-sentinel</p>"
       : '<!doctype html><title>Frame fixture</title><main>parent-frame-fixture</main><iframe name="votingFrame"></iframe><iframe name="srcdoc" srcdoc="<p>inherited-srcdoc-fixture</p>"></iframe>');
@@ -78,7 +87,7 @@ test("MV3 preserves inherited frame DOM/MHTML and reports opaque and foreign fra
       request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
     });
     const text = Object.fromEntries(await Promise.all(assets.filter((a) => rows.some((r) => r.event.kind === "asset" && r.event.hash === a.hash &&
-      ["dom", "mhtml"].includes(r.event.purpose ?? ""))).map(async (a) => [a.hash, await a.data.text()])));
+      ["dom", "mhtml", "script", "stylesheet"].includes(r.event.purpose ?? ""))).map(async (a) => [a.hash, await a.data.text()])));
     db.close();
     return { rows, text };
   }, session);
@@ -124,7 +133,19 @@ test("MV3 preserves inherited frame DOM/MHTML and reports opaque and foreign fra
   const recorded = JSON.stringify(after);
   assert(!recorded.includes("opaque-frame-body-sentinel"), "Opaque frame content must not enter inventory records");
   assert(!recorded.includes("foreign-frame-body-sentinel"), "Foreign frame content must not enter inventory records");
+  const beforeSpoof = Math.max(...final.rows.map((row) => row.id));
+  await page.goto(origin.replace("127.0.0.1", "localhost") + "/spoofed-sources");
+  await page.waitForFunction(() => (window as unknown as { unapprovedSourceReady: boolean }).unapprovedSourceReady);
   const stopped = await panel.evaluate((session) => chrome.runtime.sendMessage({ type: "stop", session }), session);
   assert(stopped.ok, stopped.error);
+  const completed = await read();
+  const sourceTexts = completed.rows.filter((row) => row.id > beforeSpoof && row.event.kind === "asset" &&
+    ["script", "stylesheet"].includes(row.event.purpose ?? ""))
+    .map((row) => completed.text[(row.event as { hash: string }).hash] ?? "").join("\n");
+  console.log("unapproved sourceURL probes", {
+    script: sourceTexts.includes("foreign-script-probe"), stylesheet: sourceTexts.includes("foreign-css-probe"),
+  });
+  assert(!sourceTexts.includes("foreign-script-probe"), "A sourceURL comment must not authorize JavaScript from an unapproved document");
+  assert(!sourceTexts.includes("foreign-css-probe"), "A sourceURL comment must not authorize CSS from an unapproved document");
   console.log("frame coverage", JSON.stringify({ inheritedMhtmlSnapshots: mhtml.length, excludedFrameDiagnostics: diagnostics.length, losses: stopped.value.losses }));
 });

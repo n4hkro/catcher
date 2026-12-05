@@ -389,3 +389,51 @@ test("deep artifacts survive stopping and round-trip HAR and decoded WARC HTTP r
     "application/json; charset=utf-8",
   );
 });
+
+test("CDP stops emitting SSE and WebSocket observations when their origin is revoked", async () => {
+  const f = fixture();
+  f.request("revoked-sse", "/events");
+  f.capture.handle("Network.webSocketCreated", {
+    requestId: "revoked-ws", url: "wss://capture.test/socket",
+  });
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const before = f.events.length;
+  let saves = 0;
+  const save = f.io.save;
+  f.io.save = async (...args) => {
+    saves++;
+    return f.io.allows(args[0]) ? save(...args) : null;
+  };
+  f.io.allows = () => false;
+  f.capture.handle("Network.eventSourceMessageReceived", {
+    requestId: "revoked-sse", eventName: "private-update", eventId: "after-revoke", data: "private-sse",
+  });
+  f.capture.handle("Network.webSocketFrameReceived", {
+    requestId: "revoked-ws", response: { opcode: 1, payloadData: "private-ws" },
+  });
+  f.capture.handle("Network.webSocketFrameError", { requestId: "revoked-ws" });
+  f.capture.handle("Network.webSocketClosed", { requestId: "revoked-ws" });
+  await f.capture.stop();
+  assert.equal(f.events.length, before, "Revoked streams must not append raw URLs, message IDs or other metadata");
+  assert.equal(saves, 0, "Revoked stream bytes must not reach the persistence boundary");
+});
+
+test("CDP rechecks HTTP authorization after an asynchronous response body read", async () => {
+  const f = fixture();
+  let resolve!: (body: { body: string; base64Encoded: boolean }) => void;
+  const body = new Promise<{ body: string; base64Encoded: boolean }>((done) => { resolve = done; });
+  f.io.send = async <T>(method: string) => {
+    if (method === "Network.getResponseBody") return await body as T;
+    throw Error("Streaming unavailable in fixture");
+  };
+  const save = f.io.save;
+  f.io.save = async (...args) => f.io.allows(args[0]) ? save(...args) : null;
+  f.request("revoked-http", "/private?fixture=before-revoke");
+  f.response("revoked-http");
+  f.finish("revoked-http");
+  f.io.allows = () => false;
+  resolve({ body: "private-http", base64Encoded: false });
+  await f.capture.stop();
+  assert.equal(f.events.filter((event) => event.kind === "http").length, 0);
+  assert.equal(f.files.size, 0);
+});

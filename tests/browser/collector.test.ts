@@ -14,7 +14,7 @@ test("built collector observes transient DOM, accessibility, open shadows, templ
     res.end(
       req.url === "/asset.css"
         ? "p { color: teal }"
-        : '<!doctype html><html lang="az"><title>Nümunə</title><template><i></i></template><main></main><button aria-label="Məlumat"></button><input value="fixture-private-value"><section id="late-root"></section><p id="copy">Before copy</p><div id="nested"><span>Before nested copy</span></div><span id="label">Linked name</span><span id="hint">Useful description</span><button aria-label="Lower priority" aria-labelledby="label" aria-describedby="hint"></button><div role="grid" aria-rowcount="1000" aria-colcount="3"><div role="row" aria-rowindex="17"><span role="gridcell" aria-colindex="2">Cell</span></div></div></html>',
+        : '<!doctype html><html lang="az"><title>Nümunə</title><constructor>proto-initial</constructor><template><i></i></template><main></main><button aria-label="Məlumat"></button><input value="fixture-private-value"><section id="late-root"></section><p id="copy">Before copy</p><div id="nested"><span>Before nested copy</span></div><span id="label">Linked name</span><span id="hint">Useful description</span><button aria-label="Lower priority" aria-labelledby="label" aria-describedby="hint"></button><div role="grid" aria-rowcount="1000" aria-colcount="3"><div role="row" aria-rowindex="17"><span role="gridcell" aria-colindex="2">Cell</span></div></div></html>',
     );
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -102,6 +102,7 @@ test("built collector observes transient DOM, accessibility, open shadows, templ
     { timeout: 4000 },
   );
   const nodes = events.flatMap((e) => (e.kind === "dom" ? e.nodes : []));
+  assert(nodes.some((node) => node.tag === "constructor" && node.text === "proto-initial" && node.role === null));
   assert(nodes.some((n) => n.zone === "template" && n.tag === "i"));
   assert(nodes.some((n) => n.zone === "shadow" && n.tag === "kbd"));
   assert(nodes.some((n) => n.role === "button" && n.name === "Məlumat"));
@@ -144,4 +145,21 @@ test("built collector observes transient DOM, accessibility, open shadows, templ
     ),
   );
   assert(!JSON.stringify(events).includes("fixture-private-value"));
+
+  await page.evaluate(() => {
+    const html = document.createElement("constructor");
+    html.textContent = "proto-html";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const tag of ["constructor", "toString", "__proto__"]) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      node.textContent = "proto-svg-" + tag;
+      svg.append(node);
+    }
+    document.body.append(html, svg);
+  });
+  await t.waitFor(() => {
+    const captured = events.flatMap((event) => event.kind === "dom" ? event.nodes : []);
+    for (const text of ["proto-html", "proto-svg-constructor", "proto-svg-toString", "proto-svg-__proto__"])
+      assert(captured.some((node) => node.text === text), "Collector dropped prototype-named element: " + text);
+  }, { timeout: 4000 });
 });

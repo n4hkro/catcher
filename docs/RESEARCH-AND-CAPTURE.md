@@ -1,6 +1,6 @@
 # Catcher: 108 reponun qiymətləndirilməsi və dərin toplama
 
-Cari buraxılış 2.4.2-dir: [quraşdırma və build](../README.md), [5 dekabr auditi](AUDIT-2026-12-05.md). Aşağıdakı araşdırma nəticələri 2.4.1 tarixçəsidir.
+Cari buraxılış 2.4.3-dür: [quraşdırma və build](../README.md), [5 dekabr təkrar auditi](AUDIT-2026-12-05-FOLLOWUP.md). Aşağıdakı araşdırma nəticələri 2.4.1 tarixçəsidir.
 
 4 dekabr 2026 · Catcher 2.4.1. Mənbə: `catcher-research-repos` qovluğundakı əvvəlki 97 və yeni araşdırmadan əlavə edilən 11 checkout — birlikdə 108 repo. [Yeni GitHub araşdırması, seçimlər və tətbiqlər](RESEARCH-2.4.md). Əvvəlki qiymətləndirmə [bu sənəddə](research-decisions.md), bütün checkout-ların əsas modulları və fərdi qərarları [108 sətirlik cədvəldə](research-repositories.md), SHA-256 izləri və kod sübutları [inventarda](research-inventory.json) saxlanır.
 
@@ -97,7 +97,7 @@ Canlı DOM timeline-ı mətn/atributları məhdud uzunluqla saxlayır. Qapalı S
 
 `npm run typecheck`, `npm test`, `npm run test:browser`, `npm audit`, `npm run zip`, `npm run verify:release`. Sonuncu əmr üçün `dist/` ZIP-i yeni `.output/` paketi ilə eyni olmalıdır. Paket dəyişdikdən sonra `npm run verify:release -- --update` yalnız paket və mənbə fingerprint-i sahələrini yeniləyir; testlər ayrıca işlədilir. [Yekun audit](AUDIT-2026-12-04.md): 36 unit testi, 5 Chromium sınağı və 0 asılılıq zəifliyi.
 
-Nəticələr və paket hash-i [verification.json](verification.json) faylındadır. Unit/format/storage testləri offline parserlərin manifest, feed, calendar, CBOR və 3D metadata çıxışını da yoxlayır. Dərin Chromium sınağı ZIP-i extension-un öz ixrac səhifəsindən endirir, yenidən açır və içində API body-si olan HAR, MHTML, `site/files`, manifest və əhatə hesabatını yoxlayır. WARC digest-i üçün istifadə olunan `hash-wasm` kitabxanasına görə extension səhifələrinin CSP-sində `wasm-unsafe-eval` icazəsi var. Runtime arxiv asılılıqlarının bildirişləri paketdəki `THIRD-PARTY-NOTICES.txt` faylına əlavə edilib.
+Yuxarıdakı 36 unit testi 2.4.1 buraxılışının tarixi nəticəsidir. Cari 2.4.3 nəticələri və paket hash-i [verification.json](verification.json), təkrar auditin əhatəsi isə [yeni hesabatda](AUDIT-2026-12-05-FOLLOWUP.md) verilir. Unit/format/storage testləri offline parserlərin manifest, feed, calendar, CBOR və 3D metadata çıxışını da yoxlayır. Dərin Chromium sınağı ZIP-i extension-un öz ixrac səhifəsindən endirir, yenidən açır və içində API body-si olan HAR, MHTML, `site/files`, manifest və əhatə hesabatını yoxlayır. WARC digest-i üçün istifadə olunan `hash-wasm` kitabxanasına görə extension səhifələrinin CSP-sində `wasm-unsafe-eval` icazəsi var. Runtime arxiv asılılıqlarının bildirişləri paketdəki `THIRD-PARTY-NOTICES.txt` faylına əlavə edilib.
 
 Yoxlamalar query variantlarını və məzmun versiyalarını, POST və binar byte-ları, gzip-dən açılmış representation-u, redirect addımlarını, frame ID toqquşmalarını, adlandırılmış SSE-ni, WebSocket-in iki istiqamətini, ölçü/kvota boşluqlarını, dayandırma zamanı yazıları, WARC/HAR oxunuşunu və icazəsiz frame string-lərinin süzülməsini əhatə edir. Chromium fixture-i ayrıca qapalı shadow məzmununu, yaradılmış açıq shadow-un bütün uşaqlarını, mətn dəyişikliklərini, əlçatan təsviri və storage asset-ini yoxlayır.
 

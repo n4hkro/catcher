@@ -233,8 +233,10 @@ export class DebuggerCapture {
       // Disable it explicitly (also on recovery) and use the renderer buffer.
       await this.send("Network.configureDurableMessages", {}, target).catch(() => {});
       for (const method of [
-        ...(workerTarget(entry.type) ? [] : ["Page.enable", "DOM.enable", "CSS.enable", "DOMStorage.enable"]),
+        // Source labels are page-controlled; establish browser context origins
+        // before CSS.enable and Debugger.enable deliver existing sources.
         "Runtime.enable",
+        ...(workerTarget(entry.type) ? [] : ["Page.enable", "DOM.enable", "CSS.enable", "DOMStorage.enable"]),
         "Debugger.enable",
       ]) {
         await this.attempt("cdp-" + method.replace(".", "-") + "-unavailable",
@@ -285,25 +287,31 @@ export class DebuggerCapture {
     this.frameTargets.set(frame.id, target);
   }
   private captureStylesheet(target: string, header: Protocol.CSS.CSSStyleSheetHeader) {
-    const url = header.sourceURL || this.frameUrls.get(header.frameId) || this.targets.get(target)?.url || "";
+    const context = [...this.contexts.entries()].find(([key, value]) =>
+      key.startsWith(target + "\0") && value.frame === header.frameId && value.default && !value.internal)?.[1];
+    if (!context || !this.io.allows(context.url)) return;
+    const url = header.sourceURL || this.frameUrls.get(header.frameId) || context.url;
     if (!this.io.allows(url)) return;
     this.schedule("stylesheet", async () => {
+      if (!this.io.allows(context.url)) return;
       if (header.sourceMapURL) await this.sourceMaps.capture(header.sourceMapURL, url);
       const { text } = await this.send<Protocol.CSS.GetStyleSheetTextResponse>(
         "CSS.getStyleSheetText", { styleSheetId: header.styleSheetId }, target,
       );
+      if (!this.io.allows(context.url)) return;
       await this.save(url, "text/css", new TextEncoder().encode(text), "stylesheet",
         header.styleSheetId, header.isConstructed ? "Constructed stylesheet" : "CSSOM stylesheet");
     });
   }
   private captureScript(target: string, event: Protocol.Debugger.ScriptParsedEvent) {
     const context = this.contexts.get(target + "\0" + event.executionContextId);
-    if (event.url.startsWith("catcher://") || context?.internal) return;
+    if (event.url.startsWith("catcher://") || !context || context.internal || !this.io.allows(context.url)) return;
     const url = !event.url || /^(?:blob:|wasm:)/.test(event.url)
       ? context?.url || this.frameUrls.get(context?.frame ?? "") || this.targets.get(target)?.url || ""
       : event.url;
     if (!this.io.allows(url)) return;
     this.schedule("script", async () => {
+      if (!this.io.allows(context.url)) return;
       if (event.sourceMapURL) await this.sourceMaps.capture(event.sourceMapURL, url);
       const { scriptSource, bytecode } = await this.send<Protocol.Debugger.GetScriptSourceResponse>(
         "Debugger.getScriptSource", { scriptId: event.scriptId }, target,
@@ -316,6 +324,7 @@ export class DebuggerCapture {
         : new TextEncoder().encode(scriptSource);
       if (!bytes || (wasm && !bytecode))
         throw Error("Script source unavailable or exceeds asset budget: " + event.scriptId);
+      if (!this.io.allows(context.url)) return;
       await this.save(url, wasm ? "application/wasm" : "application/javascript", bytes,
         "script", event.scriptId, JSON.stringify({
           inline: !event.url, originalURL: event.url, sourceMapURL: event.sourceMapURL ?? "",
@@ -438,7 +447,7 @@ export class DebuggerCapture {
       const event = raw as Protocol.Runtime.BindingCalledEvent;
       const context = this.contexts.get(target + "\0" + event.executionContextId);
       const url = context && (this.frameUrls.get(context.frame) || context.url);
-      if (context?.default && url && event.name === this.native.binding) {
+      if (context?.default && this.io.allows(context.url) && url && event.name === this.native.binding) {
         if (this.tasks.size < LIMITS.captureTasks) this.track(this.native.receive(event, url, target));
         else this.track(this.io.loss("native-resource-backpressure"));
       }

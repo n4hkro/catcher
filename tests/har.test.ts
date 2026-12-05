@@ -228,3 +228,33 @@ test("HAR deduplication consumes each nearby CDP match only once", async () => {
   const times = streamed.log.entries.map((entry) => Date.parse(entry.startedDateTime));
   assert.deepEqual(times, [...times].sort((a, b) => a - b));
 });
+
+test("metadata HAR retains response headers' MIME, size and status when terminal events omit them", async (t) => {
+  for (const [terminal, size] of [["complete", 42], ["complete", 0], ["error", 42]] as const) {
+    const session = await startSession(23, "https://example.test", false);
+    t.after(() => finishSession(session.id));
+    const base: Extract<Evidence, { kind: "network" }> = {
+      kind: "network", phase: "request", requestId: "metadata-" + terminal,
+      method: "GET", resourceType: "xmlhttprequest",
+      url: { origin: session.origin, path: "/metadata", queryKeys: [], hashRoute: null },
+      status: null, fromCache: null, redirect: null, mime: null, size: null,
+      error: null, headerNames: [],
+    };
+    const at = Date.now();
+    await writeBatch({ session: session.id, producer: "metadata", sequence: 0, items: [
+      { at, event: base },
+      { at: at + 10, event: { ...base, phase: "headers", status: 200,
+        mime: "application/json", size, headerNames: ["content-type", "content-length"] } },
+      { at: at + 20, event: { ...base, phase: terminal,
+        status: terminal === "complete" ? 200 : null,
+        error: terminal === "error" ? "net::ERR_ABORTED" : null } },
+    ] }, { source: "webRequest", frame: 0, document: "metadata", page: null });
+    const [entry] = (await har(await finishSession(session.id))).log.entries;
+    assert(entry);
+    assert.equal(entry.response.content.mimeType, "application/json", terminal);
+    assert.equal(entry.response.content.size, size, terminal);
+    assert.equal(entry.response.bodySize, size, terminal);
+    assert.equal(entry.response.status, 200, terminal);
+    assert.equal(entry._rawCapture.error, terminal === "error" ? "net::ERR_ABORTED" : "");
+  }
+});

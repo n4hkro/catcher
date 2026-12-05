@@ -43,7 +43,7 @@ export function originalSources(input: unknown, hash: string, budget: number): O
       if (state === "embedded") {
         let name = source.split(/[\\/]/).pop() || "source.txt";
         try { name = decodeURIComponent(name); } catch { /* preserve malformed escape as a literal */ }
-        name = name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/[. ]+$/g, "").slice(0, 64) || "source.txt";
+        name = name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64).replace(/[. ]+$/g, "") || "source.txt";
         file = `sources/${hash}/${written++}__${name}`;
       }
       result.push({ source, sourceRoot: typeof map.sourceRoot === "string" ? map.sourceRoot : null,

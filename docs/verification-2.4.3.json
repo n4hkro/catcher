@@ -1,0 +1,538 @@
+{
+  "version": "2.4.3",
+  "date": "2026-12-05",
+  "timezone": "Asia/Baku",
+  "verifiedAt": "2026-12-05T14:21:55.271126+00:00",
+  "audit": {
+    "protocol": "repository_deqiq_audit_ve_github_push.md",
+    "baselineCommit": "f8958759cee41eab0b152eac4feeb31f8e187197",
+    "baselineTrackedFiles": 94,
+    "finalInventoryFiles": 98,
+    "manuallyReadSourceTestScriptHtmlFiles": 63,
+    "manualFileCountScope": "62 TypeScript/Python/HTML files under src, cli, scripts and tests, plus wxt.config.ts; other configs reviewed separately.",
+    "preexistingModifiedFiles": 18,
+    "preexistingUntrackedFiles": 2,
+    "baselineBackup": "test-results/audit-2026-12-05-followup/baseline/",
+    "report": "docs/AUDIT-2026-12-05-FOLLOWUP.md",
+    "inventory": "docs/AUDIT-INVENTORY-2026-12-05-FOLLOWUP.md",
+    "findingsFixed": [
+      "BUG-006",
+      "BUG-007",
+      "BUG-008",
+      "BUG-009",
+      "BUG-010",
+      "BUG-011",
+      "BUILD-002",
+      "DOC-002"
+    ],
+    "provenance": "BUG-006 through BUG-010 fixes and their regressions were already present in the initial worktree. They were preserved, reviewed and independently reproduced against baseline HEAD. BUG-011 was reproduced and fixed during this execution."
+  },
+  "environment": {
+    "os": "Windows 11 10.0.26300",
+    "node": "v26.13.1",
+    "npm": "11.20.0",
+    "python": "3.15.2",
+    "git": "2.56.0.windows.4",
+    "gh": "2.103.3",
+    "chromium": "159.0.8154.6",
+    "browserFixtures": "Headless Chromium; disposable profiles; synthetic local HTTP origins; no user profile or real site data"
+  },
+  "checks": {
+    "cleanNpmCi": "passed",
+    "lint": "passed",
+    "typecheck": "passed",
+    "unusedTypescript": "passed",
+    "pythonCompilation": "passed",
+    "baselineUnitTests": {
+      "tests": 48,
+      "pass": 48,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 31554.5427
+    },
+    "unitTests": {
+      "tests": 49,
+      "pass": 49,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 15092.4276
+    },
+    "chromiumTests": {
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 242650.133
+    },
+    "npmAudit": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencyTree": {
+      "status": "passed",
+      "problems": []
+    },
+    "lockfileIntegrity": {
+      "packagesWithRegistryAndIntegrity": 449,
+      "version": "2.4.3"
+    },
+    "research": {
+      "status": "passed",
+      "repositories": 108,
+      "primaryModules": 273,
+      "relatedModules": 2367,
+      "moduleFingerprintsReplayed": 2640,
+      "fileCount": 108981,
+      "allMetadataEqualsCommitted": true
+    },
+    "cliEntrypointsAndSafety": {
+      "status": "passed",
+      "checks": [
+        {
+          "name": "contained relative path",
+          "status": "passed"
+        },
+        {
+          "name": "parent traversal rejected",
+          "status": "passed"
+        },
+        {
+          "name": "absolute escape rejected",
+          "status": "passed"
+        },
+        {
+          "name": "junction escape rejected",
+          "status": "passed"
+        },
+        {
+          "name": "file size rejected",
+          "status": "passed"
+        },
+        {
+          "name": "directory rejected as file",
+          "status": "passed"
+        },
+        {
+          "name": "exclusive JSON output preserves data",
+          "status": "passed"
+        },
+        {
+          "name": "nonempty output rejected",
+          "status": "passed"
+        },
+        {
+          "name": "unsupported inventory rejected",
+          "status": "passed"
+        },
+        {
+          "name": "analyze CLI readback",
+          "status": "passed"
+        },
+        {
+          "name": "assets file CLI parses source",
+          "status": "passed"
+        },
+        {
+          "name": "assets inventory CLI rejects outside files",
+          "status": "passed"
+        },
+        {
+          "name": "legacy CLI complete and truncated readback",
+          "status": "passed"
+        }
+      ],
+      "commands": [
+        {
+          "entrypoint": "analyze.ts",
+          "exitCode": 0
+        },
+        {
+          "entrypoint": "assets.ts",
+          "exitCode": 0
+        },
+        {
+          "entrypoint": "assets.ts",
+          "exitCode": 0
+        },
+        {
+          "entrypoint": "extract.ts",
+          "exitCode": 0
+        }
+      ],
+      "realSiteData": false
+    },
+    "uiSmoke": {
+      "status": "passed",
+      "namedControls": 13,
+      "keyboardCheckboxAndError": true,
+      "emptySessionDisabledActions": true,
+      "popupLayout": {
+        "width": 392,
+        "scrollWidth": 392,
+        "foreground": "rgb(23, 35, 51)"
+      },
+      "bodyTextWhiteBackgroundContrast": 15.853272308031313,
+      "exportLayouts": [
+        {
+          "width": 320,
+          "scrollWidth": 320
+        },
+        {
+          "width": 1280,
+          "scrollWidth": 1280
+        }
+      ],
+      "pageErrors": [],
+      "limitations": "No screen reader, OS/native permission-dialog or browser zoom test; body text contrast only."
+    },
+    "secretHistory": {
+      "status": "passed",
+      "commitsScanned": 15,
+      "leaks": 0,
+      "log": "secrets-history.log",
+      "scanner": "gitleaks 8.30.1",
+      "scannerArchiveSha256": "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e",
+      "scannerIntegrity": "SHA-256 matched the official GitHub release asset digest"
+    },
+    "secretWorkingTree": {
+      "status": "passed",
+      "files": 98,
+      "includesAllVersionedZipContents": true,
+      "maxArchiveDepth": 1,
+      "leaks": 0,
+      "log": "secrets-working.log",
+      "scope": "All tracked and four intended new files copied into an isolated scan directory; node_modules, test output, profiles and scanner tools excluded."
+    },
+    "performance": {
+      "environment": {
+        "node": "v26.13.1",
+        "platform": "win32",
+        "indexedDB": "fake-indexeddb"
+      },
+      "requests": 128,
+      "uniqueStoredBodyBytes": 1048576,
+      "exportedBytes": 134341606,
+      "entries": 128,
+      "milliseconds": 1330.7813999999998,
+      "mebibytesPerSecond": 96.27286590191882,
+      "heapBeforeBytes": 10166224,
+      "heapPeakBytes": 61568144,
+      "heapAfterGcBytes": 10623136,
+      "rssBeforeBytes": 64634880,
+      "rssPeakBytes": 213499904,
+      "garbageCollectionExposed": true,
+      "limitation": "Node synthetic export with payload/ordering checks; not browser peak memory, disk throughput or a max-quota stress test."
+    },
+    "regressions": {
+      "baselineHeadUnit": {
+        "tests": 7,
+        "pass": 0,
+        "fail": 7,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 32128.8212
+      },
+      "baselineHeadBrowser": {
+        "tests": 2,
+        "pass": 0,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 18599.0613
+      },
+      "currentTargetedUnit": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 12786.6324
+      },
+      "newSourcePathBefore": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 7553.2648
+      },
+      "newSourcePathAfter": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 6485.9058
+      },
+      "relatedUnit": {
+        "tests": 18,
+        "pass": 18,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 6409.2761
+      },
+      "meaning": "Baseline failures are expected proofs, not passing checks. HEAD code was extracted into an ignored isolated directory and current regression fixtures copied there. Root code was not reverted."
+    },
+    "historicalZipChecks": [
+      {
+        "file": "catcher-2.0.0-chrome.zip",
+        "entries": 12,
+        "version": "2.0.0",
+        "sha256": "0958d9f851446610bc1b9a034c2e06346d9826f7c5544809b325d46fd544d8be"
+      },
+      {
+        "file": "catcher-2.1.0-chrome.zip",
+        "entries": 11,
+        "version": "2.1.0",
+        "sha256": "980b2e34b5a1031a0accb3582a95a48ec74db2e7d252920b8c7e2269fad5919c"
+      },
+      {
+        "file": "catcher-2.2.0-chrome.zip",
+        "entries": 11,
+        "version": "2.2.0",
+        "sha256": "717617a4fef2bf39d036f1ec862d358a5599779751fe60b9fcbc2439c714eda3"
+      },
+      {
+        "file": "catcher-2.3.0-chrome.zip",
+        "entries": 11,
+        "version": "2.3.0",
+        "sha256": "36d0f1ab373666bc42375fc51497124a3af6b3d3f4f7c335d1a300336eb4592b"
+      },
+      {
+        "file": "catcher-2.4.0-chrome.zip",
+        "entries": 11,
+        "version": "2.4.0",
+        "sha256": "9fcc7801322a984ae55522a4df58a7f74a53edfdbb3f4fd576df57830af5744d"
+      },
+      {
+        "file": "catcher-2.4.1-chrome.zip",
+        "entries": 11,
+        "version": "2.4.1",
+        "sha256": "30f25d4c5d831898a9391b6fda53c72b0010aada67084263c2bcc480a7c4f1dc"
+      },
+      {
+        "file": "catcher-2.4.2-chrome.zip",
+        "entries": 11,
+        "version": "2.4.2",
+        "sha256": "aba6a476824d755d33f0c8d49b314e7950fea6f28207a57cb38e15d27bb5284c"
+      }
+    ],
+    "trackedJsonParsed": 10,
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "releaseSourceFingerprintSha256": "0417dba4df27c61520356e3f4ccf134ebe6e4f012d2ac1a7ae57629f28196283",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts.",
+    "finalStructure": {
+      "files": 98,
+      "inventoryRows": 98,
+      "localMarkdownLinksChecked": 52,
+      "brokenLinks": [],
+      "allJsonValid": true
+    }
+  },
+  "commands": [
+    {
+      "name": "baseline-unit",
+      "command": "npm test",
+      "exitCode": 0,
+      "log": "baseline-unit.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "baseline-release",
+      "command": "npm run verify:release",
+      "exitCode": 1,
+      "log": "baseline-release.log",
+      "status": "failed",
+      "meaning": "Expected stale artifact detection before package rebuild"
+    },
+    {
+      "name": "clean-install",
+      "command": "npm ci",
+      "exitCode": 0,
+      "log": "clean-install.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "lint",
+      "command": "npm run lint",
+      "exitCode": 0,
+      "log": "final-lint.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "log": "typecheck.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "unused",
+      "command": "npx --no-install tsc --noEmit --noUnusedLocals --noUnusedParameters",
+      "exitCode": 0,
+      "log": "unused.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "python",
+      "command": "python -m py_compile scripts/audit_research.py scripts/search_github.py",
+      "exitCode": 0,
+      "log": "python.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "unit",
+      "command": "npm test",
+      "exitCode": 0,
+      "log": "final-unit.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "browser",
+      "command": "npm run test:browser",
+      "exitCode": 0,
+      "log": "final-browser.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "dependency-audit",
+      "command": "npm audit --json",
+      "exitCode": 0,
+      "log": "dependency-audit.json",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "dependency-tree",
+      "command": "npm ls --all --json",
+      "exitCode": 0,
+      "log": "dependency-tree.json",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "research",
+      "command": "python scripts/audit_research.py C:\\Users\\Acer\\Desktop\\catcher-research-repos test-results/audit-2026-12-05-followup/research",
+      "exitCode": 0,
+      "log": "research.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "performance",
+      "command": "npm run bench:export",
+      "exitCode": 0,
+      "log": "performance.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "cli",
+      "command": "node --import tsx test-results/audit-2026-12-05-followup/cli-safety.mjs",
+      "exitCode": 0,
+      "log": "cli-safety.json",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "ui",
+      "command": "node test-results/audit-2026-12-05-followup/ui-smoke.mjs",
+      "exitCode": 0,
+      "log": "ui-smoke.json",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "package",
+      "command": "npm run zip",
+      "exitCode": 0,
+      "log": "package.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "secret-history",
+      "command": "gitleaks git --redact --no-banner --log-opts=--all --report-format=json --report-path=test-results/audit-2026-12-05-followup/secrets-history.json .",
+      "exitCode": 0,
+      "log": "secrets-history.log",
+      "status": "passed",
+      "meaning": "Executed during this audit"
+    },
+    {
+      "name": "secret-working",
+      "command": "gitleaks dir --redact --no-banner --max-archive-depth=1 --report-format=json --report-path=test-results/audit-2026-12-05-followup/secrets-working.json test-results/audit-2026-12-05-followup/secret-snapshot",
+      "exitCode": 0,
+      "log": "secrets-working.log",
+      "status": "passed"
+    },
+    {
+      "name": "release-update",
+      "command": "npm run verify:release -- --update",
+      "exitCode": 0,
+      "log": "release-update.log",
+      "status": "passed"
+    },
+    {
+      "name": "release",
+      "command": "npm run verify:release",
+      "exitCode": 0,
+      "log": "release.log",
+      "status": "passed"
+    }
+  ],
+  "artifactRoot": "test-results/audit-2026-12-05-followup/",
+  "limitations": [
+    "Chrome 125 minimum, Firefox/Safari, real WebGPU hardware, live DevTools capture and user browser profiles were not tested.",
+    "UI smoke covered native labels, Tab/Space/Enter, empty/error states, popup width 392, export widths 320/1280 and body text contrast on white. Screen readers, browser zoom, native permission dialogs and all control contrast states were not tested.",
+    "Browser disk-quota exhaustion and long-running maximum-event stress were not run. The Node/fake-indexeddb export benchmark is not browser peak RAM or disk throughput; other checks ran concurrently.",
+    "CDP snapshot/getProperties/listener responses and metadata can allocate memory before application limits; multi-database/cache/file snapshots and navigation are not atomic.",
+    "Expected browser coverage gaps remain visible in losses: excluded origins, DOMStorage availability, partial OPFS/runtime state, unfinished requests and unavailable ExtraInfo.",
+    "External research metadata and 2640 module fingerprints were replayed. External repository tests, dependency trees and current search rankings were not audited.",
+    "Oxlint/TypeScript checks and manual trust-boundary review were performed; no separate Semgrep/CodeQL taint-engine result is claimed. There is no formatter script, server database migration or production deployment in this repository.",
+    "npm ci warned about deprecated lodash.isequal and unapproved optional install scripts for cbor-extract/esbuild. Global script-approval policy was not changed; build and format tests passed.",
+    "Source fingerprints hash raw working-tree bytes. Git line-ending conversion can change this fingerprint; the distributed ZIP has its own SHA-256 and CRC verification.",
+    "The initial UI helper failed on chrome-extension URL.origin == null before loading the product. Its URL construction was corrected and the smoke passed; this is not a product defect."
+  ],
+  "github": {
+    "repository": "n4hkro/catcher",
+    "remote": "origin",
+    "branch": "main",
+    "baselineCommit": "f8958759cee41eab0b152eac4feeb31f8e187197",
+    "protectedAtStart": false,
+    "pushStatus": "not-yet-performed"
+  },
+  "extension": {
+    "file": "dist/catcher-2.4.3-chrome.zip",
+    "bytes": 170302,
+    "files": 11,
+    "sha256": "3e7f105c30df0c05e5815a258a8552049c5d69f58149798aa1baf175a518cd6c"
+  }
+}

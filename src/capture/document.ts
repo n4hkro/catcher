@@ -58,7 +58,8 @@ export function observeDocument(emit: (e: Evidence) => void) {
       if (el.hasAttribute(k) && Object.keys(attributes).length < 40)
         attributes[k] = brief(el.getAttribute(k), 220);
     }
-    const role = getRole(el)?.slice(0, 80) ?? null;
+    const candidateRole = getRole(el);
+    const role = typeof candidateRole === "string" ? candidateRole.slice(0, 80) : null;
     const editable = el.closest(
       'textarea,[contenteditable]:not([contenteditable="false"])',
     );
@@ -179,7 +180,7 @@ export function observeDocument(emit: (e: Evidence) => void) {
       svg: "svg",
     };
     const type =
-      area[el.localName] ??
+      (Object.hasOwn(area, el.localName) ? area[el.localName] : undefined) ??
       (el.matches(
         '[role="grid"],[role="treegrid"],[role="table"],[role="listbox"]',
       )
