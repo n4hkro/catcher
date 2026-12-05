@@ -8,7 +8,7 @@ Girişlər background/content/popup/export/DevTools və analyze/assets/extract C
 
 | Fayl | Məqsəd | Giriş | Çıxış/yan təsir | Asılılıq | Risk | Yoxlama | Nəticə |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `.github/workflows/verify.yml` | GitHub verification CI | push/pull_request | install/lint/type/unit/browser/ZIP artifact | Ubuntu/Node/Actions | Missing checks/supply chain | manual YAML review/local equivalent; remote run ayrıca | Oxundu; sadalanan cari yoxlamalarda əlavə təsdiqlənmiş problem aşkarlanmadı. |
+| `.github/workflows/verify.yml` | GitHub verification CI | push/pull_request | install/lint/type/unit/browser/ZIP artifact | Ubuntu/Node/Actions | Missing checks/supply chain | manual YAML/local checks + GitHub run 47561002922 | Uzaq CI success; Node 20 → 24 Actions runtime xəbərdarlığı əsas hesabatda açıqdır. |
 | `.gitignore` | Local capture/build exclusion | paths | ignored sensitive/generated data | Git | Capture/credential accidentally tracked | git status/check-ignore, gitleaks | Oxundu; sadalanan cari yoxlamalarda əlavə təsdiqlənmiş problem aşkarlanmadı. |
 | `.oxlintrc.json` | Intentional lint policy | TS/JS source | warnings as failure | Oxlint | Overbroad suppression | npm run lint; yalnız stil və path regex istisnası | Oxundu; sadalanan cari yoxlamalarda əlavə təsdiqlənmiş problem aşkarlanmadı. |
 | `INTEGRATION-RESEARCH.md` | Research/audit/behavior sənədi; tarix və əhatə saxlanır | historical review/fixtures | source links/usage/decisions/limits | repo code və metadata | Stale version/statistics/unsupported claims | Tarixi kontekst/başlıqlar və lokal keçidlər; JSON-dursa tam parse | Tarixi sənəd/məlumat; keçmiş test iddiası bu icranın nəticəsi sayılmır. |

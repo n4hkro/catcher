@@ -102,8 +102,14 @@ Rollback üçün əvvəlki `dist/catcher-2.4.4-chrome.zip` saxlanır; migrasiya 
 
 Preflight GitHub API `n4hkro/catcher` repository-sini, default `main`, push səlahiyyətini, `protected: false` və boş branch rules siyahısını təsdiqlədi. Remote `main` başlanğıc commit ilə eyni idi. Hədəf adi fast-forward `origin/main` push-dur; force push, history rewrite və deploy yoxdur.
 
-Commit/push və uzaq CI nəticəsi yekun yoxlamadan sonra bu bölməyə əlavə ediləcək. Bu pre-push hesabat uzaq əməliyyatın tamamlandığını iddia etmir.
+Mənbə və 2.4.5 buraxılış commiti: `e0d069ed445e241b9fce4217b25d66fc8431fdf9` — `Bound storage serialization remainders and verify 2.4.5`. 13 məqsədli fayl commit edildi. Dry-run və normal `git push origin main` exit 0 verdi; `git ls-remote` və GitHub commit API eyni SHA-nı təsdiqlədi.
+
+GitHub Actions `Verify extension`, run `47561002922`, həmin SHA üçün **success** nəticəsi ilə 5 dekabr 2026, 19:42:15 UTC / 23:42:15 Asia/Baku vaxtında tamamlandı. Ubuntu/Node 24 job-u 1 dəqiqə 7 saniyə çəkdi; install, lint, type-check, 58/58 unit, 0 dependency zəifliyi, 5/5 Chromium (0 skipped), ZIP build və `catcher-chrome` artifact upload keçdi. Machine-readable run/job/annotation/artifact və log hash-ləri verification JSON-larındadır. CI artifact digest-i Actions-ın qablaşdırılmış artifact-ına aiddir; lokal extension ZIP hash-i ilə qarışdırılmır.
+
+Run bir xəbərdarlıq verdi: `checkout@v4`, `setup-node@v4`, `upload-artifact@v4` Node 20 target edir və GitHub tərəfindən Node 24-də işlədir. Bu, uğursuz yoxlama deyil; gələcək CI maintenance riski kimi açıq saxlanır. İlk `gh run watch` default olaraq `upstream` repository-sinə baxıb 404 verdi; `--repo n4hkro/catcher` ilə düzgün run izlənildi. `upstream`-ə push edilmədi.
+
+Bu təsdiq ayrıca yalnız sənədləşmə commit-i ilə saxlanır; onun push-dan sonrakı remote SHA-sı da ayrıca yoxlanır. 11 untracked tarixi unpacked build faylı yerində qalıb; onlar commit-in hissəsi deyil.
 
 ## Son yoxlama
 
-Başlanğıc vəziyyəti, tam mənbə oxunuşu, arxitektura/təhlükəsizlik/data-loss baxışı, təsdiqlənmiş bug üçün red/green regression, təmiz install və lokal lint/types/unit/browser yoxlamaları tamamlanıb. Son inventar/link/release/secret snapshot yoxlamaları da keçdi. GitHub nəticəsi aşağıdakı commit/push mərhələsində təsdiqlənir; qorunan 11 untracked köhnə build faylı commit-ə daxil deyil.
+Başlanğıc vəziyyəti, tam mənbə oxunuşu, arxitektura/təhlükəsizlik/data-loss baxışı, təsdiqlənmiş bug üçün red/green regression, təmiz install və lokal lint/types/unit/browser yoxlamaları tamamlanıb. Son inventar/link/release/secret snapshot yoxlamaları da keçdi. Mənbə/buraxılış commit-inin normal push-u və uzaq CI uğuru təsdiqləndi; qorunan 11 untracked köhnə build faylı commit-ə daxil deyil.
