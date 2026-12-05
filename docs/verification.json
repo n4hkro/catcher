@@ -1,352 +1,304 @@
 {
-  "version": "2.4.4",
-  "date": "2026-12-05T15:01:57.352880+00:00",
-  "scope": {
-    "baselineCommit": "c82e820f2d53f604c9d8aadf9a16ada6adc01247",
-    "initialTrackedFiles": 98,
-    "initialChanges": [],
-    "finalInventoryFiles": 102,
-    "sourceFilesRead": 63
+  "version": "2.4.5",
+  "audit": "2026-12-05-protocol",
+  "recordedAt": "2026-12-05T19:37:42.853899+00:00",
+  "baseline": {
+    "commit": "e5996e80076c012b94d0da24e75677c88c785c8a",
+    "branch": "main",
+    "trackedFiles": 102,
+    "workingTreeInitiallyClean": true,
+    "initialReleaseFingerprintMatches": true,
+    "initialReleaseSourceFingerprintSha256": "274db201e9512a503497c42b18e487b06180487c3943e77e395ba31cf68b9e60"
   },
   "environment": {
-    "platform": "Windows-11-10.0.26300-SP0",
-    "node": "v26.13.1",
+    "os": "Windows 11",
+    "powershell": "7.7",
+    "node": "26.13.1",
     "npm": "11.20.0",
     "python": "3.15.2",
     "git": "2.56.0.windows.4",
-    "gh": "2.103.3",
+    "wxt": "0.21.5",
+    "typescript": "7.0.2",
+    "oxlint": "1.96.0",
+    "playwright": "1.65.1",
     "chromium": "159.0.8154.6"
+  },
+  "scope": {
+    "finalInventoryFiles": 106,
+    "sourceFilesFullyRead": 63,
+    "generatedScope": "JSON/lock parse, integrity records, research metadata replay, ZIP CRC/manifest/paths; not manual review of every dependency or external repository source line",
+    "preservedUntrackedGeneratedFiles": 11
   },
   "findings": [
     {
-      "id": "BUG-012",
+      "id": "BUG-015",
       "severity": "Medium",
-      "file": "src/capture/page-state.ts:125",
       "status": "fixed",
-      "proof": "512-byte fixture expands sparse holes before fix; bounded incomplete snapshot after fix; real Chromium 100000-slot fixture passes"
-    },
-    {
-      "id": "BUG-013",
-      "severity": "Medium",
-      "file": "src/capture/extra-headers.ts:63",
-      "status": "fixed",
-      "proof": "ExtraInfo without a request hop followed by finish(true) throws Cannot set properties of undefined before fix"
-    },
-    {
-      "id": "BUG-014",
-      "severity": "Medium",
-      "file": "src/capture/extra-headers.ts:87",
-      "status": "fixed",
-      "proof": "Eight completed orphan response buffers cause six false limit callbacks before fix; zero and valid later headers after fix"
+      "file": "src/capture/page-state.ts",
+      "summary": "Stop collection/cursor serialization when the positive byte remainder cannot cover one value overhead",
+      "newUnitRegressions": 5,
+      "unitRed": 5,
+      "unitGreen": 5,
+      "realChromiumRed": 1,
+      "fullUnitPassed": 58,
+      "fullBrowserPassed": 5,
+      "skipped": 0
     }
   ],
   "checks": {
-    "unit": {
-      "passed": 53,
-      "failed": 0
-    },
-    "browser": {
-      "passed": 5,
-      "failed": 0
-    },
-    "baselineUnit": {
-      "passed": 49,
-      "failed": 0
-    },
-    "baselineBrowser": {
-      "passed": 5,
-      "failed": 0
-    },
-    "regressionBefore": {
-      "passed": 9,
-      "failed": 3,
-      "expectedFailure": true
-    },
-    "regressionAfter": {
-      "passed": 12,
-      "failed": 0
-    },
-    "relatedAfter": {
-      "passed": 15,
-      "failed": 0
-    },
-    "dependencyAudit": {
-      "vulnerabilities": {
-        "info": 0,
-        "low": 0,
-        "moderate": 0,
-        "high": 0,
-        "critical": 0,
-        "total": 0
-      },
-      "dependencies": {
-        "prod": 221,
-        "dev": 189,
-        "optional": 114,
-        "peer": 35,
-        "peerOptional": 0,
-        "total": 449
-      }
-    },
-    "secretHistory": {
-      "scanner": "gitleaks 8.30.1",
-      "commits": 18,
-      "findings": 0
-    },
-    "secretWorkingTree": {
-      "scanner": "gitleaks 8.30.1",
-      "files": 102,
-      "archivesIncluded": true,
-      "findings": 0
-    },
-    "release": "passed",
-    "research": {
-      "repositories": 108,
-      "primaryModules": 273,
-      "relatedModules": 2367,
-      "repositoryFiles": 108981,
-      "inventoryEqual": true,
-      "tableEqual": true
-    },
-    "structureInitial": {
-      "files": 98,
-      "json": [
-        {
-          "file": ".oxlintrc.json",
-          "type": "dict",
-          "items": 3
-        },
-        {
-          "file": "docs/github-discovery-deep.json",
-          "type": "dict",
-          "items": 4
-        },
-        {
-          "file": "docs/github-discovery.json",
-          "type": "dict",
-          "items": 4
-        },
-        {
-          "file": "docs/research-inventory.json",
-          "type": "dict",
-          "items": 2
-        },
-        {
-          "file": "docs/verification-2.4.1.json",
-          "type": "dict",
-          "items": 6
-        },
-        {
-          "file": "docs/verification-2.4.2.json",
-          "type": "dict",
-          "items": 12
-        },
-        {
-          "file": "docs/verification-2.4.3.json",
-          "type": "dict",
-          "items": 12
-        },
-        {
-          "file": "docs/verification.json",
-          "type": "dict",
-          "items": 12
-        },
-        {
-          "file": "package-lock.json",
-          "type": "dict",
-          "items": 5
-        },
-        {
-          "file": "package.json",
-          "type": "dict",
-          "items": 9
-        },
-        {
-          "file": "tsconfig.json",
-          "type": "dict",
-          "items": 3
-        }
-      ],
-      "archives": [
-        {
-          "file": "dist/catcher-2.0.0-chrome.zip",
-          "entries": 12,
-          "version": "2.0.0",
-          "sha256": "0958d9f851446610bc1b9a034c2e06346d9826f7c5544809b325d46fd544d8be"
-        },
-        {
-          "file": "dist/catcher-2.1.0-chrome.zip",
-          "entries": 11,
-          "version": "2.1.0",
-          "sha256": "980b2e34b5a1031a0accb3582a95a48ec74db2e7d252920b8c7e2269fad5919c"
-        },
-        {
-          "file": "dist/catcher-2.2.0-chrome.zip",
-          "entries": 11,
-          "version": "2.2.0",
-          "sha256": "717617a4fef2bf39d036f1ec862d358a5599779751fe60b9fcbc2439c714eda3"
-        },
-        {
-          "file": "dist/catcher-2.3.0-chrome.zip",
-          "entries": 11,
-          "version": "2.3.0",
-          "sha256": "36d0f1ab373666bc42375fc51497124a3af6b3d3f4f7c335d1a300336eb4592b"
-        },
-        {
-          "file": "dist/catcher-2.4.0-chrome.zip",
-          "entries": 11,
-          "version": "2.4.0",
-          "sha256": "9fcc7801322a984ae55522a4df58a7f74a53edfdbb3f4fd576df57830af5744d"
-        },
-        {
-          "file": "dist/catcher-2.4.1-chrome.zip",
-          "entries": 11,
-          "version": "2.4.1",
-          "sha256": "30f25d4c5d831898a9391b6fda53c72b0010aada67084263c2bcc480a7c4f1dc"
-        },
-        {
-          "file": "dist/catcher-2.4.2-chrome.zip",
-          "entries": 11,
-          "version": "2.4.2",
-          "sha256": "aba6a476824d755d33f0c8d49b314e7950fea6f28207a57cb38e15d27bb5284c"
-        },
-        {
-          "file": "dist/catcher-2.4.3-chrome.zip",
-          "entries": 11,
-          "version": "2.4.3",
-          "sha256": "3e7f105c30df0c05e5815a258a8552049c5d69f58149798aa1baf175a518cd6c"
-        }
-      ],
-      "markdown": [
-        {
-          "file": "INTEGRATION-RESEARCH.md",
-          "lines": 190,
-          "headings": 17,
-          "bytes": 70805
-        },
-        {
-          "file": "README.md",
-          "lines": 52,
-          "headings": 4,
-          "bytes": 3874
-        },
-        {
-          "file": "docs/AUDIT-2026-12-04.md",
-          "lines": 59,
-          "headings": 5,
-          "bytes": 7339
-        },
-        {
-          "file": "docs/AUDIT-2026-12-05-FOLLOWUP.md",
-          "lines": 211,
-          "headings": 20,
-          "bytes": 28893
-        },
-        {
-          "file": "docs/AUDIT-2026-12-05.md",
-          "lines": 180,
-          "headings": 16,
-          "bytes": 21732
-        },
-        {
-          "file": "docs/AUDIT-INVENTORY-2026-12-05-FOLLOWUP.md",
-          "lines": 116,
-          "headings": 4,
-          "bytes": 31799
-        },
-        {
-          "file": "docs/AUDIT-INVENTORY-2026-12-05.md",
-          "lines": 112,
-          "headings": 4,
-          "bytes": 27067
-        },
-        {
-          "file": "docs/CAPTURE-FIXES-2.4.1.md",
-          "lines": 40,
-          "headings": 4,
-          "bytes": 4851
-        },
-        {
-          "file": "docs/RESEARCH-2.4.md",
-          "lines": 98,
-          "headings": 7,
-          "bytes": 16555
-        },
-        {
-          "file": "docs/RESEARCH-2026-12-03.md",
-          "lines": 67,
-          "headings": 5,
-          "bytes": 13100
-        },
-        {
-          "file": "docs/RESEARCH-AND-CAPTURE.md",
-          "lines": 116,
-          "headings": 6,
-          "bytes": 22059
-        },
-        {
-          "file": "docs/research-decisions.md",
-          "lines": 142,
-          "headings": 8,
-          "bytes": 29725
-        },
-        {
-          "file": "docs/research-repositories.md",
-          "lines": 116,
-          "headings": 1,
-          "bytes": 25664
-        }
-      ],
-      "lockfile": {
-        "packages": 449,
-        "allRegistryUrlsAndSha512": true
-      }
-    },
-    "performance": {
-      "environment": {
-        "node": "v26.13.1",
-        "platform": "win32",
-        "indexedDB": "fake-indexeddb"
-      },
-      "requests": 128,
-      "uniqueStoredBodyBytes": 1048576,
-      "exportedBytes": 134341606,
-      "entries": 128,
-      "milliseconds": 1131.0404999999998,
-      "mebibytesPerSecond": 113.27458147340239,
-      "heapBeforeBytes": 10138088,
-      "heapPeakBytes": 54258784,
-      "heapAfterGcBytes": 10614776,
-      "rssBeforeBytes": 64557056,
-      "rssPeakBytes": 195076096,
-      "garbageCollectionExposed": true,
-      "limitation": "Node synthetic export with payload/ordering checks; not browser peak memory, disk throughput or a max-quota stress test."
-    },
-    "ui": {
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "releaseSourceFingerprintSha256": "00c155ee8e3219f5a676cd9a7722ca533c23630f3c57a19500bc7d03749bb0f6",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
+  },
+  "localExecution": [
+    {
+      "name": "baseline-lint",
+      "command": "npm run lint",
+      "startedAt": "2026-12-05T23:18:55.7521199+04:00",
+      "seconds": 1.876,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/baseline-lint.log",
       "status": "passed",
-      "namedControls": 13,
-      "keyboardCheckboxAndError": true,
-      "emptySessionDisabledActions": true,
-      "popupLayout": {
-        "width": 392,
-        "scrollWidth": 392,
-        "foreground": "rgb(23, 35, 51)"
-      },
-      "bodyTextWhiteBackgroundContrast": 15.853272308031313,
-      "exportLayouts": [
+      "logSha256": "b91c50aa2a14425e39332e8dec3f1927186b747f68631c5325fe364b21ef5419"
+    },
+    {
+      "name": "baseline-typecheck",
+      "command": "npm run typecheck",
+      "startedAt": "2026-12-05T23:18:57.6649882+04:00",
+      "seconds": 26.517,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/baseline-typecheck.log",
+      "status": "passed",
+      "logSha256": "4d9d953c4bc7e45912c3c824900d8d449682c4447b61eadb0c42d3b9f4e8a196"
+    },
+    {
+      "name": "baseline-unit",
+      "command": "npm test",
+      "startedAt": "2026-12-05T23:19:24.2051610+04:00",
+      "seconds": 30.915,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/baseline-unit.log",
+      "status": "passed",
+      "logSha256": "1016d2d16a901fbe097b887fca95595034f35aab0fe7940e34d9b8c713223b4c"
+    },
+    {
+      "name": "storage-remainder-before",
+      "command": "node --import tsx --test '--test-name-pattern=dense IndexedDB|remaining total budget' tests/state.test.ts",
+      "startedAt": "2026-12-05T23:22:34.5839522+04:00",
+      "seconds": 1.263,
+      "exitCode": 1,
+      "log": "test-results/audit-2026-12-05-protocol/storage-remainder-before.log",
+      "status": "expected-failure",
+      "logSha256": "0d08bc644e2cd74ce05edad9aebc6f0fe346af1fcb273427234d06029e0584fe"
+    },
+    {
+      "name": "baseline-browser",
+      "command": "npm run test:browser",
+      "startedAt": "2026-12-05T23:19:55.1469089+04:00",
+      "seconds": 180.247,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/baseline-browser.log",
+      "status": "passed",
+      "logSha256": "e9833e2c40b120f4ef46382a1e2d22b4510f926e18e9e1c3bbb8ba2d160162c7"
+    },
+    {
+      "name": "baseline-release",
+      "command": "npm run verify:release",
+      "startedAt": "2026-12-05T23:22:55.4380942+04:00",
+      "seconds": 2.759,
+      "exitCode": 1,
+      "log": "test-results/audit-2026-12-05-protocol/baseline-release.log",
+      "status": "interim-failure-explained",
+      "logSha256": "67b5aac0832aa7219a97e11089b8044444f34bf03eff7dfbb4c4ed2545bf7c5b"
+    },
+    {
+      "name": "storage-remainder-after",
+      "command": "node --import tsx --test --test-name-pattern=dense IndexedDB|remaining total budget tests/state.test.ts",
+      "startedAt": "2026-12-05T23:23:14.0038137+04:00",
+      "seconds": 0.877,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/storage-remainder-after.log",
+      "status": "passed",
+      "logSha256": "9ac89d57222b67b42ce520f08d3ec7f2e925e37146083cddeadaf083bf239640"
+    },
+    {
+      "name": "storage-related",
+      "command": "node --import tsx --test tests/state.test.ts tests/deep-additions.test.ts",
+      "startedAt": "2026-12-05T23:23:15.0102057+04:00",
+      "seconds": 6.299,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/storage-related.log",
+      "status": "passed",
+      "logSha256": "7c0224328f5540e9dbe36f9d70b43def4c0f138485c952e1281c1b6493d4af2d"
+    },
+    {
+      "name": "storage-full-unit",
+      "command": "node --import tsx --test tests/*.test.ts",
+      "startedAt": "2026-12-05T23:23:21.3924451+04:00",
+      "seconds": 10.003,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/storage-full-unit.log",
+      "status": "passed",
+      "logSha256": "30ce721c8b90888f890b3568539a65b81c11cce6dde5e3b7a936521a9e2a7ae2"
+    },
+    {
+      "name": "storage-browser-before",
+      "command": "node --import tsx --test tests/browser/deep.test.ts (original 2.4.4 build)",
+      "startedAt": "2026-12-05T23:25:28.3929093+04:00",
+      "seconds": 25.036,
+      "exitCode": 1,
+      "log": "test-results/audit-2026-12-05-protocol/storage-browser-before.log",
+      "status": "expected-failure",
+      "logSha256": "4fce412d756cef58b6243d11a08189778b30580468577dcd02d213c9ee54e6bb"
+    },
+    {
+      "name": "clean-install",
+      "command": "npm ci",
+      "startedAt": "2026-12-05T23:27:18.7595257+04:00",
+      "seconds": 140.087,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/clean-install.log",
+      "status": "passed",
+      "logSha256": "cfbef236feadfbe003385e0043f4bc7861eab24d48640f045a8a0ae2845a1fc2"
+    },
+    {
+      "name": "final-lint",
+      "command": "npm run lint",
+      "startedAt": "2026-12-05T23:29:39.0221658+04:00",
+      "seconds": 1.668,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/final-lint.log",
+      "status": "passed",
+      "logSha256": "a28e91445dbb6f88da3aaf65753fa4a54af9a6734586fde9857c89c84e0eaaea"
+    },
+    {
+      "name": "final-typecheck",
+      "command": "npm run typecheck",
+      "startedAt": "2026-12-05T23:29:40.7602974+04:00",
+      "seconds": 13.625,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/final-typecheck.log",
+      "status": "passed",
+      "logSha256": "11746c657a0c33938eef5e832bd550b03cbb196273a1f6cab7fb918fcb680434"
+    },
+    {
+      "name": "final-unit",
+      "command": "npm test",
+      "startedAt": "2026-12-05T23:29:54.4523748+04:00",
+      "seconds": 13.713,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/final-unit.log",
+      "status": "passed",
+      "logSha256": "82df9d35acd063c41db24392441b10186cfb98d48ef174b7fecaa1ab1fbbc65a"
+    },
+    {
+      "name": "gitleaks-history",
+      "command": "gitleaks git --redact --no-banner --log-opts=--all --report-format=json .",
+      "startedAt": "2026-12-05T23:30:30.8153276+04:00",
+      "seconds": 6.226,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/gitleaks-history.log",
+      "status": "passed",
+      "logSha256": "2a49117fb48036f7b7c4d9220bb11809ba3fbee01e666da7fe65aada1814d7ca"
+    },
+    {
+      "name": "dependency-audit",
+      "command": "npm audit --json",
+      "startedAt": "2026-12-05T23:31:22.0982194+04:00",
+      "seconds": 1.406,
+      "exitCode": 1,
+      "log": "test-results/audit-2026-12-05-protocol/dependency-audit.json",
+      "status": "interim-failure-explained",
+      "logSha256": "ae5ecbceff91f4bbefd9c7620ff0ce585b05b4b23d5d0a7519f5ab1c56a72095"
+    },
+    {
+      "name": "final-browser",
+      "command": "npm run test:browser",
+      "startedAt": "2026-12-05T23:30:08.2279642+04:00",
+      "seconds": 100.764,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/final-browser.log",
+      "status": "passed",
+      "logSha256": "432cb8922f08b1dbe56fe7eb30e9da5f202f510fe0cdd21c729a6874e10a63c9"
+    },
+    {
+      "name": "dependency-audit-final",
+      "command": "npm audit --json",
+      "startedAt": "2026-12-05T23:32:25.8277677+04:00",
+      "seconds": 17.594,
+      "exitCode": 0,
+      "log": "test-results/audit-2026-12-05-protocol/dependency-audit-final.json",
+      "status": "passed",
+      "logSha256": "00153415ba4a57f8b1d29cc8dc39e07d1256c7c0effdc68b0625776b4f02df8c"
+    }
+  ],
+  "additionalEvidence": {
+    "auxiliary.json": {
+      "sourceFilesFullyRead": 63,
+      "pythonCompiled": 2,
+      "searchContractCases": 4,
+      "searchContractNetworkCalls": 0,
+      "registryIntegrityRecords": 449,
+      "noticePackages": [
         {
-          "width": 320,
-          "scrollWidth": 320
+          "package": "@zip.js/zip.js",
+          "version": "2.25.1"
         },
         {
-          "width": 1280,
-          "scrollWidth": 1280
+          "package": "wxt",
+          "version": "0.21.5"
+        },
+        {
+          "package": "idb",
+          "version": "8.0.4"
+        },
+        {
+          "package": "valibot",
+          "version": "1.5.0"
+        },
+        {
+          "package": "tabbable",
+          "version": "6.5.2"
+        },
+        {
+          "package": "dom-accessibility-api",
+          "version": "0.7.1"
+        },
+        {
+          "package": "web-vitals",
+          "version": "6.2.3"
+        },
+        {
+          "package": "warcio",
+          "version": "2.4.12"
+        },
+        {
+          "package": "hash-wasm",
+          "version": "4.13.0"
+        },
+        {
+          "package": "pako",
+          "version": "1.0.11"
+        },
+        {
+          "package": "uuid-random",
+          "version": "1.3.2"
+        },
+        {
+          "package": "base32-encode",
+          "version": "2.0.0"
+        },
+        {
+          "package": "to-data-view",
+          "version": "2.0.0"
         }
       ],
-      "pageErrors": [],
-      "limitations": "No screen reader, OS/native permission-dialog or browser zoom test; body text contrast only."
+      "noticeMatchesBuild": true
     },
-    "cli": {
+    "cli-safety.json": {
       "status": "passed",
       "checks": [
         {
@@ -422,583 +374,394 @@
       ],
       "realSiteData": false
     },
-    "zipCrcAndManifest": "passed",
-    "zipMatchesBuiltFiles": "passed",
-    "packageAndLockVersionsMatch": "passed",
-    "noPermanentHostPermissionsOrContentScripts": "passed",
-    "releaseSourceFingerprintSha256": "274db201e9512a503497c42b18e487b06180487c3943e77e395ba31cf68b9e60",
-    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts.",
-    "finalStructure": {
-      "files": 102,
-      "inventoryRows": 102,
-      "localMarkdownLinksChecked": 57,
-      "brokenLinks": [],
-      "jsonFiles": 12,
-      "archives": [
+    "ui-smoke.json": {
+      "status": "passed",
+      "namedControls": 13,
+      "keyboardCheckboxAndError": true,
+      "emptySessionDisabledActions": true,
+      "popupLayout": {
+        "width": 392,
+        "scrollWidth": 392,
+        "foreground": "rgb(23, 35, 51)"
+      },
+      "bodyTextWhiteBackgroundContrast": 15.853272308031313,
+      "exportLayouts": [
         {
-          "file": "dist/catcher-2.4.4-chrome.zip",
-          "version": "2.4.4",
-          "entries": 11,
-          "sha256": "34b0795b7af0e8a17eece845f67769188847912e04a9cc516ba85efb8cc24a4a"
+          "width": 320,
+          "scrollWidth": 320
         },
         {
-          "file": "dist/catcher-2.0.0-chrome.zip",
-          "version": "2.0.0",
-          "entries": 12,
-          "sha256": "0958d9f851446610bc1b9a034c2e06346d9826f7c5544809b325d46fd544d8be"
-        },
-        {
-          "file": "dist/catcher-2.1.0-chrome.zip",
-          "version": "2.1.0",
-          "entries": 11,
-          "sha256": "980b2e34b5a1031a0accb3582a95a48ec74db2e7d252920b8c7e2269fad5919c"
-        },
-        {
-          "file": "dist/catcher-2.2.0-chrome.zip",
-          "version": "2.2.0",
-          "entries": 11,
-          "sha256": "717617a4fef2bf39d036f1ec862d358a5599779751fe60b9fcbc2439c714eda3"
-        },
-        {
-          "file": "dist/catcher-2.3.0-chrome.zip",
-          "version": "2.3.0",
-          "entries": 11,
-          "sha256": "36d0f1ab373666bc42375fc51497124a3af6b3d3f4f7c335d1a300336eb4592b"
-        },
-        {
-          "file": "dist/catcher-2.4.0-chrome.zip",
-          "version": "2.4.0",
-          "entries": 11,
-          "sha256": "9fcc7801322a984ae55522a4df58a7f74a53edfdbb3f4fd576df57830af5744d"
-        },
-        {
-          "file": "dist/catcher-2.4.1-chrome.zip",
-          "version": "2.4.1",
-          "entries": 11,
-          "sha256": "30f25d4c5d831898a9391b6fda53c72b0010aada67084263c2bcc480a7c4f1dc"
-        },
-        {
-          "file": "dist/catcher-2.4.2-chrome.zip",
-          "version": "2.4.2",
-          "entries": 11,
-          "sha256": "aba6a476824d755d33f0c8d49b314e7950fea6f28207a57cb38e15d27bb5284c"
-        },
-        {
-          "file": "dist/catcher-2.4.3-chrome.zip",
-          "version": "2.4.3",
-          "entries": 11,
-          "sha256": "3e7f105c30df0c05e5815a258a8552049c5d69f58149798aa1baf175a518cd6c"
+          "width": 1280,
+          "scrollWidth": 1280
         }
-      ]
+      ],
+      "pageErrors": [],
+      "limitations": "No screen reader, OS/native permission-dialog or browser zoom test; body text contrast only."
+    },
+    "bandit-triage.json": {
+      "tool": "bandit 1.9.4",
+      "exitCode": 1,
+      "findings": [
+        {
+          "rule": "B404",
+          "severity": "LOW",
+          "file": "scripts/audit_research.py",
+          "line": 12,
+          "disposition": "reviewed; no confirmed vulnerability for current input contract",
+          "reason": "Expected subprocess import for readonly git/rg metadata; not code execution of research repositories."
+        },
+        {
+          "rule": "B603",
+          "severity": "LOW",
+          "file": "scripts/audit_research.py",
+          "line": 130,
+          "disposition": "reviewed; no confirmed vulnerability for current input contract",
+          "reason": "Every call site passes a fixed git/rg argument vector with shell=False; cwd is a local checkout; trusted PATH remains an environment assumption."
+        },
+        {
+          "rule": "B310",
+          "severity": "MEDIUM",
+          "file": "scripts/search_github.py",
+          "line": 68,
+          "disposition": "reviewed; no confirmed vulnerability for current input contract",
+          "reason": "Initial URL is fixed HTTPS api.github.com plus urlencode query; the contract fixture checks scheme/host/query/timeout. External HTTP service and TLS remain trusted; redirect policy is urllib default."
+        }
+      ],
+      "high": 0,
+      "suppressedRules": 0
+    },
+    "research-comparison.json": {
+      "repositories": 108,
+      "primaryModules": 273,
+      "relatedModules": 2367,
+      "repositoryFilesInventoried": 108981,
+      "fullJsonMatches": true,
+      "fullTableMatches": true,
+      "externalCodeExecuted": false
     }
   },
-  "commands": [
-    {
-      "name": "clean-install",
-      "command": [
-        "npm",
-        "ci"
-      ],
-      "exitCode": 0,
-      "log": "clean-install.log",
-      "status": "passed"
+  "benchmark": {
+    "environment": {
+      "node": "v26.13.1",
+      "platform": "win32",
+      "indexedDB": "fake-indexeddb"
     },
-    {
-      "name": "cli",
-      "command": [
-        "node",
-        "--import",
-        "tsx",
-        "test-results/audit-2026-12-05-comprehensive/cli-safety.mjs"
-      ],
-      "started": "2026-12-05T14:58:35.124613+00:00",
-      "seconds": 1.68,
-      "exitCode": 0,
-      "log": "cli.log",
-      "status": "passed"
-    },
-    {
-      "name": "dependency-audit",
-      "command": [
-        "npm",
-        "audit",
-        "--json"
-      ],
-      "started": "2026-12-05T14:57:54.303064+00:00",
-      "seconds": 4.798,
-      "exitCode": 0,
-      "log": "dependency-audit.log",
-      "status": "passed"
-    },
-    {
-      "name": "dependency-tree",
-      "command": [
-        "npm",
-        "ls",
-        "--all",
-        "--json"
-      ],
-      "started": "2026-12-05T14:58:34.779982+00:00",
-      "seconds": 3.045,
-      "exitCode": 0,
-      "log": "dependency-tree.log",
-      "status": "passed"
-    },
-    {
-      "name": "final-browser",
-      "command": [
-        "npm",
-        "run",
-        "test:browser"
-      ],
-      "started": "2026-12-05T14:58:14.113064+00:00",
-      "seconds": 48.142,
-      "exitCode": 0,
-      "log": "final-browser.log",
-      "status": "passed"
-    },
-    {
-      "name": "final-lint",
-      "command": [
-        "npm",
-        "run",
-        "lint"
-      ],
-      "started": "2026-12-05T14:57:53.850987+00:00",
-      "seconds": 1.083,
-      "exitCode": 0,
-      "log": "final-lint.log",
-      "status": "passed"
-    },
-    {
-      "name": "final-typecheck",
-      "command": [
-        "npm",
-        "run",
-        "typecheck"
-      ],
-      "started": "2026-12-05T14:57:53.777297+00:00",
-      "seconds": 7.963,
-      "exitCode": 0,
-      "log": "final-typecheck.log",
-      "status": "passed"
-    },
-    {
-      "name": "final-unit",
-      "command": [
-        "npm",
-        "test"
-      ],
-      "started": "2026-12-05T14:57:54.163594+00:00",
-      "seconds": 12.484,
-      "exitCode": 0,
-      "log": "final-unit.log",
-      "status": "passed"
-    },
-    {
-      "name": "package",
-      "command": [
-        "npm",
-        "run",
-        "zip"
-      ],
-      "started": "2026-12-05T14:59:41.815670+00:00",
-      "seconds": 2.556,
-      "exitCode": 0,
-      "log": "package.log",
-      "status": "passed"
-    },
-    {
-      "name": "performance",
-      "command": [
-        "npm",
-        "run",
-        "bench:export"
-      ],
-      "started": "2026-12-05T14:59:27.243842+00:00",
-      "seconds": 2.573,
-      "exitCode": 0,
-      "log": "performance.log",
-      "status": "passed"
-    },
-    {
-      "name": "python",
-      "command": [
-        "python",
-        "-m",
-        "py_compile",
-        "scripts/audit_research.py",
-        "scripts/search_github.py"
-      ],
-      "started": "2026-12-05T14:57:53.785353+00:00",
-      "seconds": 0.145,
-      "exitCode": 0,
-      "log": "python.log",
-      "status": "passed"
-    },
-    {
-      "name": "release-update",
-      "command": [
-        "npm",
-        "run",
-        "verify:release",
-        "--",
-        "--update"
-      ],
-      "started": "2026-12-05T15:03:32.001008+00:00",
-      "seconds": 1.763,
-      "exitCode": 0,
-      "log": "release-update.log",
-      "status": "passed"
-    },
-    {
-      "name": "release",
-      "command": [
-        "npm",
-        "run",
-        "verify:release"
-      ],
-      "started": "2026-12-05T15:03:34.570366+00:00",
-      "seconds": 1.162,
-      "exitCode": 0,
-      "log": "release.log",
-      "status": "passed"
-    },
-    {
-      "name": "research",
-      "command": [
-        "python",
-        "scripts/audit_research.py",
-        "C:\\Users\\Acer\\Desktop\\catcher-research-repos",
-        "test-results/audit-2026-12-05-comprehensive/research"
-      ],
-      "started": "2026-12-05T14:57:34.664919+00:00",
-      "seconds": 135.913,
-      "exitCode": 0,
-      "log": "research.log",
-      "status": "passed"
-    },
-    {
-      "name": "secrets-history",
-      "command": [
-        "test-results/audit-2026-12-05-followup/tools/gitleaks/gitleaks.exe",
-        "git",
-        "--redact",
-        "--no-banner",
-        "--log-opts=--all",
-        "--report-format=json",
-        "--report-path=test-results/audit-2026-12-05-comprehensive/secrets-history.json",
-        "."
-      ],
-      "started": "2026-12-05T14:57:34.700660+00:00",
-      "seconds": 2.329,
-      "exitCode": 0,
-      "log": "secrets-history.log",
-      "status": "passed"
-    },
-    {
-      "name": "secrets-working",
-      "command": [
-        "test-results/audit-2026-12-05-followup/tools/gitleaks/gitleaks.exe",
-        "dir",
-        "--redact",
-        "--no-banner",
-        "--max-archive-depth=1",
-        "--report-format=json",
-        "--report-path=test-results/audit-2026-12-05-comprehensive/secrets-working.json",
-        "test-results/audit-2026-12-05-comprehensive/secret-snapshot"
-      ],
-      "started": "2026-12-05T15:04:07.947599+00:00",
-      "seconds": 2.569,
-      "exitCode": 0,
-      "log": "secrets-working.log",
-      "status": "passed"
-    },
-    {
-      "name": "ui",
-      "command": [
-        "node",
-        "test-results/audit-2026-12-05-comprehensive/ui-smoke.mjs"
-      ],
-      "started": "2026-12-05T14:59:38.603480+00:00",
-      "seconds": 2.401,
-      "exitCode": 0,
-      "log": "ui.log",
-      "status": "passed"
-    },
-    {
-      "name": "unused",
-      "command": [
-        "npx",
-        "--no-install",
-        "tsc",
-        "--noEmit",
-        "--noUnusedLocals",
-        "--noUnusedParameters"
-      ],
-      "started": "2026-12-05T14:58:14.031249+00:00",
-      "seconds": 3.83,
-      "exitCode": 0,
-      "log": "unused.log",
-      "status": "passed"
-    },
-    {
-      "name": "push-dry-run",
-      "command": [
-        "git",
-        "push",
-        "--dry-run",
-        "origin",
-        "main"
-      ],
-      "started": "2026-12-05T15:05:29.785916+00:00",
-      "seconds": 1.393,
-      "exitCode": 0,
-      "log": "push-dry-run.log",
-      "status": "passed"
-    },
-    {
-      "name": "push",
-      "command": [
-        "git",
-        "push",
-        "origin",
-        "main"
-      ],
-      "started": "2026-12-05T15:05:40.422832+00:00",
-      "seconds": 2.983,
-      "exitCode": 0,
-      "log": "push.log",
-      "status": "passed"
-    },
-    {
-      "name": "github-ci-source",
-      "command": [
-        "gh",
-        "run",
-        "watch",
-        "47534199480",
-        "--repo",
-        "n4hkro/catcher",
-        "--exit-status",
-        "--interval",
-        "10"
-      ],
-      "started": "2026-12-05T15:08:02.632485+00:00",
-      "seconds": 0.934,
-      "exitCode": 0,
-      "log": "github-ci-source.log",
-      "status": "passed"
-    }
-  ],
-  "artifactRoot": "test-results/audit-2026-12-05-comprehensive/",
+    "requests": 128,
+    "uniqueStoredBodyBytes": 1048576,
+    "exportedBytes": 134341606,
+    "entries": 128,
+    "milliseconds": 1558.8476,
+    "mebibytesPerSecond": 82.1877258989062,
+    "heapBeforeBytes": 10167032,
+    "heapPeakBytes": 55371816,
+    "heapAfterGcBytes": 10620936,
+    "rssBeforeBytes": 67391488,
+    "rssPeakBytes": 184340480,
+    "garbageCollectionExposed": true,
+    "limitation": "Node synthetic export with payload/ordering checks; not browser peak memory, disk throughput or a max-quota stress test."
+  },
   "evidenceFiles": [
     {
-      "file": "baseline-browser.log",
-      "bytes": 3372,
-      "sha256": "94ef46819f89bd6d06162bb6affee6a50b173068c348fdec364ba0979c235be7"
+      "file": "test-results/audit-2026-12-05-protocol/baseline.json",
+      "bytes": 20473,
+      "sha256": "a34a369b556791dc0ab09449006bb4a0d30aabc8af39a054ee040b3e7ca33548"
     },
     {
-      "file": "baseline-lint.log",
-      "bytes": 88,
-      "sha256": "f57d0cbd82fcb45b0038f879bf3d86d4b81b3678c8df7285137d32619ed89ae9"
+      "file": "test-results/audit-2026-12-05-protocol/read-coverage.json",
+      "bytes": 10806,
+      "sha256": "eab2351bd2082187ce3ae440033e41c830f9267d738da61cc07210caf527f2c1"
     },
     {
-      "file": "baseline-typecheck.log",
-      "bytes": 126,
-      "sha256": "078f73520e85160b0fadd1def0bd99c04a5dce0a6e0bebe4a5f96f4a9e3b8618"
+      "file": "test-results/audit-2026-12-05-protocol/checks.jsonl",
+      "bytes": 4031,
+      "sha256": "88783b9d0e6c8070058732cf1f775dd5a4358c59a6328b0f15d89e8478746d91"
     },
     {
-      "file": "baseline-unit.log",
-      "bytes": 5191,
-      "sha256": "4daef83605d7b3cc4ba3cc31310a17ffc7075d972f22944ccf78bf6ec54897b2"
+      "file": "test-results/audit-2026-12-05-protocol/auxiliary.py",
+      "bytes": 3636,
+      "sha256": "6f6c91fea47ca300f1b117beeea0426b44f79a0a617b77cdbe6364bc65d7e37b"
     },
     {
-      "file": "clean-install.log",
-      "bytes": 778,
-      "sha256": "576d552708d09c6fa6c3c06901e450b3d61a9f227dccf006cad1a83020a868ea"
+      "file": "test-results/audit-2026-12-05-protocol/cli-safety.mjs",
+      "bytes": 5330,
+      "sha256": "8d88838b7de7f0e097053d80123f07fd1f25fde8c6187f88002217cead4c1e02"
     },
     {
-      "file": "cli.log",
-      "bytes": 1445,
-      "sha256": "d19039e6135baf17d2d9b90b16db11b0386b88f38afe1b07fb988f9ef454c249"
+      "file": "test-results/audit-2026-12-05-protocol/ui-smoke.mjs",
+      "bytes": 3988,
+      "sha256": "845e53d2b11eeee131dbbf9463de0062ba312e21d24a43f3df21c2416bd2a605"
     },
     {
-      "file": "dependency-audit.log",
-      "bytes": 367,
-      "sha256": "810fe801e0f5c445100a74796b42a8af5f6710e3c268d587ebea992e20b1fa70"
+      "file": "test-results/audit-2026-12-05-protocol/auxiliary.json",
+      "bytes": 1165,
+      "sha256": "b8c40a6295c9ce4bfce4142d139c600eab0963268780bb5ed467b222b575cb91"
     },
     {
-      "file": "dependency-tree.log",
-      "bytes": 96860,
-      "sha256": "ac7721b0676b571e6745fb2d1a9f802b77a20729f6d014f8d8e1e1d08278b8d8"
+      "file": "test-results/audit-2026-12-05-protocol/cli-safety.json",
+      "bytes": 1521,
+      "sha256": "ecc2721e54e7e383a1fe6adbe4423063db9c6c425942ce660606bb110ac97500"
     },
     {
-      "file": "final-browser.log",
-      "bytes": 3233,
-      "sha256": "3625903689381a5f5fcd029c4c6ca6bccfadbc72d88661d9b3d44b54e24a91d5"
+      "file": "test-results/audit-2026-12-05-protocol/ui-smoke.json",
+      "bytes": 582,
+      "sha256": "9c8d9f2f651e93e96fb45d764368cde1d858546455f0e2f4089e223fd0aa63bc"
     },
     {
-      "file": "final-lint.log",
-      "bytes": 84,
-      "sha256": "561f117a27731bbfe4175af2882b04622ef8670c212df97af978a24e1f388a85"
+      "file": "test-results/audit-2026-12-05-protocol/bandit.json",
+      "bytes": 3743,
+      "sha256": "974930724bf03815cf17387a16bcc37ac15d448c369b7b758386443cc2dff83f"
     },
     {
-      "file": "final-typecheck.log",
-      "bytes": 117,
-      "sha256": "276d050548fcfd645e16a06765e09fa9ceaddbdda6062504c218a4b38fa4a9f4"
+      "file": "test-results/audit-2026-12-05-protocol/bandit-triage.json",
+      "bytes": 1266,
+      "sha256": "ba7bb088bd0b93e95bc7076346e5419f6a3c7818943272f67f2f97a3139f9b35"
     },
     {
-      "file": "final-unit.log",
-      "bytes": 5505,
-      "sha256": "a26c7cc36b3d3e8ef306c40c9a2ced570c4f1df1ce2db39e800940f7c10a65dc"
+      "file": "test-results/audit-2026-12-05-protocol/research-comparison.json",
+      "bytes": 214,
+      "sha256": "fab3abd312e48bba871f28921459202e550a5ea650c87f24277cc9f1523eeebd"
     },
     {
-      "file": "github-ci-source.log",
-      "bytes": 72,
-      "sha256": "d92cde4b23f652d6de487c03ccdfdee595d1d624ea93d7c2bb4d72ebbd9b63ae"
-    },
-    {
-      "file": "github-source.log",
-      "bytes": 88711,
-      "sha256": "cc8df9c7da435e8a4c608070500036fba00c00ee7d060f3bbe547cb67388b459"
-    },
-    {
-      "file": "package.log",
-      "bytes": 1373,
-      "sha256": "df8131628d2a5b34d38f7082beb0847e40fa8b8f50e5db7f8c75779d92c9076c"
-    },
-    {
-      "file": "performance.log",
-      "bytes": 713,
-      "sha256": "30228584470582bdcb4acf3f31742c250b3613d02db3d18df53222778907cb17"
-    },
-    {
-      "file": "push-dry-run.log",
-      "bytes": 75,
-      "sha256": "d29f1b6d7cac17b9e52b91d480beae53ad657a72af3abade3ad9e55f74f5b8bb"
-    },
-    {
-      "file": "push.log",
-      "bytes": 75,
-      "sha256": "d29f1b6d7cac17b9e52b91d480beae53ad657a72af3abade3ad9e55f74f5b8bb"
-    },
-    {
-      "file": "python.log",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "file": "regression-after.log",
-      "bytes": 1368,
-      "sha256": "7420e21adad1901cecf7354da4bdbad3676d35087407ab87ddb64985691433d3"
-    },
-    {
-      "file": "regression-before.log",
-      "bytes": 4613,
-      "sha256": "02f6ff620963f7b0604810702cea549dc2109c60e169c32a317297876afce52f"
-    },
-    {
-      "file": "related-after.log",
-      "bytes": 1734,
-      "sha256": "87872f8d3eaf1437a673446d779ebcfdf2088e01200c1354a8bfec24a1a08d00"
-    },
-    {
-      "file": "release-update.log",
-      "bytes": 879,
-      "sha256": "edf246be3c8ed80cadbaa93598cac5c983cf032b717316c90c69378cfcae04b7"
-    },
-    {
-      "file": "release.log",
-      "bytes": 870,
-      "sha256": "919a4bcba039183eaa46c8d05dd720517531c9b1253fe6a893d47d3c01adfd15"
-    },
-    {
-      "file": "research.log",
+      "file": "test-results/audit-2026-12-05-protocol/research-replay.log",
       "bytes": 115,
       "sha256": "19b075136df7105b9a3a2ae60c31b557374cd879acb6d81948e6cb95764e23e1"
     },
     {
-      "file": "secrets-history.log",
-      "bytes": 109,
-      "sha256": "50dfea8ff544ffa0c4a81e1669328ea535fdd2cdb86fe42eb903a236cee9eb2e"
+      "file": "test-results/audit-2026-12-05-protocol/benchmark.log",
+      "bytes": 726,
+      "sha256": "364ee6c62d0ccceae620b70b0ff646cedced8ae05714af46896d940aed67e180"
     },
     {
-      "file": "secrets-working.log",
-      "bytes": 79,
-      "sha256": "bd46523561ff1235e26b89683195b5fd4540094af3532e2e0e5e125dac7280e9"
-    },
-    {
-      "file": "ui.log",
-      "bytes": 558,
-      "sha256": "ed460181f4114bb8a8226b447b411d304bc43332a20f070701bee21483638eea"
-    },
-    {
-      "file": "unused.log",
+      "file": "test-results/audit-2026-12-05-protocol/unused-types.log",
       "bytes": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/dependency-tree.json",
+      "bytes": 99482,
+      "sha256": "a701175e610d6a7ff10e5f672d22b3e599ac96c8e299428f6a20067f74a9aa53"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/zip.log",
+      "bytes": 2427,
+      "sha256": "75d29b8bf7d6019253b46c2e6f7d0ee30c9feee60d60229b3673eca0495bbfcc"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/tested-build-hashes.json",
+      "bytes": 1036,
+      "sha256": "b24403cc97c7a095c3382f284c7d909b3841b6aba3ed810e71f7c98995ebcd7d"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/ui/popup.png",
+      "bytes": 43318,
+      "sha256": "66245d713218228ebdc2fe4beb6977b8c509834093976934ad27d9c40b1c9654"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/ui/export-empty.png",
+      "bytes": 11237,
+      "sha256": "d7617aa635878e66f177da7c3983fd2a2cfed8927308ee8a570e98138bdbb3db"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/structure-final.json",
+      "bytes": 2204,
+      "sha256": "08944e237a7e09bebc2a1d1e730831732e77f7059586786221a3cd5c844f7cc7"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/check_structure.py",
+      "bytes": 3062,
+      "sha256": "744b8cd593cde1cdc5e8bd6b1d4afab8df5459a37094be5f9be32de3d07a6de8"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/gitleaks-snapshot.log",
+      "bytes": 83,
+      "sha256": "6d51d1d9684d3ba4bd32aced4232f084012796398d647c681401e9cf758a6553"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/gitleaks-snapshot.json",
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/gitleaks-history.json",
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/release-update.log",
+      "bytes": 901,
+      "sha256": "3d24673bd2c19fc15d7f94db6a9f9c83a75b8eced6b5674f8b0d39e68956dac3"
+    },
+    {
+      "file": "test-results/audit-2026-12-05-protocol/release-verify.log",
+      "bytes": 892,
+      "sha256": "75fbcf6d61ee2b6eb7987b25cb18721dfe4ee74ba5450e8b81d2014a883e4535"
     }
   ],
-  "limitations": [
-    "Chrome 125 minimum, Firefox/Safari, real WebGPU hardware, live DevTools capture and user browser profiles were not tested.",
-    "UI: native control names, keyboard Tab/Space/Enter, empty/error state, popup width 392 and export widths 320/1280 were tested. No screen reader, zoom or native permission/save dialog tests; contrast measurement covers body text only.",
-    "No browser disk-quota exhaustion or long-running maximum-event stress. The 128-entry HAR benchmark uses one repeated 1 MiB body in Node/fake-indexeddb, not browser peak RAM or disk throughput. Research inventory ran concurrently.",
-    "CDP DOMSnapshot/getProperties/listener responses and IndexedDB structured cloning may allocate before application limits. Snapshots across databases, cache, files and navigation are not atomic.",
-    "Expected coverage losses include unavailable/excluded frame origins, DOMStorage, OPFS/runtime partial state, unfinished requests and unavailable ExtraInfo; sparse storage-budget loss is now intentional and tested.",
-    "ExtraInfo orphan cases were reproduced using protocol-level unit fixtures; real-world frequency of attaching mid-request was not measured.",
-    "Offline parsers do not execute captured JavaScript or fetch referenced URLs. Native/third-party parser CPU and memory are not isolated in a separate worker process; pathological archives remain a residual resource risk.",
-    "External research inventory and 2640 module hashes were replayed, but external repo tests, complete transitive dependencies, live search rankings and remote link availability were not audited.",
-    "Manual trust-boundary review, Oxlint and TypeScript ran. No separate Semgrep/CodeQL taint-engine result is claimed. No formatter script, server schema migration or production deployment applies.",
-    "npm ci warns about deprecated lodash.isequal and optional install scripts for cbor-extract/esbuild not covered by allowScripts. Global policy was not changed; build and format tests passed.",
-    "Source fingerprints use raw working-tree bytes; Git line-ending conversion can change fingerprints. The distributed ZIP has separate CRC and SHA-256 evidence.",
-    "GitHub Actions passed but v4 checkout/setup-node/upload-artifact target deprecated Node 20 and are forced to Node 24. Action-internal punycode/url.parse warnings remain maintenance work; no check failed."
-  ],
-  "github": {
-    "repository": "n4hkro/catcher",
-    "remote": "origin",
-    "branch": "main",
-    "baselineCommit": "c82e820f2d53f604c9d8aadf9a16ada6adc01247",
-    "protectedAtStart": false,
-    "rulesets": [],
-    "pushStatus": "pushed-and-verified",
-    "sourceCommit": "db589adcfc8ae3e4dd3c13171719827d0753b622",
-    "sourceCommitUrl": "https://github.com/n4hkro/catcher/commit/db589adcfc8ae3e4dd3c13171719827d0753b622",
-    "remoteBranchCommitVerified": "db589adcfc8ae3e4dd3c13171719827d0753b622",
-    "verifiedAt": "2026-12-05T15:09:07.440534+00:00",
-    "dryRun": "passed",
-    "remoteLsRemote": "matched local source commit",
-    "commitApi": "matched local source commit",
-    "actions": {
-      "runId": 47534199480,
-      "conclusion": "success",
-      "createdAt": "2026-12-05T15:05:47Z",
-      "headSha": "db589adcfc8ae3e4dd3c13171719827d0753b622",
-      "status": "completed",
-      "updatedAt": "2026-12-05T15:06:48Z",
-      "url": "https://github.com/n4hkro/catcher/actions/runs/47534199480",
-      "environment": {
-        "os": "Ubuntu hosted runner",
-        "node": "v24.22.3",
-        "npm": "11.19.1",
-        "chromium": "159.0.8154.6"
-      },
-      "unitTests": {
-        "passed": 53,
-        "failed": 0
-      },
-      "browserTests": {
-        "passed": 5,
-        "failed": 0
-      },
-      "artifact": "catcher-chrome",
-      "artifactUploaded": true
+  "dependencyAudit": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
     },
-    "documentationNote": "This push and CI evidence is recorded in a follow-up documentation commit. The source fingerprint and distributed ZIP remain those of the tested source commit."
+    "dependencies": {
+      "prod": 221,
+      "dev": 189,
+      "optional": 114,
+      "peer": 35,
+      "peerOptional": 0,
+      "total": 449
+    }
+  },
+  "security": {
+    "historySecretScan": {
+      "tool": "gitleaks 8.30.1",
+      "commits": 20,
+      "findings": 0
+    },
+    "snapshotSecretScan": {
+      "tool": "gitleaks 8.30.1",
+      "exitCode": 0,
+      "findings": 0,
+      "files": 106,
+      "archiveDepth": 1,
+      "scope": "Intended tracked/new release files; preserved untracked 2.4.4 extracted files are byte-identical to the scanned historical ZIP"
+    },
+    "pythonSast": {
+      "tool": "bandit 1.9.4",
+      "exitCode": 1,
+      "findings": [
+        {
+          "rule": "B404",
+          "severity": "LOW",
+          "file": "scripts/audit_research.py",
+          "line": 12,
+          "disposition": "reviewed; no confirmed vulnerability for current input contract",
+          "reason": "Expected subprocess import for readonly git/rg metadata; not code execution of research repositories."
+        },
+        {
+          "rule": "B603",
+          "severity": "LOW",
+          "file": "scripts/audit_research.py",
+          "line": 130,
+          "disposition": "reviewed; no confirmed vulnerability for current input contract",
+          "reason": "Every call site passes a fixed git/rg argument vector with shell=False; cwd is a local checkout; trusted PATH remains an environment assumption."
+        },
+        {
+          "rule": "B310",
+          "severity": "MEDIUM",
+          "file": "scripts/search_github.py",
+          "line": 68,
+          "disposition": "reviewed; no confirmed vulnerability for current input contract",
+          "reason": "Initial URL is fixed HTTPS api.github.com plus urlencode query; the contract fixture checks scheme/host/query/timeout. External HTTP service and TLS remain trusted; redirect policy is urllib default."
+        }
+      ],
+      "high": 0,
+      "suppressedRules": 0
+    },
+    "typescriptFullTaintScan": "not run; manual review, Oxlint, strict/unused types and behavioral tests"
+  },
+  "structure": {
+    "files": 106,
+    "inventoryRows": 106,
+    "localMarkdownLinksChecked": 62,
+    "untrackedGeneratedFilesPreserved": 11,
+    "untrackedGeneratedFilesMatchHistoricalZip": true,
+    "brokenLinks": [],
+    "jsonFiles": 13,
+    "archives": [
+      {
+        "file": "dist/catcher-2.4.5-chrome.zip",
+        "version": "2.4.5",
+        "entries": 11,
+        "sha256": "c7cd09b69f266c448aa2b992a3edfd6df580a49ff2d4e8afbe29bd787e7e02af"
+      },
+      {
+        "file": "dist/catcher-2.0.0-chrome.zip",
+        "version": "2.0.0",
+        "entries": 12,
+        "sha256": "0958d9f851446610bc1b9a034c2e06346d9826f7c5544809b325d46fd544d8be"
+      },
+      {
+        "file": "dist/catcher-2.1.0-chrome.zip",
+        "version": "2.1.0",
+        "entries": 11,
+        "sha256": "980b2e34b5a1031a0accb3582a95a48ec74db2e7d252920b8c7e2269fad5919c"
+      },
+      {
+        "file": "dist/catcher-2.2.0-chrome.zip",
+        "version": "2.2.0",
+        "entries": 11,
+        "sha256": "717617a4fef2bf39d036f1ec862d358a5599779751fe60b9fcbc2439c714eda3"
+      },
+      {
+        "file": "dist/catcher-2.3.0-chrome.zip",
+        "version": "2.3.0",
+        "entries": 11,
+        "sha256": "36d0f1ab373666bc42375fc51497124a3af6b3d3f4f7c335d1a300336eb4592b"
+      },
+      {
+        "file": "dist/catcher-2.4.0-chrome.zip",
+        "version": "2.4.0",
+        "entries": 11,
+        "sha256": "9fcc7801322a984ae55522a4df58a7f74a53edfdbb3f4fd576df57830af5744d"
+      },
+      {
+        "file": "dist/catcher-2.4.1-chrome.zip",
+        "version": "2.4.1",
+        "entries": 11,
+        "sha256": "30f25d4c5d831898a9391b6fda53c72b0010aada67084263c2bcc480a7c4f1dc"
+      },
+      {
+        "file": "dist/catcher-2.4.2-chrome.zip",
+        "version": "2.4.2",
+        "entries": 11,
+        "sha256": "aba6a476824d755d33f0c8d49b314e7950fea6f28207a57cb38e15d27bb5284c"
+      },
+      {
+        "file": "dist/catcher-2.4.3-chrome.zip",
+        "version": "2.4.3",
+        "entries": 11,
+        "sha256": "3e7f105c30df0c05e5815a258a8552049c5d69f58149798aa1baf175a518cd6c"
+      },
+      {
+        "file": "dist/catcher-2.4.4-chrome.zip",
+        "version": "2.4.4",
+        "entries": 11,
+        "sha256": "34b0795b7af0e8a17eece845f67769188847912e04a9cc516ba85efb8cc24a4a"
+      }
+    ]
+  },
+  "github": {
+    "remote": "https://github.com/n4hkro/catcher.git",
+    "branch": "main",
+    "preflightProtected": false,
+    "preflightRules": [],
+    "push": "pending",
+    "ci": "pending"
+  },
+  "limitations": [
+    "Chromium 159 synthetic fixtures; Chrome 125 and all OS/browser combinations not run",
+    "No screen reader, OS permission/file picker, browser zoom or full WCAG audit",
+    "No long-duration soak, maximum quota or real-site tests",
+    "Native DevTools static fallback not exercised in a separate live DevTools session",
+    "MHTML/screenshot navigation is not atomic; CDP can allocate before application limits",
+    "Byte accounting is conservative; exact total serialized JSON size is not guaranteed",
+    "npm ci warned about cbor-extract and esbuild optional install script approval",
+    "Node HAR benchmark is not browser peak RAM or disk throughput",
+    "Bandit exit 1 with three reviewed warnings; full TS taint scan not run"
+  ],
+  "interimFailures": {
+    "baseline-release": "Ran after regression tests changed source; baseline fingerprint independently matches historical 2.4.4 evidence",
+    "dependency-audit": "PowerShell helper argument binding emitted npm usage; direct npm audit --json subsequently exited 0 with zero vulnerabilities",
+    "structure-first-pass": "117 filesystem candidates included 11 newly observed untracked extracted 2.4.4 build files. Exact bytes matched the historical ZIP; preserved in place, excluded from the 106 intended publishable files."
   },
   "extension": {
-    "file": "dist/catcher-2.4.4-chrome.zip",
-    "bytes": 170317,
+    "file": "dist/catcher-2.4.5-chrome.zip",
+    "bytes": 170334,
     "files": 11,
-    "sha256": "34b0795b7af0e8a17eece845f67769188847912e04a9cc516ba85efb8cc24a4a"
+    "sha256": "c7cd09b69f266c448aa2b992a3edfd6df580a49ff2d4e8afbe29bd787e7e02af"
   }
 }

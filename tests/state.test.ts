@@ -124,3 +124,46 @@ test("small sparse IndexedDB arrays remain complete with their original slot pos
     assert.equal(state.complete, true);
   } finally { await remove(db); }
 });
+
+for (const [kind, value] of [
+  ["Array", ["x", ...Array.from({ length: 1000 }, (_, i) => i)]],
+  ["Object", Object.fromEntries(Array.from({ length: 1000 }, (_, i) => ["key-" + i, i]))],
+  ["Map", new Map(Array.from({ length: 1000 }, (_, i) => ["key-" + i, i]))],
+  ["Set", new Set(["x", ...Array.from({ length: 1000 }, (_, i) => i)])],
+] as const) {
+  test("dense IndexedDB " + kind + " values stop when the remaining value budget cannot encode another entry", async () => {
+    browserGlobals();
+    const db = await seed("dense-value-budget-" + kind, [value]);
+    try {
+      const state = await collectPageState({ ...pageStateLimits, valueBytes: 512 });
+      const store = state.databases.find((entry) => entry.name === db.name)!.stores[0]!;
+      const record = store.records[0]!;
+      const encoded = record.value as { $type: string; entries: unknown[] };
+      assert.equal(encoded.$type, kind);
+      assert(encoded.entries.length < 16, "Rejected values must not create an unbounded sequence of truncation markers");
+      assert(JSON.stringify(encoded).length < 1024, "Encoded value must stay within a bounded overhead of its byte budget");
+      assert.equal(record.complete, false);
+      assert.equal(store.complete, false);
+      assert.equal(state.complete, false);
+      const saved = await new Promise<unknown>((resolve) => {
+        db.transaction("data").objectStore("data").get(0).onsuccess = (event) => resolve((event.target as IDBRequest).result);
+      });
+      assert.deepEqual(saved, value, "Snapshotting must not modify the stored value");
+    } finally { await remove(db); }
+  });
+}
+
+test("storage snapshots stop reading records when the remaining total budget cannot encode a value", async () => {
+  browserGlobals();
+  const db = await seed("total-remainder-budget", Array.from({ length: 1000 }, () => "x"));
+  try {
+    const state = await collectPageState({ ...pageStateLimits, bytes: 512 });
+    const store = state.databases.find((entry) => entry.name === db.name)!.stores[0]!;
+    assert.equal(store.count, 1000);
+    assert(store.records.length < 16, "A remainder smaller than one value must end the cursor read");
+    assert(JSON.stringify(store.records).length < 1024);
+    assert.equal(store.complete, false);
+    assert.equal(state.complete, false);
+    assert(state.truncated > 0);
+  } finally { await remove(db); }
+});

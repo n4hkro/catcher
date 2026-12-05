@@ -40,7 +40,9 @@ export async function collectPageState(limits: PageStateLimits) {
   const blobs: Array<{ blob: Blob; output: { [key: string]: Encoded };
     record?: StoreSnapshot["records"][number]; store?: StoreSnapshot }> = [];
   let nodes = 0, storesRead = 0;
-  const available = () => nodes < 100_000 && result.bytes < limits.bytes && Date.now() < deadline;
+  const valueOverhead = 64;
+  // Every value needs room for its representation, including truncation markers.
+  const available = () => nodes < 100_000 && result.bytes + valueOverhead <= limits.bytes && Date.now() < deadline;
   function truncated(reason: string): Encoded {
     result.truncated++;
     return { $type: "Truncated", reason };
@@ -61,7 +63,7 @@ export async function collectPageState(limits: PageStateLimits) {
       return true;
     }
     function encode(value: unknown, depth = 0): Encoded {
-      if (depth > 32 || ++nodes > 100_000 || !spend(64)) return truncated("value-budget");
+      if (depth > 32 || ++nodes > 100_000 || !spend(valueOverhead)) return truncated("value-budget");
       if (value === null || typeof value === "boolean") return value;
       if (typeof value === "string") {
         if (value.length > limits.valueBytes || !spend(encoder.encode(JSON.stringify(value)).length))
@@ -107,7 +109,7 @@ export async function collectPageState(limits: PageStateLimits) {
       if (value instanceof Map || value instanceof Set) {
         const entries: Encoded[] = [];
         for (const entry of value instanceof Map ? value.entries() : value.values()) {
-          if (!available() || result.bytes - started >= limits.valueBytes) {
+          if (!available() || result.bytes - started + valueOverhead > limits.valueBytes) {
             entries.push(truncated("collection-budget")); break;
           }
           entries.push(value instanceof Map
@@ -119,12 +121,12 @@ export async function collectPageState(limits: PageStateLimits) {
       if (Array.isArray(value)) {
         const entries: Encoded[] = [];
         for (let i = 0; i < value.length; i++) {
-          if (!available() || result.bytes - started >= limits.valueBytes) {
+          if (!available() || result.bytes - started + valueOverhead > limits.valueBytes) {
             entries.push(truncated("array-budget")); break;
           }
           // Holes still allocate output markers. Account for them just like
           // ordinary values so a sparse array cannot bypass the size limit.
-          if (!(i in value) && (++nodes > 100_000 || !spend(64))) {
+          if (!(i in value) && (++nodes > 100_000 || !spend(valueOverhead))) {
             entries.push(truncated("array-budget")); break;
           }
           entries.push(i in value ? encode(value[i], depth + 1) : { $type: "Hole" });
@@ -135,7 +137,7 @@ export async function collectPageState(limits: PageStateLimits) {
         return truncated("unsupported-" + (value.constructor?.name ?? "object"));
       const entries: Encoded[] = [];
       for (const key of Object.keys(value)) {
-        if (!available() || result.bytes - started >= limits.valueBytes) {
+        if (!available() || result.bytes - started + valueOverhead > limits.valueBytes) {
           entries.push(truncated("object-budget")); break;
         }
         entries.push([encode(key, depth + 1), encode((value as Record<string, unknown>)[key], depth + 1)]);
