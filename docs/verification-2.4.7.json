@@ -1,7 +1,7 @@
 {
   "version": "2.4.7",
   "audit": "repository-protocol-2026-12-06",
-  "recordedAt": "2026-12-05T20:48:22.320671+00:00",
+  "recordedAt": "2026-12-05T20:55:25.768186+00:00",
   "baseline": {
     "commit": "9d8d3f1607ebba868b5264594ac2e64eb85bc60e",
     "branch": "main",
@@ -257,7 +257,8 @@
       "snapshotFindings": 0,
       "archiveDepth": 1,
       "redacted": true,
-      "finalSnapshotFindings": 0
+      "finalSnapshotFindings": 0,
+      "stagedFindings": 0
     },
     "bandit": {
       "version": "1.9.4",
@@ -865,7 +866,237 @@
       "rules": [],
       "headAndOriginInitiallyEqual": true
     },
-    "pushStatus": "Not yet executed when this pre-push report was written; post-push evidence will be recorded separately."
+    "pushStatus": "Source/release commit pushed normally to origin/main; dry-run and remote SHA/API/blob equality verified.",
+    "sourceCommit": "ed38a81937e93540f2038230f4b61fc400191e76",
+    "commit": {
+      "html_url": "https://github.com/n4hkro/catcher/commit/ed38a81937e93540f2038230f4b61fc400191e76",
+      "message": "Preserve HAR cache metadata and WARC resource identity in 2.4.7",
+      "sha": "ed38a81937e93540f2038230f4b61fc400191e76"
+    },
+    "remoteSourceSha": "ed38a81937e93540f2038230f4b61fc400191e76",
+    "releaseBlob": {
+      "git_url": "https://api.github.com/repos/n4hkro/catcher/git/blobs/b8a1d22f4e0d330815b70d0f7d48dccf11394d1e",
+      "name": "catcher-2.4.7-chrome.zip",
+      "sha": "b8a1d22f4e0d330815b70d0f7d48dccf11394d1e",
+      "size": 170371
+    },
+    "sourceChangedFiles": [
+      "README.md",
+      "dist/catcher-2.4.7-chrome.zip",
+      "docs/AUDIT-2.4.7.md",
+      "docs/AUDIT-INVENTORY-2.4.7.md",
+      "docs/RESEARCH-AND-CAPTURE.md",
+      "docs/verification-2.4.7.json",
+      "docs/verification.json",
+      "package-lock.json",
+      "package.json",
+      "src/core/protocol.ts",
+      "src/export/har.ts",
+      "src/export/warc.ts",
+      "tests/export-safety.test.ts",
+      "tests/har.test.ts",
+      "tests/warc.test.ts"
+    ],
+    "sourceCi": {
+      "run": {
+        "conclusion": "success",
+        "created_at": "2026-12-05T20:51:42Z",
+        "event": "push",
+        "head_sha": "ed38a81937e93540f2038230f4b61fc400191e76",
+        "html_url": "https://github.com/n4hkro/catcher/actions/runs/47567856371",
+        "id": 47567856371,
+        "name": "Verify extension",
+        "run_attempt": 1,
+        "run_started_at": "2026-12-05T20:51:42Z",
+        "status": "completed",
+        "updated_at": "2026-12-05T20:52:33Z"
+      },
+      "jobs": {
+        "jobs": [
+          {
+            "completed_at": "2026-12-05T20:52:33Z",
+            "conclusion": "success",
+            "id": 145823612822,
+            "labels": [
+              "ubuntu-latest"
+            ],
+            "name": "verify",
+            "runner_name": "GitHub Actions 1000000099",
+            "started_at": "2026-12-05T20:51:44Z",
+            "status": "completed",
+            "steps": [
+              {
+                "completed_at": "2026-12-05T20:51:46Z",
+                "conclusion": "success",
+                "name": "Set up job",
+                "number": 1,
+                "started_at": "2026-12-05T20:51:45Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:51:47Z",
+                "conclusion": "success",
+                "name": "Run actions/checkout@v4",
+                "number": 2,
+                "started_at": "2026-12-05T20:51:46Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:51:47Z",
+                "conclusion": "success",
+                "name": "Run actions/setup-node@v4",
+                "number": 3,
+                "started_at": "2026-12-05T20:51:47Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:51:52Z",
+                "conclusion": "success",
+                "name": "Run npm ci",
+                "number": 4,
+                "started_at": "2026-12-05T20:51:47Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:51:52Z",
+                "conclusion": "success",
+                "name": "Run npm run lint",
+                "number": 5,
+                "started_at": "2026-12-05T20:51:52Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:51:53Z",
+                "conclusion": "success",
+                "name": "Run npm run typecheck",
+                "number": 6,
+                "started_at": "2026-12-05T20:51:52Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:51:56Z",
+                "conclusion": "success",
+                "name": "Run npm test",
+                "number": 7,
+                "started_at": "2026-12-05T20:51:53Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:51:56Z",
+                "conclusion": "success",
+                "name": "Run npm audit --audit-level=high",
+                "number": 8,
+                "started_at": "2026-12-05T20:51:56Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:52:12Z",
+                "conclusion": "success",
+                "name": "Run npx playwright-core install --with-deps chromium",
+                "number": 9,
+                "started_at": "2026-12-05T20:51:56Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:52:26Z",
+                "conclusion": "success",
+                "name": "Run npm run test:browser",
+                "number": 10,
+                "started_at": "2026-12-05T20:52:12Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:52:27Z",
+                "conclusion": "success",
+                "name": "Run npm run zip",
+                "number": 11,
+                "started_at": "2026-12-05T20:52:26Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:52:28Z",
+                "conclusion": "success",
+                "name": "Run actions/upload-artifact@v4",
+                "number": 12,
+                "started_at": "2026-12-05T20:52:27Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:52:31Z",
+                "conclusion": "success",
+                "name": "Post Run actions/setup-node@v4",
+                "number": 23,
+                "started_at": "2026-12-05T20:52:28Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:52:31Z",
+                "conclusion": "success",
+                "name": "Post Run actions/checkout@v4",
+                "number": 24,
+                "started_at": "2026-12-05T20:52:31Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:52:31Z",
+                "conclusion": "success",
+                "name": "Complete job",
+                "number": 25,
+                "started_at": "2026-12-05T20:52:31Z",
+                "status": "completed"
+              }
+            ]
+          }
+        ],
+        "total_count": 1
+      },
+      "annotations": [
+        {
+          "annotation_level": "warning",
+          "end_line": 2,
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/",
+          "path": ".github",
+          "start_line": 2,
+          "title": ""
+        }
+      ],
+      "artifacts": {
+        "artifacts": [
+          {
+            "created_at": "2026-12-05T20:52:28Z",
+            "digest": "sha256:88ba0fa59884930751bd4af042209cf090f8600eed65f415ec43ece4e2ba6ffb",
+            "expired": false,
+            "id": 15952512576,
+            "name": "catcher-chrome",
+            "size_in_bytes": 169973
+          }
+        ],
+        "total_count": 1
+      },
+      "logSha256": "829fc3d7c65685b5ed4af9a31e601efc00d9e7d17d50651f5fbf401073b1494e",
+      "environment": {
+        "runner": "ubuntu-latest",
+        "node": "24.22.3",
+        "npm": "11.19.1",
+        "chromium": "159.0.8154.6"
+      },
+      "observedTests": {
+        "unit": {
+          "tests": 64,
+          "pass": 64,
+          "fail": 0,
+          "skipped": 0
+        },
+        "browser": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "skipped": 0
+        },
+        "dependencyVulnerabilities": 0
+      }
+    },
+    "documentationEvidence": "This post-push evidence is committed separately; its final remote SHA and CI result are verified in terminal results, avoiding a self-referential commit hash."
   },
   "limitations": [
     "Chromium 159, synthetic fixtures and disposable profiles only; minimum Chrome 125, all OS/browser versions and real-user sites not tested.",
@@ -939,6 +1170,10 @@
       "bytes": 779,
       "sha256": "b29838e7da342b8580df6ba6e41779e2b9f4ac48182e5d434b51602d20396900"
     },
+    "commit-source.log": {
+      "bytes": 370,
+      "sha256": "4f9ebbdc00872bf044a8abf4651aed2d52d8918fc3cfaf128e3a913d6f3e71b3"
+    },
     "dependency-tree.log": {
       "bytes": 99482,
       "sha256": "715f3ec764442ae66c9a6cbdb7840dc13f3ac9483ecc7a7725c0a20c76b73d0a"
@@ -950,6 +1185,10 @@
     "environment.json": {
       "bytes": 334,
       "sha256": "f7aa47ff55e9a89d51af48a1de15f90973ebcab12d22b53cc6b04a497983a4e1"
+    },
+    "fetch-before-commit.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "fetch-origin.log": {
       "bytes": 0,
@@ -1003,6 +1242,42 @@
       "bytes": 2,
       "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "github-source-annotations.json": {
+      "bytes": 399,
+      "sha256": "883079eb8e8a57aae7a6370a42f7c5348b2becf143675d345468f80d6df3fbcc"
+    },
+    "github-source-artifacts.json": {
+      "bytes": 233,
+      "sha256": "74e585656b515451b686a79b7710f9378a541d4ab78d37d575dd4ac3a0c17828"
+    },
+    "github-source-ci.log": {
+      "bytes": 90219,
+      "sha256": "829fc3d7c65685b5ed4af9a31e601efc00d9e7d17d50651f5fbf401073b1494e"
+    },
+    "github-source-commit.json": {
+      "bytes": 222,
+      "sha256": "e01a632426897bcf18614be9c7e8f40f306176edd20a718a881e3c1e4fc0c4a5"
+    },
+    "github-source-jobs.json": {
+      "bytes": 2721,
+      "sha256": "d0c2ff60cb6e8b413197aa5317bf5c491446f4345f8870293eaf44a4733e6325"
+    },
+    "github-source-run.json": {
+      "bytes": 358,
+      "sha256": "fe064625ca29ad78da85d817d4572bcf9c0af59b823ce63b059f765c4ca8af5f"
+    },
+    "github-source-runs.json": {
+      "bytes": 188,
+      "sha256": "aa5cf73bb05f4b456bb69a512d3ba45625864c3cc4d2de25e2a40865e7c88665"
+    },
+    "github-source-watch.log": {
+      "bytes": 73,
+      "sha256": "e8d954457bd393adc6231b19ec329c10c1774b3995bde455ba6367aebef8754d"
+    },
+    "github-source-zip.json": {
+      "bytes": 206,
+      "sha256": "02d3722330fb175d13c67c03af9d8a1fdd8d0fa6ef06e22266642a04882c2570"
+    },
     "gitleaks-final-snapshot.json": {
       "bytes": 3,
       "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
@@ -1026,6 +1301,14 @@
     "gitleaks-snapshot.log": {
       "bytes": 83,
       "sha256": "b3000904c1c871e08f4c27664f5ff2b899bbd8f758316e80db099cd9669aeaed"
+    },
+    "gitleaks-staged.json": {
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "gitleaks-staged.log": {
+      "bytes": 116,
+      "sha256": "fb04c52c91e7be94e5ea8a55bb8ea974066d10c1a4d627c51237c0d659893b88"
     },
     "initial-head.txt": {
       "bytes": 40,
@@ -1059,6 +1342,18 @@
       "bytes": 275,
       "sha256": "73e87eeedb7924a602375c8bb2b20aa9e67ea3c9d0c26ebd32b9abcd6f92d625"
     },
+    "push-source-dry-run.log": {
+      "bytes": 77,
+      "sha256": "31ad183516eb06e4fad98ca1a49ba43a389cc7a7e605a36fac004d3d415c60f6"
+    },
+    "push-source.log": {
+      "bytes": 77,
+      "sha256": "31ad183516eb06e4fad98ca1a49ba43a389cc7a7e605a36fac004d3d415c60f6"
+    },
+    "record_github.py": {
+      "bytes": 6509,
+      "sha256": "a06ebbd0e7558e8993dad0a977ec71bda6725e3a8fa44ee3e7921fb22e6d458a"
+    },
     "regression-export-after.log": {
       "bytes": 640,
       "sha256": "1e047b97336cbe0c28be0d5cac97d9833ce60ce4d1733447b4873d3312daa2e4"
@@ -1071,6 +1366,14 @@
       "bytes": 2167,
       "sha256": "d9b66d29e8020a245789a7ccbda0f2ae67717d68061b3fed55cdbfbe94ee6e41"
     },
+    "release-after-commit.log": {
+      "bytes": 892,
+      "sha256": "81a71a9af3eeda1a31800ef68ed26a4918033a81b703ecbcff20b8c607a7d908"
+    },
+    "release-staged.log": {
+      "bytes": 892,
+      "sha256": "81a71a9af3eeda1a31800ef68ed26a4918033a81b703ecbcff20b8c607a7d908"
+    },
     "release-update.log": {
       "bytes": 901,
       "sha256": "5ca4b516b44acf761fe5933600494a85fdc2d65682a199d48cca4a27cebd9091"
@@ -1079,9 +1382,17 @@
       "bytes": 892,
       "sha256": "81a71a9af3eeda1a31800ef68ed26a4918033a81b703ecbcff20b8c607a7d908"
     },
+    "remote-source-after.log": {
+      "bytes": 58,
+      "sha256": "fd920d7418bef9da420d4c36cfc4e75df298d3395a6ae6397539590e64ac1e06"
+    },
     "reviewed-diff.patch": {
       "bytes": 16071,
       "sha256": "1af95fe4bc76b88c8747c95ea868e605d812ca1bacfa2c6be7129f846ba2a3d6"
+    },
+    "reviewed-staged.patch": {
+      "bytes": 214072,
+      "sha256": "d1e9b48b51eda3d5958f3ec3ff093215d5a0b5a2ee47fd90b94eb0390766ff2c"
     },
     "security-summary.json": {
       "bytes": 68,
@@ -1098,6 +1409,14 @@
     "smoke.mjs": {
       "bytes": 7130,
       "sha256": "aadb4780eb604f0f3dfbfe69cc1c2305bfcde440f78ab1021ede39a7e50f6f07"
+    },
+    "source-commit.txt": {
+      "bytes": 42,
+      "sha256": "84b5912cc470a025c81437851dd32c94b9f7483d9271abcd84a44786a4e45467"
+    },
+    "staged-diff-check.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "structure-final.json": {
       "bytes": 2940,

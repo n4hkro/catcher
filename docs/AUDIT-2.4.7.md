@@ -90,7 +90,7 @@ Fixture-lər fake-indexeddb, local HTTP/WS server, disposable real MV3 Chromium 
 
 Bandit-in **B404/B603** siqnalları `scripts/audit_research.py:12,130`-dadır: subprocess import və fixed git/rg argument list; shell istifadə edilmir, research repo kodu işə salınmır. Trusted PATH/local checkout mühiti fərziyyədir. **B310** `scripts/search_github.py:68` üçün ilkin URL fixed HTTPS `api.github.com`, query URL-encoded və timeout 40s-dir; local success/invalid JSON/exception contract yoxlamaları keçdi. Standart TLS və urllib redirect trust qalır. Rule suppression əlavə olunmadı və exit 1 gizlədilmədi. Bu çağırış müqavilələri altında təsdiqlənmiş exploit göstərilmədi.
 
-Statik oxunuşda böyük CDP payload, hostile format parser CPU/RAM, source-map/deep capture metadata yaddaşı və native dialog axınlarının qalan riskləri qeyd edildi; reproduksiya edilməyən fərziyyələr ayrıca yeni bug elan edilmədi. TypeScript üçün tam taint scanner işə salınmadı; strict compiler/Oxlint, manual sink/auth baxışı və davranış testləri istifadə olundu. Konfiqurasiya rotation/server deployment bu lokal extension-a tətbiq edilmir. CI action major-versiya/Node runtime maintenance xəbərdarlığı yaranarsa uzaq run nəticəsində ayrıca qeyd olunur.
+Statik oxunuşda böyük CDP payload, hostile format parser CPU/RAM, source-map/deep capture metadata yaddaşı və native dialog axınlarının qalan riskləri qeyd edildi; reproduksiya edilməyən fərziyyələr ayrıca yeni bug elan edilmədi. TypeScript üçün tam taint scanner işə salınmadı; strict compiler/Oxlint, manual sink/auth baxışı və davranış testləri istifadə olundu. Konfiqurasiya rotation/server deployment bu lokal extension-a tətbiq edilmir. Uzaq CI-də action Node runtime maintenance warning-i var; aşağıdakı GitHub bölməsində qeydə alınıb.
 
 ## Performans, paket və geriyə uyğunluq
 
@@ -113,8 +113,32 @@ Rollback: işləyən sessiyanı dayandır, əvvəlki 2.4.6 unpacked paketini yü
 
 ## GitHub nəticəsi
 
-Preflight: `origin` = `https://github.com/n4hkro/catcher.git`, branch/default branch `main`, push permission true, archived false, protected false, branch rules boş; `git fetch origin` sonrası local/remote divergence 0/0. `upstream` push hədəfi deyil. Diff, secret scan, release və test sübutları yoxlandıqdan sonra normal dry-run/commit/push edilir. Bu pre-push nüsxəsi hələ push və yeni CI nəticəsini uğurlu elan etmir; remote SHA və GitHub Actions sübutu ayrıca qeyd commit-i ilə əlavə ediləcək.
+- Remote `https://github.com/n4hkro/catcher.git`, branch/default branch `main`; push permission true, archived false, protected false, branch rules boş. İki preflight fetch-də local/remote divergence 0/0 idi. `upstream` dəyişdirilmədi.
+- Source/release commit: [`ed38a81937e93540f2038230f4b61fc400191e76`](https://github.com/n4hkro/catcher/commit/ed38a81937e93540f2038230f4b61fc400191e76), mesajı `Preserve HAR cache metadata and WARC resource identity in 2.4.7`. Dəyişən 15 fayl aşağıda və verification JSON-da sadalanır.
+- `git push --dry-run origin main` və normal `git push origin main`: exit 0. `git ls-remote --heads origin main` və GitHub commit API eyni SHA-nı qaytardı. GitHub contents API-də release ZIP-in Git blob-u `b8a1d22f4e0d330815b70d0f7d48dccf11394d1e`, ölçüsü 170371 byte; lokal committed blob ilə eynidir.
+- GitHub Actions [Verify extension #47567856371](https://github.com/n4hkro/catcher/actions/runs/47567856371): **success**, `2026-12-05T20:51:42Z` → `2026-12-05T20:52:33Z`, push event, source commit SHA-sı dəqiq uyğun gəlir. Ubuntu runner (`ubuntu-latest`), Node **24.22.3**, npm **11.19.1**, Chromium **159.0.8154.6**.
+- CI-də `npm ci`, lint, typecheck, **64/64 unit**, dependency audit (**0 zəiflik**), browser install, **5/5 browser**, ZIP və artifact upload keçdi; fail/skip 0. `catcher-chrome` artifact-i mövcuddur; ID/digest/ölçü verification JSON-da saxlanır.
+- Bir maintenance warning var: checkout/setup-node/upload-artifact `@v4` Node 20 target edir və runner onları Node 24 ilə işlədir. Job uğurludur; action major upgrade bu düzəlişə daxil edilmədi və warning açıq saxlanır.
+- GitHub run/job/annotation/artifact JSON-ları və CI log hash-i lokal sübut qovluğunda və verification JSON-dadır. Bu post-push sübut ayrıca sənədləşmə commit-i ilə göndərilir; onun son remote SHA-sı və CI nəticəsi terminalda ayrıca təsdiqlənir. Commit öz SHA-sını daxilində saxlamağa cəhd etmir.
+
+Source commit-də dəyişən fayllar:
+
+- `README.md`
+- `dist/catcher-2.4.7-chrome.zip`
+- `docs/AUDIT-2.4.7.md`
+- `docs/AUDIT-INVENTORY-2.4.7.md`
+- `docs/RESEARCH-AND-CAPTURE.md`
+- `docs/verification-2.4.7.json`
+- `docs/verification.json`
+- `package-lock.json`
+- `package.json`
+- `src/core/protocol.ts`
+- `src/export/har.ts`
+- `src/export/warc.ts`
+- `tests/export-safety.test.ts`
+- `tests/har.test.ts`
+- `tests/warc.test.ts`
 
 ## Son yoxlama
 
-Başlanğıc qorundu; bütün fayllar inventarlaşdırıldı; mənbə/konfiqurasiya oxundu; iki təsdiqlənmiş ixrac bug-u red/green testlə düzəldildi; lint/type/unit/browser/audit/build və uyğun performans yoxlamaları işlədi. Scanner xəbərdarlıqları və sınanmayan sahələr gizlədilmədi. GitHub push və CI nəticəsi yuxarıdakı bölmədə yalnız faktiki təsdiqdən sonra tamamlanır.
+Başlanğıc qorundu; bütün fayllar inventarlaşdırıldı; mənbə/konfiqurasiya oxundu; iki təsdiqlənmiş ixrac bug-u red/green testlə düzəldildi; lint/type/unit/browser/audit/build və uyğun performans yoxlamaları işlədi. Scanner xəbərdarlıqları və sınanmayan sahələr gizlədilmədi. Source/release push-u, GitHub commit/blob SHA-sı və uğurlu CI yuxarıdakı bölmədə faktiki sübutla təsdiqlənib. Son sənədləşmə commit-i üçün remote yoxlaması ayrıca icra edilir.
