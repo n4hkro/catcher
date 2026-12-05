@@ -69,7 +69,7 @@ async function verify() {
 
   // Hash the raw bytes of code, tests and build inputs. Exclude reports and
   // generated artifacts so updating release evidence cannot change its hash.
-  const sourceFiles = ["package.json", "package-lock.json", "tsconfig.json", "wxt.config.ts"];
+  const sourceFiles = ["package.json", "package-lock.json", "tsconfig.json", "wxt.config.ts", ".oxlintrc.json"];
   for (const directory of ["src", "cli", "public", "scripts", "tests", ".github"])
     sourceFiles.push(...(await files(directory)).filter((name) => !name.split("/").includes("__pycache__") && !name.endsWith(".pyc")));
   const sources: Record<string, string> = {};
@@ -84,7 +84,7 @@ async function verify() {
     packageAndLockVersionsMatch: "passed",
     noPermanentHostPermissionsOrContentScripts: "passed",
     releaseSourceFingerprintSha256: fingerprint,
-    releaseSourceFingerprintScope: "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT config files; excludes reports, __pycache__, .pyc and generated build/test artifacts.",
+    releaseSourceFingerprintScope: "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts.",
   };
   const reports = ["docs/verification.json", "docs/verification-" + VERSION + ".json"];
   for (const file of reports) {

@@ -84,6 +84,9 @@ test("MV3 preserves inherited frame DOM/MHTML and reports opaque and foreign fra
   }, session);
   await snapshot();
   const initial = await read();
+  const inventoryNodes = initial.rows.flatMap((r) => r.event.kind === "dom" && r.event.mode === "snapshot" ? r.event.nodes : []);
+  for (const sentinel of ["inherited-blank-fixture", "inherited-srcdoc-fixture", "inherited-nested-fixture", "inherited-blob-fixture"])
+    assert(inventoryNodes.some((n) => n.text === sentinel), "Typed inventory missing initial inherited DOM: " + sentinel);
   const mhtml = initial.rows.filter((r) => r.event.kind === "asset" && r.event.purpose === "mhtml");
   assert(mhtml.length > 0, JSON.stringify(initial.rows.filter((r) => r.event.kind === "diagnostic")));
   const dom = initial.rows.filter((r) => r.event.kind === "asset" && r.event.purpose === "dom")

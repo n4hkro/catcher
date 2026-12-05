@@ -310,7 +310,9 @@ async function deepEntry(
   return entry;
 }
 
-async function* unsortedEntries(s: Session): AsyncGenerator<HarEntry> {
+type PendingEntry = { started: number; read: () => Promise<HarEntry> };
+
+async function* unsortedEntries(s: Session): AsyncGenerator<PendingEntry> {
   const extraHeaders = await extraHeaderIndex(s);
   const groups = new Map<string, NetworkRow[]>();
   const deep: HttpExchange[] = [],
@@ -364,7 +366,7 @@ async function* unsortedEntries(s: Session): AsyncGenerator<HarEntry> {
     const messages = (streamsByRequest.get(e.requestId) ?? []).filter(
       (row) => row.event.action === "message",
     );
-    yield await deepEntry(s, withExtraHeaders(e, extraHeaders), messages);
+    yield { started: e.started, read: () => deepEntry(s, withExtraHeaders(e, extraHeaders), messages) };
   }
   entries.sort(
     (a, b) => Date.parse(a.startedDateTime) - Date.parse(b.startedDateTime),
@@ -386,84 +388,92 @@ async function* unsortedEntries(s: Session): AsyncGenerator<HarEntry> {
       deepTimeOffsets.set(key, next + 1);
       continue;
     }
-    yield entry;
+    yield { started: at, read: async () => entry };
   }
   for (const [id, rows] of streamsByRequest) {
     if (rows[0]?.event.transport !== "websocket") continue;
     const first = rows[0]!;
-    const messages = [];
-    for (const row of rows.filter((r) => r.event.action === "message")) {
-      const body = await artifactBody(
-        s.id,
-        row.event.body,
-        row.event.opcode === 1 ? "text/plain" : "application/octet-stream",
-        row.event.opcode === 1 ? "utf8" : "binary",
-      );
-      messages.push({
-        type: row.event.direction === "sent" ? "send" : "receive",
-        time: row.at / 1000,
-        opcode: row.event.opcode,
-        data: body?.text ?? "",
-        _encoding: body?.encoding,
-        _complete: row.event.complete,
-      });
-    }
     yield {
-      startedDateTime: new Date(first.at).toISOString(),
-      time: Math.max(0, rows.at(-1)!.at - first.at),
-      request: {
-        method: "GET",
-        url: first.event.rawUrl,
-        httpVersion: "unknown",
-        headers: [],
-        queryString: [],
-        cookies: [],
-        headersSize: -1,
-        bodySize: -1,
+      started: first.at,
+      read: async () => {
+        const messages = [];
+        for (const row of rows.filter((r) => r.event.action === "message")) {
+          const body = await artifactBody(
+            s.id,
+            row.event.body,
+            row.event.opcode === 1 ? "text/plain" : "application/octet-stream",
+            row.event.opcode === 1 ? "utf8" : "binary",
+          );
+          messages.push({
+            type: row.event.direction === "sent" ? "send" : "receive",
+            time: row.at / 1000,
+            opcode: row.event.opcode,
+            data: body?.text ?? "",
+            _encoding: body?.encoding,
+            _complete: row.event.complete,
+          });
+        }
+        return {
+          startedDateTime: new Date(first.at).toISOString(),
+          time: Math.max(0, rows.at(-1)!.at - first.at),
+          request: {
+            method: "GET",
+            url: first.event.rawUrl,
+            httpVersion: "unknown",
+            headers: [],
+            queryString: [],
+            cookies: [],
+            headersSize: -1,
+            bodySize: -1,
+          },
+          response: {
+            status: 0,
+            statusText: "",
+            httpVersion: "unknown",
+            headers: [],
+            cookies: [],
+            content: { size: 0, mimeType: "" },
+            redirectURL: "",
+            headersSize: -1,
+            bodySize: -1,
+          },
+          cache: {},
+          timings: {
+            blocked: -1,
+            dns: -1,
+            connect: -1,
+            send: -1,
+            wait: -1,
+            receive: -1,
+            ssl: -1,
+          },
+          comment:
+            "WebSocket messages observed through CDP. The handshake is not reconstructed.",
+          _rawCapture: {
+            source: "debugger",
+            requestId: id,
+            resourceType: "WebSocket",
+            frame: -1,
+            document: "",
+            phases: ["stream"],
+            error: "",
+          },
+          _webSocketMessages: messages,
+        };
       },
-      response: {
-        status: 0,
-        statusText: "",
-        httpVersion: "unknown",
-        headers: [],
-        cookies: [],
-        content: { size: 0, mimeType: "" },
-        redirectURL: "",
-        headersSize: -1,
-        bodySize: -1,
-      },
-      cache: {},
-      timings: {
-        blocked: -1,
-        dns: -1,
-        connect: -1,
-        send: -1,
-        wait: -1,
-        receive: -1,
-        ssl: -1,
-      },
-      comment:
-        "WebSocket messages observed through CDP. The handshake is not reconstructed.",
-      _rawCapture: {
-        source: "debugger",
-        requestId: id,
-        resourceType: "WebSocket",
-        frame: -1,
-        document: "",
-        phases: ["stream"],
-        error: "",
-      },
-      _webSocketMessages: messages,
     };
   }
 }
 
 /** Order every capture source together before serializing HAR's entry array. */
 async function* entries(s: Session): AsyncGenerator<HarEntry> {
-  const pending: HarEntry[] = [];
+  const pending: PendingEntry[] = [];
   for await (const entry of unsortedEntries(s)) pending.push(entry);
-  pending.sort((a, b) => Date.parse(a.startedDateTime) - Date.parse(b.startedDateTime));
-  yield* pending;
+  // Sort metadata before reading payloads. Repeated requests may reference one
+  // stored body thousands of times; retaining every expanded entry defeats
+  // stream backpressure and the content-addressed asset budget.
+  pending.sort((a, b) => a.started - b.started);
+  for (const entry of pending) yield await entry.read();
 }
 
 export async function har(s: Session) {

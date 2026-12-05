@@ -42,11 +42,11 @@ export async function artifactBody(
           )?.[1] ?? "utf-8");
     try {
       return {
-        text: new TextDecoder(charset).decode(bytes),
+        text: new TextDecoder(charset, { fatal: true, ignoreBOM: true }).decode(bytes),
         size: bytes.length,
       };
     } catch {
-      /* unknown encoding: export the bytes as base64 */
+      /* Unknown or invalid text encoding: preserve the bytes as base64. */
     }
   }
   let binary = "";

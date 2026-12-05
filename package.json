@@ -1,6 +1,6 @@
 {
   "name": "catcher",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,10 +9,12 @@
   "scripts": {
     "dev": "wxt",
     "prepare": "wxt prepare",
+    "lint": "oxlint --deny-warnings src cli scripts tests wxt.config.ts",
     "typecheck": "wxt prepare && tsc --noEmit",
     "build": "wxt build",
     "zip": "wxt zip",
     "verify:release": "tsx scripts/verify_release.ts",
+    "bench:export": "node --expose-gc --import tsx scripts/benchmark_export.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:collector": "npm run build && tsx --test tests/browser/collector.test.ts",
     "test:browser": "npm run build && tsx --test --test-concurrency=1 tests/browser/*.test.ts",
@@ -61,6 +63,7 @@
     "@types/papaparse": "5.5.2",
     "devtools-protocol": "0.0.1758431",
     "fake-indexeddb": "6.2.8",
+    "oxlint": "1.96.0",
     "playwright-core": "1.65.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2",

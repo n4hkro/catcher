@@ -201,3 +201,22 @@ test("legacy form-file reader writes complete documents and flags missing chunks
   assert.equal(await readFile(path.join(temp, index[0].file), "utf8"), "Hi");
   assert.equal(index[1].complete, false);
 });
+
+test("CSS analysis retains quoted family names and commas inside font names", async () => {
+  const result = await inspect(Buffer.from(
+    'body{font-family:"Fira Sans",\'Font, With Comma\',sans-serif}h1{font:italic 16px "Quoted Font",serif}',
+  ), "css") as { fontFamilies: string[] };
+  assert.deepEqual(result.fontFamilies, ["Fira Sans", "Font, With Comma", "sans-serif", "Quoted Font", "serif"]);
+});
+
+test("offline source map analysis accepts indexed maps with embedded sections", async () => {
+  const result = await inspect(Buffer.from(JSON.stringify({ version: 3, sections: [
+    { offset: { line: 0, column: 0 }, map: { version: 3, sources: ["one.ts"],
+      sourcesContent: ["const one = 1"], names: [], mappings: "AAAA" } },
+    { offset: { line: 1, column: 0 }, map: { version: 3, sources: ["two.ts"],
+      sourcesContent: [null], names: [], mappings: "AAAA" } },
+  ] })), "map") as { sources: string[]; embedded: boolean[]; mappedLines: number };
+  assert.deepEqual(result.sources, ["one.ts", "two.ts"]);
+  assert.deepEqual(result.embedded, [true, false]);
+  assert.equal(result.mappedLines, 2);
+});

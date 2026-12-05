@@ -1,126 +1,252 @@
 {
-  "version": "2.4.1",
-  "date": "2026-12-04",
+  "version": "2.4.2",
+  "date": "2026-12-05",
   "timezone": "Asia/Baku",
+  "verifiedAt": "2026-12-05T11:34:32.739532+00:00",
+  "audit": {
+    "baseCommit": "8f8a40b2d78ff2df9834bf3cbe0c663484f75563",
+    "branch": "main",
+    "remote": "https://github.com/n4hkro/catcher.git",
+    "initialWorkingTree": "clean",
+    "initialTrackedFiles": 86,
+    "report": "docs/AUDIT-2026-12-05.md",
+    "inventory": "docs/AUDIT-INVENTORY-2026-12-05.md"
+  },
+  "environment": {
+    "os": "Windows 11 / NT 10.0.26300",
+    "powershell": "7.7.0",
+    "node": "26.13.1",
+    "npm": "11.20.0",
+    "python": "3.15.2",
+    "chromium": "159.0.8154.6",
+    "wxt": "0.21.5"
+  },
   "checks": {
-    "typecheck": "passed",
-    "unitFormatStorage": {
-      "passed": 36,
-      "failed": 0,
-      "durationMs": 10886.6105
+    "cleanNpmCi": "passed",
+    "lint": {
+      "status": "passed",
+      "tool": "Oxlint 1.96.0",
+      "warnings": 0,
+      "errors": 0
     },
-    "chromium": {
+    "typecheck": "passed",
+    "unusedTypescript": "passed",
+    "unitTests": {
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": 38374.7203
+    },
+    "chromiumTests": {
       "passed": 5,
       "failed": 0,
+      "skipped": 0,
+      "durationMs": 253991.5072,
       "version": "159.0.8154.6",
       "headless": true,
       "serial": true,
-      "includesBrowserZipDownloadAndReadback": true,
-      "deepFixture": {
-        "httpExchanges": 15,
-        "uniqueArtifacts": 168,
-        "cacheEntries": 105,
-        "verifies": [
-          "Original OPFS/IndexedDB/CacheStorage/renderer/network/stream/source-map/WASM behavior",
-          "Dedicated worker runtime state and exact bytes of immediately revoked worker Blob",
-          "API body versions, partial stream HAR and WARC-Truncated payload bytes"
-        ],
-        "observedExpectedCoverageGaps": {
+      "verifiesInheritedTypedDomInInventoryAndDeepModes": true,
+      "verifiesOpaqueAndForeignContentExclusions": true,
+      "includesBrowserZipDownloadAndHarWarcReadback": true,
+      "observedCoverageGaps": {
+        "deep": {
+          "cdp-DOMStorage-enable-unavailable": 1,
           "opfs-partial": 4,
           "cdp-frame-origin-unavailable": 1,
+          "mhtml-frame-origin-unavailable": 1,
           "cdp-request-unfinished": 2,
-          "cdp-extra-headers-unavailable": 1,
-          "mhtml-frame-origin-unavailable": 1
-        }
-      },
-      "runtimeFixture": {
-        "runtimeSnapshots": 3,
-        "verifies": [
-          "Application globals and global lexical roots, BigInt/Map/Set, cycles and aliases",
-          "Getter/toJSON/proxy counters remain zero",
-          "Window/button/closed-shadow callback sources and script/node locations",
-          "Excluded-origin runtime/listener sentinels absent",
-          "Immediately revoked non-DOM Blob bytes, restored native URL descriptor",
-          "Real software WebGL shader source and ZIP shader file",
-          "Cookie and multiple Set-Cookie values on correct redirect hops",
-          "HTTP 304 wire validation separated from cached 200 representation; both WARC bodies have content-type and exact cached bytes"
-        ],
-        "observedExpectedCoverageGaps": {
-          "cdp-frame-origin-unavailable": 2,
-          "runtime-state-partial": 3,
-          "mhtml-frame-origin-unavailable": 3
+          "cdp-extra-headers-unavailable": 1
         },
-        "realWebGPUHardwareTested": false
-      },
-      "inheritedFrameFixture": {
-        "passed": 1,
-        "failed": 0,
-        "inheritedMhtmlSnapshots": 2,
-        "excludedFrameDiagnostics": 2,
-        "verifies": [
-          "Inherited about:blank, about:srcdoc, nested blank and blob frame DOM/MHTML content",
-          "Sandbox opaque and foreign OOPIF exclusions and frame URL/securityOrigin diagnostics",
-          "MHTML suppression when excluded frames are present",
-          "Opaque HTTP frame messages rejected using browser sender.origin; excluded frame text absent from all inventory records"
-        ],
-        "observedExpectedCoverageGaps": {
+        "frames": {
+          "cdp-DOMStorage-enable-unavailable": 1,
+          "worker-metadata-unavailable": 3,
           "cdp-frame-origin-unavailable": 2,
           "mhtml-frame-origin-unavailable": 4,
           "cdp-request-unfinished": 1
+        },
+        "runtime": {
+          "cdp-DOMStorage-enable-unavailable": 1,
+          "cdp-frame-origin-unavailable": 2,
+          "mhtml-frame-origin-unavailable": 3,
+          "runtime-state-partial": 3
         }
+      }
+    },
+    "npmAudit": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "pythonCompilation": "passed",
+    "research": {
+      "repositories": 108,
+      "primaryModules": 273,
+      "contextModules": 2367,
+      "fileInventory": 108981,
+      "regeneratedMatches": true,
+      "sourceHashesVerified": 2640
+    },
+    "secretHistory": {
+      "tool": "Gitleaks 8.30.1",
+      "commits": 12,
+      "leaks": 0,
+      "redacted": true
+    },
+    "performance": {
+      "environment": {
+        "node": "v26.13.1",
+        "platform": "win32",
+        "indexedDB": "fake-indexeddb"
       },
-      "durationMs": 35157.0569
+      "requests": 128,
+      "uniqueStoredBodyBytes": 1048576,
+      "exportedBytes": 134341606,
+      "entries": 128,
+      "milliseconds": 1452.9323000000002,
+      "mebibytesPerSecond": 88.17901513165326,
+      "heapBeforeBytes": 10378040,
+      "heapPeakBytes": 46871040,
+      "heapAfterGcBytes": 10805336,
+      "rssBeforeBytes": 79273984,
+      "rssPeakBytes": 179417088,
+      "garbageCollectionExposed": true,
+      "limitation": "Node synthetic export with payload/ordering checks; not browser peak memory, disk throughput or a max-quota stress test."
+    },
+    "regressions": {
+      "harLazyBodiesAndCancellation": true,
+      "invalidTextByteRoundtrip": true,
+      "quotedAndShorthandCssFontFamilies": true,
+      "indexedSourceMaps": true,
+      "inheritedInitialTypedDomIncludingBlobDocuments": true
     },
     "zipCrcAndManifest": "passed",
     "zipMatchesBuiltFiles": "passed",
-    "researchRowsUniqueAndComplete": "passed",
-    "researchSourceHashesMatchCheckouts": 2640,
-    "researchSourceLinksMatchCommits": "passed",
-    "gitDiffWhitespace": "passed",
-    "releaseSourceFingerprintSha256": "fb95d90a1394496dae38544eead83509bcdaf7167ef817552d650e76d883cff8",
-    "npmAudit": {
-      "vulnerabilities": 0
-    },
-    "auditRegressions": {
-      "rejectsOpaqueContentScriptOrigins": true,
-      "excludedFrameContentAbsentFromInventoryRecords": true,
-      "strictOfficeArchiveMetadataTypesAndEntryCountBoundaries": true,
-      "harOneToOneDeduplication": true,
-      "deepCaptureOptInByDefault": true
-    },
     "packageAndLockVersionsMatch": "passed",
     "noPermanentHostPermissionsOrContentScripts": "passed",
-    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
-  },
-  "research": {
-    "repositories": 108,
-    "previousRepositories": 97,
-    "newRepositories": 11,
-    "primarySourceFiles": 273,
-    "automatedImportContextFiles": 2367,
-    "repositoryFilesInventoried": 108981,
-    "newGithubQueries": 18,
-    "newGithubCandidates": 370,
-    "newZeroStarCandidates": 291,
-    "allGithubQueries": 36,
-    "allGithubCandidates": 617,
-    "allZeroStarCandidates": 454,
-    "scope": "Selected-module architecture assessment plus static import/package/test inventory for every checkout. Up to three import hops and 128 context modules per repository. Search capped at 40 results/query; neither exhaustive GitHub coverage nor line-by-line/history/transitive audit. External repository code and test suites were not executed."
+    "releaseSourceFingerprintSha256": "53d53e2ed8ec3974ed3169f33185722c2b9213f63b6dfc3b8b8130f9e420f236",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts.",
+    "trackedArtifactValidation": {
+      "zipArchives": 7,
+      "crc": "passed",
+      "dependencyRecordsWithIntegrityAndRegistry": 450,
+      "brokenLocalLinks": 0
+    },
+    "cliEntrypoints": {
+      "analyze": "passed",
+      "assets": "passed",
+      "extract": "passed"
+    },
+    "secretStagedFilesAndArchives": {
+      "tool": "Gitleaks 8.30.1",
+      "leaks": 0,
+      "archiveDepth": 1,
+      "redacted": true
+    }
   },
   "extension": {
-    "file": "dist/catcher-2.4.1-chrome.zip",
-    "bytes": 168795,
+    "file": "dist/catcher-2.4.2-chrome.zip",
+    "bytes": 170212,
     "files": 11,
-    "sha256": "30f25d4c5d831898a9391b6fda53c72b0010aada67084263c2bcc480a7c4f1dc"
+    "sha256": "aba6a476824d755d33f0c8d49b314e7950fea6f28207a57cb38e15d27bb5284c"
   },
-  "materialTradeoffs": [
-    "Runtime graphs omit accessors, proxies, binary views, closure/module environments and values outside time/size limits; markers expose gaps. Real WebGPU hardware was not tested; WGSL is unit-tested with a fake GPUDevice.",
-    "Worker native hooks install after debugger resume to avoid Chromium 159 renderer crash; earliest worker Blob/shader creations may be missed.",
-    "Native observers temporarily wrap object URL and shader creation APIs in deep mode; stop restores owned descriptors and drains reads, debugger loss leaves a lease of up to 30 seconds.",
-    "CDP descriptor/listener responses lack server-side pagination, so post-read bounds cannot prevent every large protocol allocation.",
-    "Additional frame-origin/resource diagnostics changes in the shared working tree were preserved and included in the final typecheck, unit and browser suite. Inherited frame authorization also passed a dedicated unpacked MV3 browser fixture.",
-    "Existing renderer-buffer, quota, OPFS, media and server-side coverage limitations remain documented in coverage.json and RESEARCH-2.4.md.",
-    "Content-script messages require an allowed sender.origin matching the document URL origin; opaque and missing origins are rejected. Final package/report consistency is checked by npm run verify:release."
+  "commands": [
+    {
+      "command": "npm ci",
+      "result": "passed",
+      "artifact": "clean-install.log"
+    },
+    {
+      "command": "npm run lint",
+      "result": "passed",
+      "artifact": "final-lint.log"
+    },
+    {
+      "command": "npm run typecheck",
+      "result": "passed",
+      "artifact": "final-typecheck.log"
+    },
+    {
+      "command": "npx tsc --noEmit --noUnusedLocals --noUnusedParameters",
+      "result": "passed",
+      "artifact": "unused-static.log"
+    },
+    {
+      "command": "npm test",
+      "result": "42 passed",
+      "artifact": "final-unit.log"
+    },
+    {
+      "command": "npm run test:browser",
+      "result": "5 passed",
+      "artifact": "final-browser.log"
+    },
+    {
+      "command": "npm audit --json",
+      "result": "0 vulnerabilities",
+      "artifact": "final-dependencies.json"
+    },
+    {
+      "command": "npm run bench:export",
+      "result": "128 validated entries",
+      "artifact": "performance.log"
+    },
+    {
+      "command": "python -m py_compile scripts/audit_research.py scripts/search_github.py",
+      "result": "passed"
+    },
+    {
+      "command": "python scripts/audit_research.py C:\\Users\\Acer\\Desktop\\catcher-research-repos .git/audit-2026-12-05/research",
+      "result": "108 repositories inventoried",
+      "artifact": "research-validation.log"
+    },
+    {
+      "command": "gitleaks git --redact=100 --no-banner --report-format json --report-path .git/audit-2026-12-05/gitleaks-history.json .",
+      "result": "12 commits, 0 leaks",
+      "artifact": "gitleaks-history.log"
+    },
+    {
+      "command": "npm run zip",
+      "result": "passed",
+      "artifact": "final-package.log"
+    },
+    {
+      "command": "python .git/audit-2026-12-05/validate_repository.py",
+      "result": "passed",
+      "artifact": "repository-validation.log"
+    },
+    {
+      "command": "python .git/audit-2026-12-05/cli_smoke.py",
+      "result": "3 entrypoints passed",
+      "artifact": "cli-smoke.log"
+    },
+    {
+      "command": "npm run verify:release -- --update",
+      "result": "passed",
+      "artifact": "final-release-update.log"
+    },
+    {
+      "command": "npm run verify:release",
+      "result": "passed",
+      "artifact": "final-release.log"
+    },
+    {
+      "command": "gitleaks dir --redact=100 --no-banner --max-archive-depth=1 --report-format json --report-path .git/audit-2026-12-05/gitleaks-staged.json .git/audit-2026-12-05/staged-scan",
+      "result": "0 leaks",
+      "artifact": "gitleaks-staged.log"
+    }
   ],
-  "verifiedAt": "2026-12-04T03:22:32+00:00"
+  "artifactRoot": ".git/audit-2026-12-05 (local, excluded from Git)",
+  "limitations": [
+    "Only Chromium 159 on Windows tested; Chrome 125, other browsers/OS, user profiles, screen readers and real WebGPU hardware not tested.",
+    "Synthetic export benchmark uses Node/fake-indexeddb and a discard sink, not browser/disk throughput or a max-quota stress test.",
+    "HAR metadata remains proportional to record count; convenience har(), individual socket entries and file-picker fallback can retain large payloads.",
+    "CDP responses can allocate before client bounds. Navigation/storage snapshots are not atomic. Coverage diagnostics identify exclusions and partial results.",
+    "Research JSON is generated metadata; external code/test suites were not executed. Live discovery was not rerun.",
+    "No formatter script or separate Semgrep/CodeQL taint scan; Oxlint, TypeScript, manual boundary review, npm audit and Gitleaks were used.",
+    "Source fingerprint is raw-byte based and changes with checkout line endings; the ZIP hash is separate.",
+    "Release verifier checks artifact/source consistency; it does not run or mark test suites passed."
+  ]
 }

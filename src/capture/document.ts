@@ -493,7 +493,9 @@ export function observeDocument(emit: (e: Evidence) => void) {
   function snapshot() {
     if (stopped || !document.documentElement) return;
     const group = identifier(),
-      page = endpoint(location.href);
+      // Inherited about: and blob: documents have an HTTP security origin.
+      // The background verifies the browser-reported sender origin as well.
+      page = endpoint(location.href) ?? endpoint(globalThis.origin + "/");
     if (!page) return;
     emit({
       kind: "page",

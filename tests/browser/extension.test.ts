@@ -73,9 +73,12 @@ test(
     assert.deepEqual(await chromeErrors(), []);
     const target = await ctx.newPage();
     await target.goto(origin);
-    await target.evaluate(() => {
+    await target.evaluate(async () => {
       document.querySelector<HTMLIFrameElement>('iframe[name="blank"]')!
         .contentDocument!.body.textContent = "inventory-blank-sentinel";
+      const blob = document.createElement("iframe");
+      blob.src = URL.createObjectURL(new Blob(["<p>inventory-blob-sentinel</p>"], { type: "text/html" }));
+      await new Promise<void>((resolve) => { blob.onload = () => resolve(); document.body.append(blob); });
     });
     const other = await ctx.newPage();
     await other.goto(origin + "/other");
@@ -152,7 +155,7 @@ test(
             phase?: string;
             purpose?: string;
             hash?: string;
-            nodes?: Array<{ zone: string; attributes: { id?: string } }>;
+            nodes?: Array<{ zone: string; text?: string; attributes: { id?: string } }>;
             url?: { origin: string; path: string };
             mime?: string;
           };
@@ -186,6 +189,9 @@ test(
     };
     await snapshot();
     const result = await read();
+    for (const sentinel of ["inventory-blank-sentinel", "inventory-srcdoc-sentinel", "inventory-blob-sentinel"])
+      assert(result.rows.some((row) => row.event.kind === "dom" && row.event.mode === "snapshot" &&
+        row.event.nodes?.some((n) => n.text === sentinel)), "Inventory mode missing inherited DOM: " + sentinel);
     await target.evaluate(async () => {
       document.querySelectorAll("iframe").forEach((frame) => frame.remove());
       const frame = document.createElement("iframe");

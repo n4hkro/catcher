@@ -1,6 +1,6 @@
 # Catcher üçün GitHub inteqrasiya araşdırması
 
-Cari 2.4.1 tətbiqi və quraşdırma [capture sənədində](docs/RESEARCH-AND-CAPTURE.md), 108 repo üzrə mənbə və qərarlar [repo cədvəlində](docs/research-repositories.md), 18 yeni GitHub sorğusu və runtime/header/Blob/shader əlavələri [2.4 hesabatında](docs/RESEARCH-2.4.md) verilib. Əvvəlki [qiymətləndirmə](docs/research-decisions.md) və [2.3 hesabatı](docs/RESEARCH-2026-12-03.md) tarixçə kimi saxlanır. Aşağıdakı ilkin qiymətləndirmənin baza versiyası 1.8-dir.
+Cari 2.4.2 tətbiqi və quraşdırma [README-də](README.md), davranış [capture sənədində](docs/RESEARCH-AND-CAPTURE.md), 108 repo üzrə mənbə və qərarlar [repo cədvəlində](docs/research-repositories.md), 18 yeni GitHub sorğusu və runtime/header/Blob/shader əlavələri [2.4 hesabatında](docs/RESEARCH-2.4.md) verilib. Əvvəlki [qiymətləndirmə](docs/research-decisions.md) və [2.3 hesabatı](docs/RESEARCH-2026-12-03.md) tarixçə kimi saxlanır. Aşağıdakı ilkin qiymətləndirmənin baza versiyası 1.8-dir.
 
 **1 dekabr 2026 · Chrome Manifest V3 · catcher 1.8.0 · baza commit-i [9ac263c](https://github.com/orkhust/catcher/commit/9ac263c03dbba81f648a9d0c06595473b294983c)**
 

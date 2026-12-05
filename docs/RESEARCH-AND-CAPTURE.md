@@ -1,4 +1,6 @@
-# Catcher 2.4.1: 108 reponun qiymətləndirilməsi və dərin toplama
+# Catcher: 108 reponun qiymətləndirilməsi və dərin toplama
+
+Cari buraxılış 2.4.2-dir: [quraşdırma və build](../README.md), [5 dekabr auditi](AUDIT-2026-12-05.md). Aşağıdakı araşdırma nəticələri 2.4.1 tarixçəsidir.
 
 4 dekabr 2026 · Catcher 2.4.1. Mənbə: `catcher-research-repos` qovluğundakı əvvəlki 97 və yeni araşdırmadan əlavə edilən 11 checkout — birlikdə 108 repo. [Yeni GitHub araşdırması, seçimlər və tətbiqlər](RESEARCH-2.4.md). Əvvəlki qiymətləndirmə [bu sənəddə](research-decisions.md), bütün checkout-ların əsas modulları və fərdi qərarları [108 sətirlik cədvəldə](research-repositories.md), SHA-256 izləri və kod sübutları [inventarda](research-inventory.json) saxlanır.
 
@@ -111,4 +113,4 @@ Auditin təkrarı:
 python scripts/audit_research.py C:\Users\Acer\Desktop\catcher-research-repos docs
 ```
 
-Mövcud offline ExcelJS asılılığının `uuid` tranzitiv asılılığı üçün `npm audit` iki moderate qeyd qaytarır. Bu iş runtime parserlərini major versiyaya məcburi keçirmir; browser paketinə ExcelJS daxil edilmir. Yeni `devtools-protocol` asılılığı yalnız compile zamanı tiplər üçündür.
+Əvvəlki ExcelJS/`uuid` xəbərdarlığı `uuid@11.1.1` override-ı ilə düzəldilib; 5 dekabr 2026 yoxlamasında `npm audit` sıfır zəiflik bildirdi. ExcelJS browser paketinə daxil edilmir; `devtools-protocol` yalnız compile zamanı tiplər üçündür.

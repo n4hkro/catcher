@@ -119,10 +119,10 @@ export async function inspect(
     };
   }
   if (ext === "map") {
-    const { TraceMap, decodedMappings } = await import(
+    const { FlattenMap, decodedMappings } = await import(
       "@jridgewell/trace-mapping"
     );
-    const m = new TraceMap(text());
+    const m = new FlattenMap(text());
     return {
       sources: m.sources,
       embedded: m.sourcesContent?.map((s) => s !== null),
@@ -154,11 +154,22 @@ export async function inspect(
           ))
             if (colors.size < 10000) colors.add(match[0]!);
         }
-        if (/font(?:-family)?$/i.test(n.property))
-          for (const family of value.split(",")) {
-            const name = family.trim().replace(/^(["']).*\1$/, "");
+        if (["font", "font-family"].includes(n.property.toLowerCase())) {
+          const match = css.lexer.matchProperty(n.property, n.value);
+          let family: string[] = [];
+          const saveFamily = () => {
+            const name = family.join(" ");
             if (name && fonts.size < 1000) fonts.add(name);
-          }
+            family = [];
+          };
+          css.walk(n.value, (part) => {
+            if (part.type === "Operator" && part.value === ",") saveFamily();
+            else if ((part.type === "String" || part.type === "Identifier") &&
+              match.isProperty(part, "font-family"))
+              family.push(part.type === "String" ? part.value : css.ident.decode(part.name));
+          });
+          saveFamily();
+        }
       }
     });
     return {

@@ -107,25 +107,31 @@ function allowedFrame(
   const parent = byId.get(frame.parentFrameId ?? -1);
   return Boolean(parent && allowedFrame(parent, byId, origins, seen));
 }
+function browserFrames(s: Session) {
+  // webNavigation.getAllFrames omits existing blob: documents in Chromium.
+  // Probe the current isolated worlds and authorize their security origins.
+  return chrome.scripting.executeScript({
+    target: { tabId: s.tab, allFrames: true },
+    func: () => ({ url: location.href, origin: globalThis.origin }),
+  });
+}
 async function frames(s: Session, cmd: "begin" | "end" | "snapshot") {
-  const list =
-    (await chrome.webNavigation.getAllFrames({ tabId: s.tab })) ?? [];
-  const byId = new Map(list.map((f) => [f.frameId, f]));
+  const list = await browserFrames(s);
   await Promise.all(
     list
-      .filter((f) => allowedFrame(f, byId, s.origins))
+      .filter((f) => f.result && allowedSenderFrame(s, f.result.url, f.result.origin))
       .map(async (f) => {
         try {
           if (cmd === "begin")
             await chrome.scripting.executeScript({
-              target: { tabId: s.tab, frameIds: [f.frameId] },
+              target: { tabId: s.tab, documentIds: [f.documentId!] },
               files: ["content-scripts/capture.js"],
             });
           const r = await timed(
             chrome.tabs.sendMessage(
               s.tab,
               { command: cmd, session: s.id },
-              { frameId: f.frameId },
+              { documentId: f.documentId },
             ),
             8000,
           );
@@ -137,7 +143,10 @@ async function frames(s: Session, cmd: "begin" | "end" | "snapshot") {
   );
 }
 async function mhtmlFramesAllowed(s: Session, tabUrl: string) {
-  const list = (await chrome.webNavigation.getAllFrames({ tabId: s.tab })) ?? [];
+  const list: NavigatedFrame[] = (await chrome.webNavigation.getAllFrames({ tabId: s.tab })) ?? [];
+  for (const frame of await browserFrames(s))
+    if (frame.result && !list.some((f) => f.frameId === frame.frameId))
+      list.push({ frameId: frame.frameId, url: frame.result.url });
   const byId = new Map(list.map((f) => [f.frameId, f]));
   const report = async (frame: NavigatedFrame, detail: string) => {
     const at = Date.now();
