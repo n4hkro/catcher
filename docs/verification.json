@@ -10,7 +10,9 @@
     "initialWorkingTree": "clean",
     "initialTrackedFiles": 86,
     "report": "docs/AUDIT-2026-12-05.md",
-    "inventory": "docs/AUDIT-INVENTORY-2026-12-05.md"
+    "inventory": "docs/AUDIT-INVENTORY-2026-12-05.md",
+    "sourceCommit": "153a520c464ce9a5d2aa5bd71e6937322cf35273",
+    "currentTrackedFiles": 94
   },
   "environment": {
     "os": "Windows 11 / NT 10.0.26300",
@@ -240,7 +242,7 @@
   ],
   "artifactRoot": ".git/audit-2026-12-05 (local, excluded from Git)",
   "limitations": [
-    "Only Chromium 159 on Windows tested; Chrome 125, other browsers/OS, user profiles, screen readers and real WebGPU hardware not tested.",
+    "Only Chromium 159 on Windows and Ubuntu tested; Chrome 125, other browsers, user profiles, screen readers and real WebGPU hardware not tested.",
     "Synthetic export benchmark uses Node/fake-indexeddb and a discard sink, not browser/disk throughput or a max-quota stress test.",
     "HAR metadata remains proportional to record count; convenience har(), individual socket entries and file-picker fallback can retain large payloads.",
     "CDP responses can allocate before client bounds. Navigation/storage snapshots are not atomic. Coverage diagnostics identify exclusions and partial results.",
@@ -248,5 +250,29 @@
     "No formatter script or separate Semgrep/CodeQL taint scan; Oxlint, TypeScript, manual boundary review, npm audit and Gitleaks were used.",
     "Source fingerprint is raw-byte based and changes with checkout line endings; the ZIP hash is separate.",
     "Release verifier checks artifact/source consistency; it does not run or mark test suites passed."
-  ]
+  ],
+  "github": {
+    "remote": "https://github.com/n4hkro/catcher.git",
+    "branch": "main",
+    "sourceCommit": "153a520c464ce9a5d2aa5bd71e6937322cf35273",
+    "push": "passed",
+    "remoteShaMatches": true,
+    "githubApiVerified": true,
+    "ci": {
+      "url": "https://github.com/n4hkro/catcher/actions/runs/47515295509",
+      "conclusion": "success",
+      "os": "Ubuntu 26.04",
+      "node": "24.22.3",
+      "npm": "11.19.1",
+      "chromium": "159.0.8154.6",
+      "unitPassed": 42,
+      "unitDurationMs": 3466.587602,
+      "browserPassed": 5,
+      "browserDurationMs": 15533.037445,
+      "lint": "passed",
+      "typecheck": "passed",
+      "dependencyAudit": "passed",
+      "zipAndArtifactUpload": "passed"
+    }
+  }
 }
