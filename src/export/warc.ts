@@ -54,11 +54,6 @@ async function* archiveBytes(session: Session) {
     const responseBody = e.responseBody
       ? byHash.get(e.responseBody)
       : undefined;
-    // A wire 304 validates a cached 200 representation. The archived body
-    // needs effective representation headers as well as the validation headers.
-    const responseHeaders = e.wireStatus === 304 && e.status !== 304
-      ? [...row.event.responseHeaders.filter((h) => !e.responseHeaders.some((extra) => extra.name.toLowerCase() === h.name.toLowerCase())), ...e.responseHeaders]
-      : e.responseHeaders;
     const clean = (
       headers: Array<{ name: string; value: string }>,
       size: number,
@@ -120,7 +115,7 @@ async function* archiveBytes(session: Session) {
           warcVersion: WARC_1_1,
           statusline: `HTTP/1.1 ${e.status} ${e.statusText.replace(/[\r\n]/g, " ")}`,
           httpHeaders: clean(
-            responseHeaders,
+            e.responseHeaders,
             responseBody?.bytes ?? 0,
             true,
             e.responseBodyEncoding === "utf8",

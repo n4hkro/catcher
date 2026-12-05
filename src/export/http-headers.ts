@@ -21,11 +21,17 @@ export async function extraHeaderIndex(session: Session) {
 }
 export function withExtraHeaders(e: HttpExchange, index: Awaited<ReturnType<typeof extraHeaderIndex>>): ObservedExchange {
   const pair = index.get(e.requestId);
+  const response = pair?.response?.rawUrl === e.rawUrl ? pair.response : undefined;
   return { ...e,
     ...(pair?.request?.rawUrl === e.rawUrl ? { requestHeaders: pair.request.headers, requestHeadersSource: "extra-info" as const } : {}),
-    ...(pair?.response?.rawUrl === e.rawUrl ? {
-      responseHeaders: pair.response.headers, responseHeadersSource: "extra-info" as const,
-      ...(pair.response.status !== null ? { wireStatus: pair.response.status } : {}),
+    ...(response ? {
+      // A wire 304 updates the cached representation, not its whole header set.
+      // Retain absent fields (especially charset) and replace supplied names.
+      responseHeaders: response.status === 304 && e.status !== 304
+        ? [...e.responseHeaders.filter((h) => !response.headers.some((extra) => extra.name.toLowerCase() === h.name.toLowerCase())), ...response.headers]
+        : response.headers,
+      responseHeadersSource: "extra-info" as const,
+      ...(response.status !== null ? { wireStatus: response.status } : {}),
     } : {}),
   };
 }

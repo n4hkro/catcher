@@ -138,6 +138,10 @@ test("MV3 exports runtime cycles/lexicals/listeners, revoked Blob, real GLSL and
     e.request.url === origin + "/conditional" && e._rawCapture.wireStatus === 304);
   assert(validated, "HTTP 304 validation must retain its separate wire status");
   assert.equal(validated.response.status, 200);
+  assert.equal(validated.response.content.text, '{"conditional":"cached-representation"}');
+  assert(validated.response.headers.some((h: { name: string; value: string }) =>
+    h.name.toLowerCase() === "content-type" && h.value === "application/json"),
+    "HAR must retain the cached Content-Type omitted by the wire 304");
   const warcEntry = entries.find((e) => e.filename === "archive.warc"); assert(warcEntry && !warcEntry.directory);
   let cookieInWarc = false, conditionalBodies = 0;
   for await (const record of WARCParser.iterRecords([await warcEntry.getData(new Uint8ArrayWriter())])) {
