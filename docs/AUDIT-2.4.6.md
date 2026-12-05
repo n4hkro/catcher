@@ -102,8 +102,16 @@ Rollback artifact-ı `dist/catcher-2.4.5-chrome.zip`-dir; həmin versiyada BUG-0
 
 ## GitHub nəticəsi
 
-Preflight API `n4hkro/catcher`, default `main`, archived=false, push səlahiyyəti, protected=false və boş rules siyahısını təsdiqlədi. `git fetch origin`, `git ls-remote` və `HEAD...origin/main` müqayisəsi başlanğıc commit-də 0/0 fərq göstərdi. Diff, staged secret scan, paket və inventar yekun yoxlandıqdan sonra adi fast-forward `origin/main` push edilir. Faktiki commit/push/CI nəticəsi post-push sənədləşmə qeydi ilə əlavə olunacaq; bu pre-push mətn onları əvvəlcədən uğurlu elan etmir.
+Preflight API `n4hkro/catcher`, default `main`, archived=false, push səlahiyyəti, protected=false və boş rules siyahısını təsdiqlədi. `git fetch origin`, `git ls-remote` və `HEAD...origin/main` müqayisəsi başlanğıc commit-də 0/0 fərq göstərdi. Yekun diff və 13-fayllıq staged siyahı allowlist ilə tutuşduruldu; `git diff --cached --check` və redacted Gitleaks staged scan exit 0 verdi, 0 secret finding oldu.
+
+Mənbə/buraxılış commiti: `e5e68511286c0b8e5c0f70f69c2ee24224672da7` — `Preserve cached response headers in HAR and verify 2.4.6`. `git push --dry-run origin main` və `git push origin main` exit 0 verdi. `git ls-remote --heads origin main` və GitHub commit API eyni SHA-nı təsdiqlədi. `upstream`-ə push, force push, history rewrite və deployment edilmədi.
+
+GitHub Actions **Verify extension**, run **47564477937**, bu SHA üçün **success** ilə tamamlandı; tamamlanmış run-un yenilənmə vaxtı `2026-12-05T20:18:01Z` (UTC), `2026-12-06T00:18:01+04:00` (Asia/Baku). Ubuntu/Node 24 job-unda install, lint, type-check, **60/60 unit**, **0 dependency vulnerability**, **5/5 Chromium (0 skipped)**, ZIP build və artifact upload addımları keçdi; job 57 saniyə çəkdi. Run/job/step/annotation/artifact qeydləri və log hash-i verification JSON-larındadır. Actions artifact digest-i GitHub-un artifact qablaşdırmasına aiddir; lokal extension ZIP hash-i ilə eynilik iddiası verilmir.
+
+CI bir xəbərdarlıq verdi: `checkout@v4`, `setup-node@v4` və `upload-artifact@v4` Node 20 target edir və runner tərəfindən Node 24-də işlədir. Bu, uğursuz yoxlama deyil; gələcək CI maintenance riski kimi açıq saxlanır. Xam annotation verification JSON-dadır.
+
+Bu nəticələr ayrıca yalnız sənədləşmə commit-i ilə saxlanır; onun push-dan sonrakı uzaq SHA-sı da terminal nəticəsində yoxlanır. Əvvəlki on tarixi ZIP dəyişməyib; ilkin 11 untracked unpacked fayl yekunda başlanğıc SHA-256-larına uyğundur və commit-ə daxil deyil.
 
 ## Son yoxlama
 
-Başlanğıc vəziyyəti və ilkin hash-lər qeydə alındı; bütün source və riskli yollar oxundu; arxitektura/auth/data-loss baxışı tamamlandı. Təsdiqlənmiş BUG-016 red/green regression ilə düzəldildi. Təmiz install, lint, types, 60 unit və 5 browser testi keçdi. Dependency/secret yoxlamaları və Bandit triage tamamlandı; qalan risklər açıqdır. Release/inventar/diff/staged və GitHub nəticələri aşağıdakı yekun qeyddə təsdiqlənəcək.
+Başlanğıc vəziyyəti və ilkin hash-lər, bütün source/riskli yollar, arxitektura/auth/data-loss, təsdiqlənmiş bug-un red/green düzəlişi, təmiz install və 60/60 unit + 5/5 Chromium tamamlandı. Dependency və secret scan təmizdir; Bandit-in 3 xəbərdarlığı təhlil edildi və exit 1 açıq saxlandı. 110 inventar sətri, 66 yerli keçid (0 qırıq), 11 ZIP, cari build/release fingerprint, diff/staged allowlist və source push/CI uğuru təsdiqləndi. Native dialog/DevTools, minimum Chrome 125, tam WCAG, maximum-quota/soak və hostile-parser sərhədləri ayrıca məhdudiyyət kimi saxlanır.

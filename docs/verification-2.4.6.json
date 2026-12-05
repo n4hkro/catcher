@@ -1,7 +1,7 @@
 {
   "version": "2.4.6",
   "audit": "full-protocol-2026-12-05-to-06",
-  "recordedAt": "2026-12-05T20:13:20.015358+00:00",
+  "recordedAt": "2026-12-05T20:19:56.063367+00:00",
   "baseline": {
     "commit": "0989614f9fe1db9290cfa7964ce4500388465995",
     "branch": "main",
@@ -581,7 +581,8 @@
       "snapshotFindings": 0,
       "archiveDepth": 1,
       "redacted": true,
-      "finalSnapshotFindings": 0
+      "finalSnapshotFindings": 0,
+      "stagedFindings": 0
     },
     "bandit": {
       "version": "1.9.4",
@@ -935,7 +936,211 @@
       "protected": false
     },
     "rules": [],
-    "pushStatus": "Not yet executed when this pre-push record was prepared; post-push evidence will be added separately."
+    "pushStatus": "confirmed",
+    "sourceCommit": "e5e68511286c0b8e5c0f70f69c2ee24224672da7",
+    "sourceCommitSubject": "Preserve cached response headers in HAR and verify 2.4.6",
+    "dryRunExitCode": 0,
+    "pushExitCode": 0,
+    "remoteMainShaAfterSourcePush": "e5e68511286c0b8e5c0f70f69c2ee24224672da7",
+    "commitApi": {
+      "html_url": "https://github.com/n4hkro/catcher/commit/e5e68511286c0b8e5c0f70f69c2ee24224672da7",
+      "message": "Preserve cached response headers in HAR and verify 2.4.6",
+      "sha": "e5e68511286c0b8e5c0f70f69c2ee24224672da7"
+    },
+    "ci": {
+      "run": {
+        "conclusion": "success",
+        "created_at": "2026-12-05T20:17:01Z",
+        "head_sha": "e5e68511286c0b8e5c0f70f69c2ee24224672da7",
+        "html_url": "https://github.com/n4hkro/catcher/actions/runs/47564477937",
+        "id": 47564477937,
+        "path": ".github/workflows/verify.yml",
+        "run_attempt": 1,
+        "run_started_at": "2026-12-05T20:17:01Z",
+        "status": "completed",
+        "updated_at": "2026-12-05T20:18:01Z"
+      },
+      "jobs": {
+        "jobs": [
+          {
+            "check_run_url": "https://api.github.com/repos/n4hkro/catcher/check-runs/145813005091",
+            "completed_at": "2026-12-05T20:18:00Z",
+            "conclusion": "success",
+            "id": 145813005091,
+            "labels": [
+              "ubuntu-latest"
+            ],
+            "name": "verify",
+            "runner_name": "GitHub Actions 1000000097",
+            "started_at": "2026-12-05T20:17:03Z",
+            "status": "completed",
+            "steps": [
+              {
+                "completed_at": "2026-12-05T20:17:04Z",
+                "conclusion": "success",
+                "name": "Set up job",
+                "number": 1,
+                "started_at": "2026-12-05T20:17:03Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:05Z",
+                "conclusion": "success",
+                "name": "Run actions/checkout@v4",
+                "number": 2,
+                "started_at": "2026-12-05T20:17:04Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:06Z",
+                "conclusion": "success",
+                "name": "Run actions/setup-node@v4",
+                "number": 3,
+                "started_at": "2026-12-05T20:17:05Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:12Z",
+                "conclusion": "success",
+                "name": "Run npm ci",
+                "number": 4,
+                "started_at": "2026-12-05T20:17:06Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:12Z",
+                "conclusion": "success",
+                "name": "Run npm run lint",
+                "number": 5,
+                "started_at": "2026-12-05T20:17:12Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:13Z",
+                "conclusion": "success",
+                "name": "Run npm run typecheck",
+                "number": 6,
+                "started_at": "2026-12-05T20:17:12Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:17Z",
+                "conclusion": "success",
+                "name": "Run npm test",
+                "number": 7,
+                "started_at": "2026-12-05T20:17:13Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:17Z",
+                "conclusion": "success",
+                "name": "Run npm audit --audit-level=high",
+                "number": 8,
+                "started_at": "2026-12-05T20:17:17Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:35Z",
+                "conclusion": "success",
+                "name": "Run npx playwright-core install --with-deps chromium",
+                "number": 9,
+                "started_at": "2026-12-05T20:17:17Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:54Z",
+                "conclusion": "success",
+                "name": "Run npm run test:browser",
+                "number": 10,
+                "started_at": "2026-12-05T20:17:35Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:55Z",
+                "conclusion": "success",
+                "name": "Run npm run zip",
+                "number": 11,
+                "started_at": "2026-12-05T20:17:54Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:56Z",
+                "conclusion": "success",
+                "name": "Run actions/upload-artifact@v4",
+                "number": 12,
+                "started_at": "2026-12-05T20:17:55Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:58Z",
+                "conclusion": "success",
+                "name": "Post Run actions/setup-node@v4",
+                "number": 23,
+                "started_at": "2026-12-05T20:17:56Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:59Z",
+                "conclusion": "success",
+                "name": "Post Run actions/checkout@v4",
+                "number": 24,
+                "started_at": "2026-12-05T20:17:58Z",
+                "status": "completed"
+              },
+              {
+                "completed_at": "2026-12-05T20:17:59Z",
+                "conclusion": "success",
+                "name": "Complete job",
+                "number": 25,
+                "started_at": "2026-12-05T20:17:59Z",
+                "status": "completed"
+              }
+            ]
+          }
+        ],
+        "total_count": 1
+      },
+      "annotations": [
+        {
+          "annotation_level": "warning",
+          "end_line": 2,
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/",
+          "path": ".github",
+          "start_line": 2,
+          "title": ""
+        }
+      ],
+      "artifacts": {
+        "artifacts": [
+          {
+            "created_at": "2026-12-05T20:17:56Z",
+            "digest": "sha256:35b0f0b8cf5401722acc00b1d7a4dfc1bf1ba27952a3c0fe596cad3610f8a76d",
+            "expired": false,
+            "id": 15951630704,
+            "name": "catcher-chrome",
+            "size_in_bytes": 169940
+          }
+        ],
+        "total_count": 1
+      },
+      "logSha256": "85bed4c4e5360992ae327d60e675513902e0ca896c8072a62f20af536b4b57c2",
+      "observedTests": {
+        "unit": {
+          "tests": 60,
+          "pass": 60,
+          "fail": 0,
+          "skipped": 0
+        },
+        "browser": {
+          "tests": 5,
+          "pass": 5,
+          "fail": 0,
+          "skipped": 0
+        },
+        "dependencyVulnerabilities": 0
+      }
+    },
+    "documentationEvidence": "Post-push evidence is committed separately; final documentation-commit remote SHA is verified in terminal results."
   },
   "limitations": [
     "Chromium 159 disposable profiles and synthetic fixtures; minimum Chrome 125, all OS/browser versions and real-user sites not tested.",
@@ -1149,6 +1354,70 @@
     "structure-final.log": {
       "bytes": 268,
       "sha256": "3823c6be42a98ee517220d2799bfeb251f145e5dea85f58c7c49d4de02683ad4"
+    },
+    "commit-source.log": {
+      "bytes": 323,
+      "sha256": "7cae70cfbacd88bef7dbb599547c0ffa9c8908ccc90f4102322d0eb75c7e91ce"
+    },
+    "github-source-annotations.json": {
+      "bytes": 400,
+      "sha256": "c59be9c18235e61af2db02214ed7464a47322837ef541bd9ca6a9fda22b90523"
+    },
+    "github-source-artifacts.json": {
+      "bytes": 234,
+      "sha256": "b33eeab40dbbe4f1d1970c877f90f6e9fec447a61310a8c2e35e8ccf79ed9a8a"
+    },
+    "github-source-ci.log": {
+      "bytes": 90480,
+      "sha256": "85bed4c4e5360992ae327d60e675513902e0ca896c8072a62f20af536b4b57c2"
+    },
+    "github-source-commit.json": {
+      "bytes": 216,
+      "sha256": "c00b72d2eeffd5f8b4db9768a261f343a24286bb1477abe07aea4fe1301dc004"
+    },
+    "github-source-jobs.json": {
+      "bytes": 2808,
+      "sha256": "726c0935da346d1ba1d38d3200233e7676baf09c4776d3c6bb56a4139a621ff2"
+    },
+    "github-source-run.json": {
+      "bytes": 356,
+      "sha256": "110442e3147ac42bd7dce3b42c47710f7db060e190b5ee2741d6a79648243bb2"
+    },
+    "github-source-runs.json": {
+      "bytes": 285,
+      "sha256": "eee3bf898933c8aa403e038ab6bd74497f1c6d3fc3c24ef4c6d077e67aa7afa5"
+    },
+    "github-source-watch.log": {
+      "bytes": 2157,
+      "sha256": "dba92179e9db3b4a065e7160a17d9dec84723e9f686aa8cebd84d319d598d8c3"
+    },
+    "gitleaks-staged.json": {
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "gitleaks-staged.log": {
+      "bytes": 116,
+      "sha256": "be1ad0f1f3fb65f5ef61502bf7d84f6a9aa1b2ab3bb9e9df0eaec79cd950f23f"
+    },
+    "push-source-dry-run.log": {
+      "bytes": 77,
+      "sha256": "abd4172907cbc381d23335e092971194acb3a096cbad02afd779365853806f12"
+    },
+    "push-source.log": {
+      "bytes": 77,
+      "sha256": "abd4172907cbc381d23335e092971194acb3a096cbad02afd779365853806f12"
+    },
+    "record_github.py": {
+      "bytes": 5661,
+      "sha256": "76093bbaece0ad2d84e6b3fa1652564efad1e15f86d01bc7aef25435fa0d23f1"
+    },
+    "release-after-commit.log": {
+      "bytes": 892,
+      "sha256": "a2b3fcd0a218a19f9643a363da403a2633a239abf7abe45ba3d8522a37e947a8"
+    },
+    "remote-source-after.log": {
+      "bytes": 58,
+      "sha256": "c8574c79161c61487df3d1bb86178571742f929be9cff9d140f0911d57fc3f70"
     }
   },
   "extension": {
