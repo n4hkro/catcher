@@ -3,6 +3,7 @@ import { LIMITS } from "../core/protocol";
 import { decodeBody, type CaptureIO } from "./network";
 import { endpoint } from "../core/urls";
 import { frameAccessUrl } from "./frames";
+import { readCachedResource } from "./cached-resource";
 
 /** Read representations already held by Chromium; no site requests are made. */
 export class BrowserResources {
@@ -14,6 +15,27 @@ export class BrowserResources {
     );
     const jobs: Array<() => Promise<void>> = [];
     const seen = new Set<string>();
+    const worlds = new Map<string, Promise<number>>();
+    const cached = async (frame: Protocol.Page.Frame, url: string) => {
+      if (!/^https?:/.test(frame.url) || new URL(frame.url).origin !== new URL(url).origin)
+        throw Error("HTTP cache recovery unavailable for this frame origin");
+      let world = worlds.get(frame.id);
+      if (!world) {
+        world = this.io.send<Protocol.Page.CreateIsolatedWorldResponse>("Page.createIsolatedWorld", {
+          frameId: frame.id, worldName: "catcher-storage", grantUniveralAccess: false,
+        }, target).then((result) => result.executionContextId);
+        worlds.set(frame.id, world);
+      }
+      const result = await this.io.send<Protocol.Runtime.EvaluateResponse>("Runtime.evaluate", {
+        expression: `(${readCachedResource.toString()})(${JSON.stringify(url)},${JSON.stringify(frame.url)},${LIMITS.asset})\n//# sourceURL=catcher://cache/read`,
+        contextId: await world, returnByValue: true, awaitPromise: true,
+      }, target);
+      if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+      const body = result.result.value as Awaited<ReturnType<typeof readCachedResource>> | undefined;
+      if (!body || typeof body.content !== "string" || body.base64Encoded !== true ||
+        !this.io.allows(body.url) || body.url !== url) throw Error("Unverified HTTP cache representation");
+      return body;
+    };
     let omitted = 0;
     const walk = (tree: Protocol.Page.FrameResourceTree) => {
       if (frameAccessUrl(tree.frame, (url) => this.io.allows(url))) {
@@ -39,14 +61,24 @@ export class BrowserResources {
               await diagnostic("renderer-resource-size", "Resource contentSize exceeds " + LIMITS.asset + " bytes: " + resource.contentSize); return;
             }
             try {
-              const body = await this.io.send<Protocol.Page.GetResourceContentResponse>(
-                "Page.getResourceContent", { frameId: tree.frame.id, url: resource.url }, target,
-              );
+              let body: Protocol.Page.GetResourceContentResponse;
+              let source = "renderer-resource";
+              let mime = resource.mimeType || "application/octet-stream";
+              try {
+                body = await this.io.send<Protocol.Page.GetResourceContentResponse>(
+                  "Page.getResourceContent", { frameId: tree.frame.id, url: resource.url }, target,
+                );
+              } catch (rendererError) {
+                try {
+                  const recovered = await cached(tree.frame, resource.url);
+                  body = recovered; mime = recovered.mime; source = "http-cache-fallback";
+                } catch (cacheError) { throw Error(String(rendererError) + "; cache-only recovery: " + String(cacheError)); }
+              }
               const bytes = decodeBody(body.content, body.base64Encoded, LIMITS.asset);
               if (!bytes) { await diagnostic("renderer-resource-size", "Decoded resource exceeds " + LIMITS.asset + " bytes"); return; }
-              await this.io.save(resource.url, resource.mimeType || "application/octet-stream",
+              await this.io.save(resource.url, mime,
                 bytes, "resource", "", JSON.stringify({
-                  source: "renderer-resource", frameId: tree.frame.id, type: resource.type,
+                  source, frameId: tree.frame.id, type: resource.type,
                   encoding: body.base64Encoded ? "binary" : "utf8",
                 }));
             } catch (error) { await diagnostic("renderer-resource-unavailable", String(error)); }

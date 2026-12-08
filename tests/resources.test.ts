@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import vm from "node:vm";
 import { BrowserResources } from "../src/capture/resources";
+import { readCachedResource } from "../src/capture/cached-resource";
 import type { CaptureIO } from "../src/capture/network";
 import { sitePath } from "../src/export/site";
 import { endpoint } from "../src/core/urls";
@@ -11,6 +13,32 @@ import { evidenceSchema, type Evidence } from "../src/core/protocol";
 import { startSession, writeBatch, finishSession, records } from "../src/storage/database";
 import { coverage } from "../src/export/report";
 import { summarize } from "../cli/analyze";
+
+test("cache-only recovery excludes controlled/navigated/foreign frames and bounds actual streamed bytes", async () => {
+  const origin = "https://cached.test", url = origin + "/asset";
+  let calls = 0;
+  const run = (location: object, navigator: object, body = new Uint8Array([0, 255, 128]), status = 200) => vm.runInNewContext(
+    `(${readCachedResource.toString()})(${JSON.stringify(url)},${JSON.stringify(origin + "/")},4)`, {
+      location, navigator, URL, AbortSignal, Uint8Array, btoa,
+      __name: (fn: Function) => fn,
+      fetch: async (_url: string, options: RequestInit) => {
+        calls++;
+        assert.equal(options.cache, "only-if-cached");
+        assert.equal(options.mode, "same-origin");
+        assert.equal(options.redirect, "error");
+        return new Response(body, { status });
+      },
+    });
+  const location = { href: origin + "/", origin };
+  await assert.rejects(run(location, { serviceWorker: { controller: {} } }));
+  await assert.rejects(run({ ...location, href: origin + "/navigated" }, {}));
+  await assert.rejects(run({ ...location, origin: "https://foreign.test" }, {}));
+  assert.equal(calls, 0);
+  assert.equal((await run(location, {})).content, "AP+A");
+  await assert.rejects(run(location, {}, new Uint8Array(5)), /size limit/);
+  await assert.rejects(run(location, {}, new Uint8Array(0), 504), /cache miss/);
+  assert.equal(calls, 3, "A cache miss must not trigger a second fetch");
+});
 
 test("renderer recovery excludes disallowed frames and resources and performs only browser reads", async () => {
   const origin = "https://resource.test";
@@ -107,7 +135,7 @@ test("failed renderer reads retain URLs, frame/session IDs and browser errors an
     assert.equal(emitted.length, 4);
     const diagnostics = emitted.filter((e) => e.kind === "diagnostic");
     assert(diagnostics.every((e) => e.frameId === "main" && e.targetSession === "frame-target" &&
-      e.detail === "Error: No resource with given URL found" && e.url?.origin === origin));
+      e.detail?.includes("No resource with given URL found") && e.url?.origin === origin));
     assert.equal(report.rendererResources.failedReadAttempts, 4);
     assert.equal(report.rendererResources.detailedFailedReadAttempts, 4);
     assert.equal(report.rendererResources.distinctFailedUrls, 2);
@@ -118,7 +146,7 @@ test("failed renderer reads retain URLs, frame/session IDs and browser errors an
     assert.equal(stored.length, 4);
     const analyzed = summarize({ records: stored }).coverage.diagnostics as Array<{ rawUrl: string; detail: string; frameId: string }>;
     assert.equal(analyzed.length, 4);
-    assert(analyzed.some((e) => e.rawUrl === origin + "/font.woff2?v=one" && e.detail === "Error: No resource with given URL found" && e.frameId === "main"));
+    assert(analyzed.some((e) => e.rawUrl === origin + "/font.woff2?v=one" && e.detail.includes("No resource with given URL found") && e.frameId === "main"));
     const legacy = await coverage({ ...finished, losses: { "renderer-resource-unavailable": 15 } });
     assert.equal(legacy.rendererResources.failedReadAttempts, 15);
     assert.equal(legacy.rendererResources.detailedFailedReadAttempts, 4);

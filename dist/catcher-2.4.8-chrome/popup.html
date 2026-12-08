@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="az">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Catcher</title>
+    <style>*{box-sizing:border-box}body{color:#172333;width:392px;max-width:100vw;margin:0;padding:14px;font:13px/1.4 system-ui,sans-serif}header,.actions,.origin-row{align-items:center;gap:6px;display:flex}header{justify-content:space-between;margin-bottom:10px}h1{margin:0;font-size:20px}#version,.hint{color:#526171}input,button,select{font:inherit;padding:6px 8px}button{cursor:pointer;color:inherit;background:#f5f7f9;border:1px solid #b6c1cc;border-radius:5px}button:disabled{cursor:default;color:#76828e;background:#f0f2f4}#start:not(:disabled),#zip:not(:disabled){color:#fff;background:#226b55;border-color:#226b55}input[type=checkbox]{vertical-align:middle;margin:0 5px 0 0}input[type=text],select{min-width:0;color:inherit;background:#fff;border:1px solid #b6c1cc;border-radius:4px}label{margin:8px 0;display:block}.origin-row input{flex:1;width:0}#sessions{width:100%;margin-top:4px;display:block}p{overflow-wrap:anywhere;margin:8px 0}details{margin:8px 0}summary{cursor:pointer}#help{color:#526171}#diagnostics{background:#fff6e5;border:1px solid #ead7af;border-radius:5px;padding:8px}#diagnostics li{overflow-wrap:anywhere;margin:8px 0}#diagnostics ul{margin:0;padding-left:18px}#diagnostics code{font-size:11px;display:block}#detected{max-height:64px;overflow-y:auto}#status:empty{display:none}:focus-visible{outline-offset:2px;outline:2px solid #226b55}</style>
+    <script type="module" crossorigin src="/chunks/popup-CGNEF-xv.js"></script>
+    <link rel="modulepreload" crossorigin href="/chunks/urls-Bwd00L9V.js">
+  </head>
+  <body>
+    <header><h1>Catcher</h1><span id="version"></span></header>
+    <label><input id="deep" type="checkbox">Dərin toplama: səhifə, kod,
+      API cavabları və canlı mesajlar</label>
+    <p class="hint">Başlat → səhifəni yenilə → bölmələri aç → Dayandır → ZIP.</p>
+    <p class="hint">İxracda token, cookie və şəxsi məlumat ola bilər.</p>
+    <details id="help"><summary>Nə toplanır və necə istifadə edilir?</summary><p>
+      Hər iki rejim səhifənin görünən mətnini, DOM inventarını, storage
+      açarlarını və IndexedDB/CacheStorage/service worker metadata-sını qeydə
+      alır.
+      Dərin rejim əlavə olaraq tam URL-ləri (query dəyərləri ilə), sorğu və
+      cavab başlıqlarını və məzmununu, sayt yaddaşını və cookie-ləri saxlayır.
+      O, səhifədə bəyan edilmiş source map URL-lərinə bir dəfə GET sorğusu da
+      göndərə bilər. İxracda token, cookie və şəxsi məlumat ola bilər. Tam
+      şəbəkə tarixçəsi üçün sessiya başladıqdan sonra səhifəni yeniləyin və
+      lazım olan bölmələri açın.
+      Snapshot həmçinin saytın daxili fayllarını, canvas və yaradılmış resursları
+      saxlayır; kodda göstərilən source map fayllarını da əldə edir. JavaScript
+      vəziyyəti və düymələrin hadisə kodları da çıxarılır. Sessiya zamanı yaranan
+      blob-lar və shader mənbələri yaradılan anda izlənir. Sayt yaddaşının
+      setItem/removeItem/clear çağırışları izlənir; birbaşa açar təyinatları və
+      başqa tabdakı dəyişikliklər növbəti snapshot-da görünə bilər.
+    </p></details>
+    <label><input id="static" type="checkbox">DevTools açıq olanda statik
+      resursları saxla</label><div class="actions"><button id="start">Başlat</button><button id="snap">Snapshot</button><button id="stop">Dayandır</button></div>
+    <details id="origins"><summary id="origins-summary">Əlavə sayt icazələri</summary>
+    <label for="origin">Əlavə sayt origin-i</label>
+    <div class="origin-row"><input id="origin" type="text" placeholder="https://cdn.example">
+    <button id="allow">İcazə ver</button></div>
+    <p id="detected"></p>
+    <button id="allow-detected">Aşkarlanan originlərə icazə ver</button></details>
+    <label>Sessiyalar<select id="sessions"></select></label><div class="actions"><button id="json">JSON</button><button id="zip">ZIP</button><button id="delete">Sil</button><button id="refresh">Yenilə</button></div>
+    <p id="stats"></p>
+    <details id="diagnostics" hidden><summary id="diagnostics-summary"></summary>
+      <p>Saylar toplama zamanı qeydə alınan hallardır; eyni resurs təkrar sayıla bilər. Detallar ZIP-dəki coverage.json və inventory.json fayllarındadır.</p>
+      <ul id="diagnostics-list"></ul>
+    </details>
+    <p id="status" role="status"></p>
+  </body>
+</html>

@@ -1,27 +1,19 @@
 import { WARC_1_1, WARCRecord, WARCSerializer } from "warcio";
-import { assets, records } from "../storage/database";
+import { assetChunks, database, records } from "../storage/database";
 import type { Asset, Session } from "../core/protocol";
 import { VERSION } from "../core/protocol";
-import { extraHeaderIndex, withExtraHeaders } from "./http-headers";
+import { exportHeaders } from "./har";
+import { ExportScratch } from "./scratch";
 
-async function* blobBytes(blob: Blob): AsyncGenerator<Uint8Array> {
-  const reader = blob.stream().getReader();
-  try {
-    for (;;) {
-      const result = await reader.read();
-      if (result.done) return;
-      yield result.value;
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-async function* recordBytes(record: WARCRecord) {
+async function* recordBytes(record: WARCRecord, asset?: Asset) {
   const serializer = new WARCSerializer(record, {
     gzip: false,
     digest: { algo: "sha-256", prefix: "sha256:", base32: true },
-  });
+  }, asset ? {
+    write() { /* The immutable original is already durable; digest pass need not retain bytes. */ },
+    readAll: () => assetChunks(asset),
+    purge() {},
+  } : undefined);
   yield* serializer;
 }
 
@@ -44,19 +36,19 @@ async function* archiveBytes(session: Session) {
   );
   yield* recordBytes(info);
 
-  const byHash = new Map<string, Asset>();
-  for await (const asset of assets(session.id)) byHash.set(asset.hash, asset);
-
-  const captured = new Set<string>();
-  const extraHeaders = await extraHeaderIndex(session);
+  const db = await database();
+  const scratch = await ExportScratch.create();
+  try {
+  for await (const row of records(session.id)) if (row.event.kind === "http-headers")
+    await scratch.put("headers", JSON.stringify([row.tab ?? session.tab, row.event.requestId]), row.at, row.id!, row.event);
   for await (const row of records(session.id)) {
     if (row.event.kind !== "http") continue;
-    const e = withExtraHeaders(row.event, extraHeaders);
+    const e = await exportHeaders(scratch, row.event, row.tab ?? session.tab);
     const target = e.rawUrl;
     const date = new Date(e.started).toISOString();
-    const requestBody = e.requestBody ? byHash.get(e.requestBody) : undefined;
+    const requestBody = e.requestBody ? await db.get("assets", [session.id, e.requestBody]) : undefined;
     const responseBody = e.responseBody
-      ? byHash.get(e.responseBody)
+      ? await db.get("assets", [session.id, e.responseBody])
       : undefined;
     const clean = (
       headers: Array<{ name: string; value: string }>,
@@ -107,10 +99,10 @@ async function* archiveBytes(session: Session) {
             : {}),
         },
       },
-      requestBody ? blobBytes(requestBody.data) : undefined,
+      requestBody ? assetChunks(requestBody) : undefined,
     );
-    yield* recordBytes(request);
-    if (requestBody) captured.add(bodyKey(requestBody.hash, target, "request"));
+    yield* recordBytes(request, requestBody);
+    if (requestBody) await scratch.seen(bodyKey(requestBody.hash, target, "request"));
     if (e.status !== null) {
       const response = WARCRecord.create(
         {
@@ -134,21 +126,20 @@ async function* archiveBytes(session: Session) {
               : {}),
           },
         },
-        responseBody ? blobBytes(responseBody.data) : undefined,
+        responseBody ? assetChunks(responseBody) : undefined,
       );
-      yield* recordBytes(response);
-      if (responseBody) captured.add(bodyKey(responseBody.hash, target, "response"));
+      yield* recordBytes(response, responseBody);
+      if (responseBody) await scratch.seen(bodyKey(responseBody.hash, target, "response"));
     }
   }
 
-  const seen = new Set<string>();
   for await (const row of records(session.id)) {
     if (row.event.kind !== "asset") continue;
     const target =
       row.event.rawUrl ?? row.event.url.origin + row.event.url.path;
     if (
       (row.event.purpose === "request" || row.event.purpose === "response") &&
-      captured.has(bodyKey(row.event.hash, target, row.event.purpose))
+      await scratch.has(bodyKey(row.event.hash, target, row.event.purpose))
     )
       continue;
     const key = [
@@ -157,9 +148,8 @@ async function* archiveBytes(session: Session) {
       row.event.mime,
       row.event.purpose ?? "resource",
     ].join("\u0000");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const asset = byHash.get(row.event.hash);
+    if (await scratch.seen("resource:" + key)) continue;
+    const asset = await db.get("assets", [session.id, row.event.hash]);
     if (!asset) continue;
     const record = WARCRecord.create(
       {
@@ -175,10 +165,11 @@ async function* archiveBytes(session: Session) {
             "Captured representation stored by Catcher. The original HTTP response headers are unavailable.",
         },
       },
-      blobBytes(asset.data),
+      assetChunks(asset),
     );
-    yield* recordBytes(record);
+    yield* recordBytes(record, asset);
   }
+  } finally { await scratch.close(); }
 }
 
 export function warcStream(session: Session) {

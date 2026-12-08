@@ -1,5 +1,6 @@
-import { records } from "../storage/database";
-import { extraHeaderIndex, withExtraHeaders, type ObservedExchange } from "./http-headers";
+import { ExportScratch } from "./scratch";
+import { database, records } from "../storage/database";
+import { withExtraHeaders, type ObservedExchange } from "./http-headers";
 import type {
   Evidence,
   HttpExchange,
@@ -38,6 +39,7 @@ type HarEntry = {
       mimeType: string;
       text?: string;
       encoding?: string;
+      _file?: string;
     };
     redirectURL: string;
     headersSize: number;
@@ -55,6 +57,7 @@ type HarEntry = {
   };
   comment: string;
   _rawCapture: {
+    tab?: number;
     requestId: string;
     resourceType: string;
     frame: number;
@@ -150,6 +153,7 @@ function hopEntry(rows: NetworkRow[]): HarEntry {
     comment:
       "Metadata reconstructed from browser webRequest events. Header values and bodies were not captured.",
     _rawCapture: {
+      tab: event.tab,
       requestId: event.event.requestId,
       resourceType: event.event.resourceType,
       frame: event.frame,
@@ -165,6 +169,7 @@ async function deepEntry(
   s: Session,
   e: ObservedExchange,
   streams: Array<StoredSample & { event: StreamMessage }>,
+  tab: number,
 ): Promise<HarEntry> {
   const requestType =
     e.requestHeaders.find((h) => h.name.toLowerCase() === "content-type")
@@ -184,6 +189,7 @@ async function deepEntry(
       responseType,
       e.responseBodyEncoding,
     );
+  const bodyMeta = e.responseBody ? await (await database()).get("assets", [s.id, e.responseBody]) : undefined;
   const n = (k: string) =>
     typeof e.timing[k] === "number" ? (e.timing[k] as number) : -1;
   const span = (a: string, b: string) =>
@@ -240,8 +246,9 @@ async function deepEntry(
       headers: e.responseHeaders,
       cookies: [],
       content: {
-        size: body?.size ?? (e.responseBodyState === "empty" ? 0 : -1),
+        size: body?.size ?? bodyMeta?.bytes ?? (e.responseBodyState === "empty" ? 0 : -1),
         mimeType: e.mime,
+        ...(e.responseBody && !body ? { _file: "assets/" + e.responseBody } : {}),
         ...(body
           ? {
               text: body.text,
@@ -271,6 +278,7 @@ async function deepEntry(
     comment:
       "Browser-observed CDP representation. Body availability is recorded in _rawCapture; multipart upload files may be omitted by the browser.",
     _rawCapture: {
+      tab,
       source: "debugger",
       requestId: e.requestId,
       resourceType: e.resourceType,
@@ -305,192 +313,101 @@ async function deepEntry(
   return entry;
 }
 
-type PendingEntry = { started: number; read: () => Promise<HarEntry> };
+type Staged = { type: "deep"; row: StoredSample & { event: HttpExchange } } |
+  { type: "metadata"; entry: HarEntry } | { type: "socket"; row: StoredSample & { event: StreamMessage }; ended: number };
+const requestGroup = (tab: number, id: string) => JSON.stringify([tab, id]);
+const claimGroup = (tab: number, method: string, url: string) => JSON.stringify([tab, method, url]);
 
-async function* unsortedEntries(s: Session): AsyncGenerator<PendingEntry> {
-  const extraHeaders = await extraHeaderIndex(s);
-  const groups = new Map<string, NetworkRow[]>();
-  const deep: HttpExchange[] = [],
-    streamRows: Array<StoredSample & { event: StreamMessage }> = [];
+async function stage(s: Session, scratch: ExportScratch) {
   for await (const row of records(s.id)) {
-    if (row.event.kind === "http") deep.push(row.event);
-    if (row.event.kind === "stream")
-      streamRows.push(row as StoredSample & { event: StreamMessage });
-    if (row.event.kind !== "network") continue;
-    const key = [row.frame, row.document, row.event.requestId].join("\u0000");
-    const group = groups.get(key) ?? [];
-    group.push(row as NetworkRow);
-    groups.set(key, group);
+    const e = row.event, tab = row.tab ?? s.tab, id = row.id!;
+    if (e.kind === "http") {
+      await scratch.put("entry", "", e.started, id, { type: "deep", row });
+      await scratch.put("claim", claimGroup(tab, e.method, endpointUrl({ url: e.url } as NetworkEvent)), e.started, id, true);
+    } else if (e.kind === "network")
+      await scratch.put("network", JSON.stringify([tab, row.frame, row.document, e.requestId]), row.at, id, row);
+    else if (e.kind === "http-headers") await scratch.put("headers", requestGroup(tab, e.requestId), row.at, id, e);
+    else if (e.kind === "stream") await scratch.put("stream", requestGroup(tab, e.requestId), e.sequence, id, row);
   }
-
-  const entries: HarEntry[] = [];
-  for (const group of groups.values()) {
-    group.sort((a, b) => a.at - b.at);
+  for await (const group of scratch.groups("network")) {
     let hop: NetworkRow[] = [];
-    for (const row of group) {
-      if (
-        row.event.phase === "request" &&
-        hop.length > 0 &&
-        ["redirect", "complete", "error"].includes(hop.at(-1)!.event.phase)
-      ) {
-        entries.push(hopEntry(hop));
-        hop = [];
+    const flush = async () => {
+      if (!hop.length) return;
+      const entry = hopEntry(hop), at = Date.parse(entry.startedDateTime);
+      let suppressed = false;
+      for await (const claim of scratch.rows("claim", claimGroup(entry._rawCapture.tab ?? s.tab, entry.request.method, entry.request.url), at - 249, at + 249)) {
+        await scratch.remove(claim.key); suppressed = true; break;
       }
+      if (!suppressed) await scratch.put("entry", "", at, hop[0]!.id!, { type: "metadata", entry });
+      hop = [];
+    };
+    for await (const { value: row } of scratch.rows<NetworkRow>("network", group)) {
+      if (row.event.phase === "request" && hop.length && ["redirect", "complete", "error"].includes(hop.at(-1)!.event.phase)) await flush();
+      // Only the first observation and latest occurrence of each phase affect a HAR hop.
+      if (hop.length > 1) hop = hop.filter((previous, i) => i === 0 || previous.event.phase !== row.event.phase);
       hop.push(row);
     }
-    if (hop.length) entries.push(hopEntry(hop));
+    await flush();
   }
-  const streamsByRequest = new Map<
-    string,
-    Array<StoredSample & { event: StreamMessage }>
-  >();
-  for (const row of streamRows) {
-    const list = streamsByRequest.get(row.event.requestId) ?? [];
-    list.push(row);
-    streamsByRequest.set(row.event.requestId, list);
-  }
-  for (const list of streamsByRequest.values())
-    list.sort((a, b) => a.event.sequence - b.event.sequence);
-  const deepTimes = new Map<string, number[]>();
-  deep.sort((a, b) => a.started - b.started);
-  for (const e of deep) {
-    const key = e.method + " " + endpointUrl({ url: e.url } as NetworkEvent);
-    const times = deepTimes.get(key) ?? [];
-    times.push(e.started);
-    deepTimes.set(key, times);
-    const messages = (streamsByRequest.get(e.requestId) ?? []).filter(
-      (row) => row.event.action === "message",
-    );
-    yield { started: e.started, read: () => deepEntry(s, withExtraHeaders(e, extraHeaders), messages) };
-  }
-  entries.sort(
-    (a, b) => Date.parse(a.startedDateTime) - Date.parse(b.startedDateTime),
-  );
-  const deepTimeOffsets = new Map<string, number>();
-  for (const entry of entries) {
-    // Both sources remain in inventory.json; prefer the body-bearing CDP entry in HAR.
-    const times =
-      deepTimes.get(entry.request.method + " " + entry.request.url) ?? [];
-    const at = Date.parse(entry.startedDateTime);
-    const key = entry.request.method + " " + entry.request.url;
-    let next = deepTimeOffsets.get(key) ?? 0;
-    while (times[next] !== undefined && times[next]! <= at - 250) next++;
-    deepTimeOffsets.set(key, next);
-    if (times[next] !== undefined && Math.abs(times[next]! - at) < 250) {
-      // One body-bearing CDP exchange may suppress only one metadata-only
-      // webRequest entry. Reusing the same timestamp can hide concurrent or
-      // repeated requests to the same endpoint.
-      deepTimeOffsets.set(key, next + 1);
-      continue;
+  for await (const group of scratch.groups("stream")) {
+    let first: StoredSample & { event: StreamMessage } | undefined, ended = 0;
+    for await (const { value: row } of scratch.rows<StoredSample & { event: StreamMessage }>("stream", group)) {
+      first ??= row; ended = row.at;
     }
-    yield { started: at, read: async () => entry };
-  }
-  for (const [id, rows] of streamsByRequest) {
-    if (rows[0]?.event.transport !== "websocket") continue;
-    const first = rows[0]!;
-    yield {
-      started: first.at,
-      read: async () => {
-        const messages = [];
-        for (const row of rows.filter((r) => r.event.action === "message")) {
-          const body = await artifactBody(
-            s.id,
-            row.event.body,
-            row.event.opcode === 1 ? "text/plain" : "application/octet-stream",
-            row.event.opcode === 1 ? "utf8" : "binary",
-          );
-          messages.push({
-            type: row.event.direction === "sent" ? "send" : "receive",
-            time: row.at / 1000,
-            opcode: row.event.opcode,
-            data: body?.text ?? "",
-            _encoding: body?.encoding,
-            _complete: row.event.complete,
-          });
-        }
-        return {
-          startedDateTime: new Date(first.at).toISOString(),
-          time: Math.max(0, rows.at(-1)!.at - first.at),
-          request: {
-            method: "GET",
-            url: first.event.rawUrl,
-            httpVersion: "unknown",
-            headers: [],
-            queryString: [],
-            cookies: [],
-            headersSize: -1,
-            bodySize: -1,
-          },
-          response: {
-            status: 0,
-            statusText: "",
-            httpVersion: "unknown",
-            headers: [],
-            cookies: [],
-            content: { size: 0, mimeType: "" },
-            redirectURL: "",
-            headersSize: -1,
-            bodySize: -1,
-          },
-          cache: {},
-          timings: {
-            blocked: -1,
-            dns: -1,
-            connect: -1,
-            send: -1,
-            wait: -1,
-            receive: -1,
-            ssl: -1,
-          },
-          comment:
-            "WebSocket messages observed through CDP. The handshake is not reconstructed.",
-          _rawCapture: {
-            source: "debugger",
-            requestId: id,
-            resourceType: "WebSocket",
-            frame: -1,
-            document: "",
-            phases: ["stream"],
-            error: "",
-          },
-          _webSocketMessages: messages,
-        };
-      },
-    };
+    if (first?.event.transport === "websocket") await scratch.put("entry", "", first.at, first.id!, { type: "socket", row: first, ended });
   }
 }
 
-/** Order every capture source together before serializing HAR's entry array. */
-async function* entries(s: Session): AsyncGenerator<HarEntry> {
-  const pending: PendingEntry[] = [];
-  for await (const entry of unsortedEntries(s)) pending.push(entry);
-  // Sort metadata before reading payloads. Repeated requests may reference one
-  // stored body thousands of times; retaining every expanded entry defeats
-  // stream backpressure and the content-addressed asset budget.
-  pending.sort((a, b) => a.started - b.started);
-  for (const entry of pending) yield await entry.read();
+export async function exportHeaders(scratch: ExportScratch, e: HttpExchange, tab: number) {
+  const pair: { request?: Extract<Evidence, { kind: "http-headers" }>; response?: Extract<Evidence, { kind: "http-headers" }> } = {};
+  for await (const { value } of scratch.rows<Extract<Evidence, { kind: "http-headers" }>>("headers", requestGroup(tab, e.requestId))) pair[value.phase] = value;
+  return withExtraHeaders(e, new Map([[e.requestId, pair]]));
 }
-
-export async function har(s: Session) {
-  const all: HarEntry[] = [];
-  for await (const entry of entries(s)) all.push(entry);
-  return {
-    log: {
-      version: "1.2",
-      creator: { name: "Catcher", version: VERSION },
-      entries: all,
-    },
-  };
+function socketEntry(row: StoredSample & { event: StreamMessage }, ended: number): HarEntry {
+  return { startedDateTime: new Date(row.at).toISOString(), time: Math.max(0, ended - row.at),
+    request: { method: "GET", url: row.event.rawUrl, httpVersion: "unknown", headers: [], queryString: [], cookies: [], headersSize: -1, bodySize: -1 },
+    response: { status: 0, statusText: "", httpVersion: "unknown", headers: [], cookies: [], content: { size: 0, mimeType: "" }, redirectURL: "", headersSize: -1, bodySize: -1 },
+    cache: {}, timings: { blocked: -1, dns: -1, connect: -1, send: -1, wait: -1, receive: -1, ssl: -1 },
+    comment: "WebSocket observations; handshake is not reconstructed.",
+    _rawCapture: { tab: row.tab, source: row.source, requestId: row.event.requestId, resourceType: "WebSocket", frame: row.frame,
+      document: row.document, phases: ["stream"], error: "" } };
 }
+/** Metadata ordering/grouping lives on disk; bodies and stream messages are expanded one at a time. */
 export function harStream(s: Session) {
   async function* json() {
-    yield '{"log":{"version":"1.2","creator":' + JSON.stringify({ name: "Catcher", version: VERSION }) + ',"entries":[';
-    let first = true;
-    for await (const entry of entries(s)) {
-      yield (first ? "" : ",") + JSON.stringify(entry);
-      first = false;
-    }
-    yield "]}}";
+    const scratch = await ExportScratch.create();
+    try {
+      await stage(s, scratch);
+      yield '{"log":{"version":"1.2","creator":' + JSON.stringify({ name: "Catcher", version: VERSION }) + ',"entries":[';
+      let first = true;
+      for await (const { value } of scratch.rows<Staged>("entry", "")) {
+        const entry = value.type === "metadata" ? value.entry : value.type === "socket" ? socketEntry(value.row, value.ended) :
+          await deepEntry(s, await exportHeaders(scratch, value.row.event, value.row.tab ?? s.tab), [], value.row.tab ?? s.tab);
+        yield (first ? "" : ",") + JSON.stringify(entry).slice(0, -1); first = false;
+        if (value.type !== "metadata") {
+          const row = value.row;
+          yield ',"' + (value.type === "socket" ? "_webSocketMessages" : "_eventSourceMessages") + '":[';
+          let firstMessage = true;
+          for await (const { value: message } of scratch.rows<StoredSample & { event: StreamMessage }>("stream", requestGroup(row.tab ?? s.tab, row.event.requestId))) {
+            const e = message.event; if (e.action !== "message") continue;
+            const text = e.transport === "eventsource" || e.opcode === 1;
+            const body = await artifactBody(s.id, e.body, text ? "text/plain" : "application/octet-stream", text ? "utf8" : "binary");
+            yield (firstMessage ? "" : ",") + JSON.stringify({ type: e.direction === "sent" ? "send" : "receive", time: message.at / 1000,
+              opcode: e.opcode, eventName: e.name, eventId: e.eventId, data: body?.text ?? "", _encoding: body?.encoding,
+              _complete: e.complete, _file: e.body ? "assets/" + e.body : undefined });
+            firstMessage = false;
+          }
+          yield "]";
+        }
+        yield "}";
+      }
+      yield "]}}";
+    } finally { await scratch.close(); }
   }
-  return textStream(json());
+  return textStream(json(), false);
+}
+
+/** Convenience helper for small callers; production export uses harStream. */
+export async function har(s: Session): Promise<{ log: { version: string; creator: { name: string; version: string }; entries: HarEntry[] } }> {
+  return JSON.parse(await new Response(harStream(s)).text());
 }

@@ -1,16 +1,23 @@
-# Catcher 2.4.7
+# Catcher 2.6.0
 
-Chrome Manifest V3 extension: seçilmiş sayt tabının DOM inventarı, istifadəçi hadisələri və şəbəkə tarixçəsi; əlavə dərin rejimdə brauzerin saxladığı kod, cavablar, storage və runtime vəziyyəti.
+Chrome Manifest V3 extension: bütün açıq və toplama zamanı açılan HTTP/HTTPS tablarının DOM inventarı, istifadəçi hadisələri və şəbəkə tarixçəsi; dərin rejimdə brauzerin saxladığı kod, cavablar, storage və runtime vəziyyəti.
+
+
+2.6.0 sessiya üzrə 128 MiB / 1000 fayl / 100 000 hadisə tavanlarını aradan qaldırır. Böyük body-lər IndexedDB-də journal və 256 KiB chunk-larla saxlanır; incremental SHA-256, yarımçıq yazıların bərpası və səhifələnmiş ixrac var. Kvota icazəsi disk boşluğunu artırmır. Brauzerin bütöv cavab verdiyi əməliyyatların RAM qoruma hədləri qalır.
+
+**Kompakt ZIP** original məzmunu bir nüsxə saxlayır; **Uyğunluq ZIP** HAR/WARC və əvvəlki qovluqları da yaradır. İxrac diskə yazılır, ləğv edilə və əvvəldən təkrar başlana bilər. **Qeydlər** səhifəsi 100 qeydlə işləyir. Əhatə seçimindən bütün tablar və ya tək tab/origin rejimini seçin.
+
+Audit, migration/rollback və qalan işlər: [2.6 audit](docs/AUDIT-2.6.0.md), [capability matrisi](docs/CAPABILITIES-2.6.0.md), [yoxlama](docs/verification-2.6.0.json). Master tapşırığın bütün uzunmüddətli qəbul matrisi tamamlanmış hesab edilmir. DB schema 2 köhnə Blob sessiyalarını oxuyur; köhnə binary ilə yerində downgrade dəstəklənmir. Yeniləmədən/rollback-dən əvvəl sessiyaları ixrac edin.
 
 ## Quraşdırma və istifadə
 
-Hazır paket: [dist/catcher-2.4.7-chrome.zip](dist/catcher-2.4.7-chrome.zip). ZIP-i çıxarın, Chrome-da `chrome://extensions` → Developer mode → Load unpacked ilə qovluğu seçin. Minimum Chrome versiyası 125-dir. Bu buraxılış Chromium 159-da yoxlanılıb.
+Hazır paket: [dist/catcher-2.6.0-chrome.zip](dist/catcher-2.6.0-chrome.zip). ZIP-i çıxarın, Chrome-da `chrome://extensions` → Developer mode → Load unpacked ilə qovluğu seçin. Mövcud quraşdırmanı yeniləmək üçün faylları eyni qovluqda yeniləyib Reload edin. Popup-da `v2.6.0` görünməlidir. Minimum Chrome versiyası 158-dir. 125 sınağında attach və inherited frame davranışı qəbul meyarlarını ödəmədi.
 
-Sayt tabında Catcher-i açın, rejimi seçin və **Başlat** düyməsinə basın. İlk yüklənmə trafiki üçün sessiya başladıqdan sonra səhifəni yeniləyin. Lazım olan bölmələri açın; əlavə API/CDN origin-lərinə popup-dan icazə verin. **Snapshot**, sonra **Dayandır** və **ZIP** seçin. JSON ixracı yalnız inventarı verir; ZIP məzmun fayllarını, HAR, WARC və əhatə hesabatını da saxlayır.
+Sayt tabında Catcher-i açın, switch-lərlə rejimi seçin və **Başlat** düyməsinə basın. Chrome-un HTTP/HTTPS saytları üçün istədiyi icazəni verin. Bütün pəncərələrdə açıq və sonradan açılan sayt tabları avtomatik qoşulur. İlk istifadə üçün Dərin toplama açıqdır; sonrakı seçimlər yadda saxlanır. Aktiv sessiya zamanı switch-lər həmin sessiyanın həqiqi rejimini göstərir və dayandırılanadək dəyişdirilmir. Panelin və ya bir tabın bağlanması sessiyanı bitirmir. Statik resurs switch-i DevTools açıq olduqda işləyən əlavə toplama yoludur. İlk yüklənmə trafiki üçün sessiya başladıqdan sonra tabları yeniləyin. **Snapshot** bütün izlənən tabları saxlayır; **Dayandır**, sonra **ZIP yüklə** seçin. JSON ixracı inventarı saxlayır. Kompakt ZIP original fayllar və JSON/JSONL metadata verir; Uyğunluq ZIP əlavə HAR, WARC və əhatə hesabatını saxlayır.
 
 Hər iki rejim səhifə mətnini, DOM atributlarını və storage açarlarının metadatasını oxuyur; bunlar da həssas məlumat ehtiva edə bilər. Dərin rejim əlavə olaraq tam URL, cookie, sorğu/cavab, forma və sayt yaddaşını saxlaya bilər; bəyan edilmiş icazəli source map-lərə məhdud GET göndərir. Ətraflı davranış və sərhədlər [capture sənədində](docs/RESEARCH-AND-CAPTURE.md) verilib.
 
-2.4.7 HAR keş müşahidəsini `_rawCapture.fromCache` sahəsində saxlayır: `true` keşdən gələn, `false` keşdən gəlməyən, `null` isə naməlum müşahidədir. Standart `cache` obyektinə boolean yazılmır. WARC ixracı eyni byte-ları paylaşan fərqli URL və request/response representation-larını qoruyur; yalnız həqiqətən yazılmış uyğun HTTP body-si əlavə resource qeydini əvəz edir. 2.4.6-nın cached `304` başlıq/charset düzəlişi saxlanır. Mesaj API-si və IndexedDB sxemi dəyişmir. [Tam audit hesabatı](docs/AUDIT-2.4.7.md) reproduksiya və test nəticələrini verir; [2.4.6 auditi](docs/AUDIT-2.4.6.md) tarixçə kimi saxlanır.
+2.5.0 bütün tabların ayrı debugger-lərlə izlənməsini, tab mənbəyinin ixracda saxlanmasını və aydın switch panelini əlavə edir. İzlənən və əlçatmaz tablar görünür; bir tabın xətası digərlərinin toplamasını dayandırmır. [Toplama və GUI qeydləri](docs/TABS-AND-UI-2.5.0.md). Əvvəlki [2.4.8 toplama düzəlişləri](docs/CAPTURE-FIXES-2.4.8.md) saxlanır. Brauzerin daxili səhifələri, qoşulmadan əvvəlki trafik və runtime/storage limitlərinə görə natamam qalan hissələr hesabatlandırılır.
 
 ## Mənbədən build və yoxlama
 
@@ -28,12 +35,12 @@ npm run bench:export
 npm run zip
 ```
 
-Unpacked build `.output/chrome-mv3/`, ZIP `.output/catcher-2.4.7-chrome.zip` daxilində yaranır. CI Ubuntu üzərində lint, type-check, unit/browser testləri, dependency audit və ZIP build işlədir. Oxlint konfiqurasiyası collection snapshot spread-lərini və test array quruluşunu stil qaydası kimi məcbur etmir; `site.ts` içində control simvollarını rədd edən regex qəsdən saxlanır.
+Unpacked build `.output/chrome-mv3/`, ZIP `.output/catcher-2.6.0-chrome.zip` daxilində yaranır. CI Ubuntu üzərində lint, type-check, unit/browser testləri, dependency audit və ZIP build işlədir. Oxlint konfiqurasiyası collection snapshot spread-lərini və test array quruluşunu stil qaydası kimi məcbur etmir; `site.ts` içində control simvollarını rədd edən regex qəsdən saxlanır.
 
 Buraxılışın bütün yoxlamalarından sonra:
 
 ```powershell
-Copy-Item -LiteralPath .output/catcher-2.4.7-chrome.zip -Destination dist/catcher-2.4.7-chrome.zip
+Copy-Item -LiteralPath .output/catcher-2.6.0-chrome.zip -Destination dist/catcher-2.6.0-chrome.zip
 npm run verify:release -- --update
 npm run verify:release
 ```
@@ -43,10 +50,13 @@ Verifier testləri işə salmır; paket/build uyğunluğu, CRC, manifest, versiy
 ## Offline analiz
 
 ```powershell
+npm run analyze -- EXTRACTED_ARCHIVE_DIR EMPTY_OUTPUT_DIR
 npm run analyze -- inventory.json EMPTY_OUTPUT_DIR
-npm run assets -- inventory.json ASSETS_DIR OUTPUT.json
+npm run assets -- EXTRACTED_ARCHIVE_DIR ASSETS_DIR OUTPUT.json
 npm run assets -- LOCAL_FILE OUTPUT.json
 npm run extract -- legacy-v1.json EMPTY_OUTPUT_DIR
 ```
 
-`ASSETS_DIR` çıxarılmış ZIP-in `assets` qovluğudur. Analiz sayt JavaScript-ini icra etmir. Source map bölmələri yalnız daxilində map olduqda açılır; external section və sourceRoot URL-ləri yüklənmir. İxrac tam offline replay mühərriki deyil. Qalan brauzer, ölçü, runtime və storage məhdudiyyətləri [auditdə](docs/AUDIT-2.4.7.md) və ixracın `coverage.json` faylındadır.
+`ASSETS_DIR` çıxarılmış ZIP-in `assets` qovluğudur. Analiz sayt JavaScript-ini icra etmir. Source map bölmələri yalnız daxilində map olduqda açılır; external section və sourceRoot URL-ləri yüklənmir. İxrac tam offline replay mühərriki deyil. Qalan brauzer, ölçü, runtime və storage məhdudiyyətləri [auditdə](docs/AUDIT-2.6.0.md) və ixracın `coverage.json` faylındadır.
+
+Uzun yoxlamalar: `npm run test:stress` (10 000 fərqli asset, 1 000 000 hadisə, 1 GiB+ unikal byte) və `npm run test:soak` (20 tab, 120 saniyə; `CATCHER_STRESS_TABS`, `CATCHER_SOAK_SECONDS` ilə dəyişir). Bunlar product tavanı deyil.

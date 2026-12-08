@@ -39,9 +39,14 @@ test("HAR streams repeated bodies on demand and cancellation stops further body 
   const reader = harStream(completed).getReader();
   t.after(() => reader.cancel());
   await reader.read(); // HAR prefix
-  const first = await reader.read();
-  assert(!first.done);
-  const entry = JSON.parse(new TextDecoder().decode(first.value));
+  let firstEntry = "", entry: ReturnType<typeof JSON.parse> | undefined;
+  // A JSON entry may span chunks (especially a long WebSocket history).
+  for (let i = 0; i < 8 && !entry; i++) {
+    const chunk = await reader.read(); assert(!chunk.done);
+    firstEntry += new TextDecoder().decode(chunk.value);
+    try { entry = JSON.parse(firstEntry); } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+  }
+  assert(entry, "The first entry must finish before later bodies are read");
   assert.equal(Date.parse(entry.startedDateTime), at);
   assert.equal(entry.response.content.text.length, 256 * 1024);
   assert(bodyReads <= 2, "Only the current body and at most one prefetched body may be read, got " + bodyReads);

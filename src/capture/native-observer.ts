@@ -4,17 +4,22 @@ import { decodeBody, type CaptureIO } from "./network";
 
 export interface NativeConfig {
   binding: string; control: string; origins: string[];
+  allOrigins?: boolean;
   fileBytes: number; bytes: number; files: number;
+  storageEvents?: number; storageBytes?: number;
   leaseMilliseconds?: number;
 }
 
 /** Self-contained main-world observer, installed before page/worker startup.
  * Native calls run once with their original receiver/arguments/return/errors.
- * Only immutable Blob bytes and literal shader strings are retained.
+ * Retains immutable Blob bytes, literal shaders and primitive Storage arguments.
  */
 export function installNativeObserver(config: NativeConfig) {
   const root = globalThis as unknown as Record<string, unknown>;
-  if (!config.origins.includes(location.origin)) return;
+  // Window.origin also covers inherited about:blank/srcdoc and rejects opaque
+  // sandboxed documents; workers fall back to their own location origin.
+  const origin = typeof globalThis.origin === "string" ? globalThis.origin : location.origin;
+  if (config.allOrigins ? !/^https?:\/\//.test(origin) : !config.origins.includes(origin)) return;
   const previous = Object.getOwnPropertyDescriptor(root, config.control)?.value;
   if (typeof previous === "function") previous();
   const binding = Object.getOwnPropertyDescriptor(root, config.binding)?.value as ((text: string) => void) | undefined;
@@ -27,6 +32,14 @@ export function installNativeObserver(config: NativeConfig) {
   const seen = new WeakSet<object>(), shaders = new WeakMap<object, number>(), sources = new Set<string>();
   const tasks = new Set<Promise<void>>(), restore: Array<() => void> = [], reported = new Set<string>();
   let accepting = true, bytes = 0, files = 0, sequence = 0, nextShader = 0;
+  let storageEvents = 0, storageBytes = 0;
+  const clock = Date.now.bind(Date);
+  let windowStart = clock();
+  function renewBudget() {
+    if (clock() - windowStart < 1000) return;
+    windowStart = clock(); bytes = files = storageEvents = storageBytes = 0;
+    reported.clear(); sources.clear();
+  }
   let lease: ReturnType<typeof setTimeout> | undefined;
   function send(value: object) { try { binding!(stringify(setPrototype(value, null))); } catch { /* bridge detached */ } }
   function loss(code: string) {
@@ -35,20 +48,21 @@ export function installNativeObserver(config: NativeConfig) {
     send({ kind: "diagnostic", code });
   }
   function reserve(size: number) {
+    renewBudget();
     if (!accepting) return false;
     if (size > config.fileBytes) { loss("native-resource-size"); return false; }
     if (files >= config.files || bytes + size > config.bytes) { loss("native-resource-budget"); return false; }
     files++; bytes += size;
     return true;
   }
-  function patch(owner: object | undefined, name: string, observe: (args: unknown[], value: unknown) => void) {
+  function patch(owner: object | undefined, name: string, observe: (args: unknown[], value: unknown, receiver: unknown) => void) {
     if (!owner) return;
     const d = descriptor(owner, name);
     if (!d || typeof d.value !== "function" || !d.configurable && !d.writable) return;
     const original = d.value;
     const wrapper = function(this: unknown, ...args: unknown[]) {
       const value = apply(original, this, args);
-      if (accepting) try { observe(args, value); } catch { loss("native-observer-read-failed"); }
+      if (accepting) try { observe(args, value, this); } catch { loss("native-observer-read-failed"); }
       return value;
     };
     try {
@@ -57,6 +71,41 @@ export function installNativeObserver(config: NativeConfig) {
       define(owner, name, { ...d, value: wrapper });
       restore.push(() => { if (descriptor(owner, name)?.value === wrapper) define(owner, name, d); });
     } catch { loss("native-observer-install-failed"); }
+  }
+  const storage = descriptor(root, "Storage")?.value;
+  if (storage?.prototype) {
+    const areas = new Map<unknown, string>();
+    for (const name of ["localStorage", "sessionStorage"]) {
+      try {
+        const d = descriptor(root, name);
+        if (d?.get && !Function.prototype.toString.call(d.get).includes("[native code]")) {
+          loss("native-storage-accessor"); continue;
+        }
+        const area = d && ("value" in d ? d.value : d.get && apply(d.get, root, []));
+        if (area) areas.set(area, name);
+      } catch { /* Storage access may be denied for this document. */ }
+    }
+    const primitive = (value: unknown) => value === null || !["object", "function", "symbol"].includes(typeof value);
+    for (const method of ["setItem", "removeItem", "clear"]) patch(storage.prototype, method, (args, _value, receiver) => {
+      renewBudget();
+      const area = areas.get(receiver);
+      if (!area) return;
+      // Object conversion already ran inside the native call. Never run it twice.
+      if (method !== "clear" && (!primitive(args[0]) || method === "setItem" && !primitive(args[1]))) {
+        loss("native-storage-nonliteral"); return;
+      }
+      const key = method === "clear" ? null : `${args[0]}`;
+      const value = method === "setItem" ? `${args[1]}` : null;
+      if ((key?.length ?? 0) + (value?.length ?? 0) > config.fileBytes) { loss("native-storage-size"); return; }
+      const message = { kind: "storage", area, method, key, value, sequence: ++sequence, at: Date.now() };
+      const size = encoder.encode(stringify(setPrototype(message, null))).length;
+      if (size > config.fileBytes) { loss("native-storage-size"); return; }
+      if (storageEvents >= (config.storageEvents ?? 2048) || storageBytes + size > (config.storageBytes ?? config.bytes)) {
+        loss("native-storage-budget"); return;
+      }
+      storageEvents++; storageBytes += size;
+      send(message);
+    });
   }
   patch(URL, "createObjectURL", (args, value) => {
     const blob = args[0] as object;
@@ -137,34 +186,42 @@ export class NativeObserver {
   private writes = Promise.resolve();
   private count = 0;
   private bytes = 0;
+  private storageCount = 0;
+  private storageBytes = 0;
+  private windowStart = 0;
   private readonly storageKey: string;
   constructor(private io: CaptureIO, id: string) {
     this.binding = "__catcher_native_" + id.replace(/\W/g, "");
     this.control = this.binding + "_stop";
     this.storageKey = "catcher-native-scripts-" + id;
   }
-  private source(origins: string[]) {
-    const config: NativeConfig = { binding: this.binding, control: this.control, origins,
-      fileBytes: LIMITS.storageValue, bytes: LIMITS.nativeBytes, files: LIMITS.nativeFiles };
+  private source(origins: string[], allOrigins: boolean) {
+    const config: NativeConfig = { binding: this.binding, control: this.control, origins, allOrigins,
+      fileBytes: LIMITS.storageValue, bytes: LIMITS.nativeBytes, files: LIMITS.nativeFiles,
+      storageEvents: LIMITS.queue, storageBytes: LIMITS.storageBytes };
     return `(${installNativeObserver.toString()})(${JSON.stringify(config)})\n//# sourceURL=catcher://native/observer`;
   }
   private persist() {
     this.writes = this.writes.catch(() => {}).then(() => chrome.storage.session.set({ [this.storageKey]: {
       scripts: Object.fromEntries(this.scripts), count: this.count, bytes: this.bytes,
+      storageCount: this.storageCount, storageBytes: this.storageBytes,
     } }));
     return this.writes;
   }
-  async install(target: string, worker: boolean, origins: string[]) {
+  async install(target: string, worker: boolean, origins: string[], allOrigins = false) {
     this.loaded ??= chrome.storage.session.get(this.storageKey).then((data) => {
-      const state = (data[this.storageKey] ?? {}) as { scripts?: Record<string, unknown>; count?: number; bytes?: number };
+      const state = (data[this.storageKey] ?? {}) as { scripts?: Record<string, unknown>; count?: number; bytes?: number;
+        storageCount?: number; storageBytes?: number };
       for (const [key, value] of Object.entries(state.scripts ?? {}))
         if (typeof value === "string") this.scripts.set(key, value);
       if (typeof state.count === "number" && Number.isSafeInteger(state.count) && state.count >= 0) this.count = state.count;
       if (typeof state.bytes === "number" && Number.isSafeInteger(state.bytes) && state.bytes >= 0) this.bytes = state.bytes;
+      if (typeof state.storageCount === "number" && Number.isSafeInteger(state.storageCount) && state.storageCount >= 0) this.storageCount = state.storageCount;
+      if (typeof state.storageBytes === "number" && Number.isSafeInteger(state.storageBytes) && state.storageBytes >= 0) this.storageBytes = state.storageBytes;
     });
     await this.loaded;
     await this.io.send("Runtime.addBinding", { name: this.binding }, target);
-    const source = this.source(origins);
+    const source = this.source(origins, allOrigins);
     if (worker) await this.io.send("Runtime.evaluate", { expression: source, silent: true }, target);
     else {
       const previous = this.scripts.get(target);
@@ -176,6 +233,10 @@ export class NativeObserver {
   }
   async receive(event: Protocol.Runtime.BindingCalledEvent, url: string, target: string) {
     if (event.name !== this.binding || !this.io.allows(url)) return;
+    if (Date.now() - this.windowStart >= 1000) {
+      this.windowStart = Date.now();
+      this.count = this.bytes = this.storageCount = this.storageBytes = 0;
+    }
     if (event.payload.length > Math.ceil(LIMITS.storageValue * 4 / 3) + 16_384) {
       await this.io.loss("native-message-size"); return;
     }
@@ -184,6 +245,29 @@ export class NativeObserver {
     if (!data || typeof data !== "object") return;
     if (data.kind === "diagnostic") {
       if (typeof data.code === "string" && /^native-[a-z-]{1,60}$/.test(data.code)) await this.io.loss(data.code);
+      return;
+    }
+    if (data.kind === "storage") {
+      if (!["localStorage", "sessionStorage"].includes(String(data.area)) ||
+        !["setItem", "removeItem", "clear"].includes(String(data.method)) ||
+        (data.method === "clear" ? data.key !== null : typeof data.key !== "string") ||
+        (data.method === "setItem" ? typeof data.value !== "string" : data.value !== null) ||
+        typeof data.sequence !== "number" || !Number.isSafeInteger(data.sequence) || data.sequence < 0) {
+        await this.io.loss("native-message-invalid"); return;
+      }
+      const bytes = new TextEncoder().encode(JSON.stringify({
+        format: "CATCHER_STORAGE_CHANGE_V1", url, area: data.area, method: data.method,
+        key: data.key, value: data.value, contextId: event.executionContextId, targetSession: target || "root",
+        at: Date.now(), sequence: data.sequence,
+      }));
+      if (bytes.length > LIMITS.storageValue) { await this.io.loss("native-storage-size"); return; }
+      if (this.storageCount >= LIMITS.queue || this.storageBytes + bytes.length > LIMITS.storageBytes) {
+        await this.io.loss("native-storage-budget"); return;
+      }
+      this.storageCount++; this.storageBytes += bytes.length;
+      await this.persist();
+      await this.io.save(url, "application/json", bytes, "storage", "",
+        "Live " + data.area + "." + data.method + " call");
       return;
     }
     if (!["blob", "shader"].includes(String(data.kind)) || typeof data.data !== "string" ||
@@ -205,6 +289,20 @@ export class NativeObserver {
       JSON.stringify({ source: "native-hook", sequence: data.sequence,
         ...(data.kind === "shader" ? { language: data.language, shaderId: data.shaderId } : {}) }),
       data.kind === "blob" && typeof data.originalURL === "string" ? data.originalURL.slice(0, 8192) : undefined);
+  }
+  async ensure(context: { id: number; target: string }, origins: string[], allOrigins: boolean) {
+    // A newly created tab can navigate while addBinding/addScript is in flight.
+    // Verify the actual new default world, without resetting an existing hook.
+    await this.io.send("Runtime.addBinding", { name: this.binding, executionContextId: context.id }, context.target);
+    const expression = `(() => { const control = Object.getOwnPropertyDescriptor(globalThis, ${JSON.stringify(this.control)})?.value;
+      if (typeof control === "function") { control("ping"); return true; }
+      ${this.source(origins, allOrigins)}\n
+      return typeof Object.getOwnPropertyDescriptor(globalThis, ${JSON.stringify(this.control)})?.value === "function"; })()`;
+    const result = await this.io.send<Protocol.Runtime.EvaluateResponse>("Runtime.evaluate", {
+      expression, contextId: context.id, silent: true, returnByValue: true,
+    }, context.target);
+    if (result.exceptionDetails || result.result.value !== true)
+      throw Error(result.exceptionDetails?.text ?? "Native observer is not ready in this document");
   }
   async heartbeat(contexts: Array<{ id: number; target: string }>) {
     await Promise.allSettled(contexts.map((context) => this.io.send("Runtime.evaluate", {

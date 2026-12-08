@@ -63,7 +63,7 @@ test("MV3 exports runtime cycles/lexicals/listeners, revoked Blob, real GLSL and
   const origin = "http://127.0.0.1:" + address.port;
   const ctx = await chromium.launchPersistentContext(path.join(dir, "profile"), {
     headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE ?? chromium.executablePath(),
-    args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    args: ["--headless=new", "--disable-extensions-except=" + ext, "--load-extension=" + ext, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
     ignoreDefaultArgs: ["--disable-extensions"],
   });
   t.after(() => ctx.close());
@@ -91,7 +91,8 @@ test("MV3 exports runtime cycles/lexicals/listeners, revoked Blob, real GLSL and
   assert.deepEqual(counters, { getter: 0, json: 0, proxy: 0, restored: true });
   const output = await ctx.newPage(); await output.goto(base + "/export.html?session=" + session + "&format=zip");
   await output.evaluate(() => Object.defineProperty(window, "showSaveFilePicker", { value: undefined, configurable: true }));
-  const pending = output.waitForEvent("download"); await output.locator("button").click();
+  await output.locator("#profile").selectOption("compatibility");
+  const pending = output.waitForEvent("download"); await output.locator("button:not(#cancel)").click();
   const download = await pending; const file = path.join(dir, "capture.zip"); await download.saveAs(file);
   const zip = new ZipReader(new Uint8ArrayReader(new Uint8Array(await readFile(file))));
   const entries = await zip.getEntries();

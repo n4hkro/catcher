@@ -36,15 +36,18 @@ try {
   let heapPeak = before.heapUsed, rssPeak = before.rss, exportedBytes = 0, entries = 0, previous = -1;
   const started = performance.now();
   const reader = harStream(completed).getReader();
+  const decoder = new TextDecoder(); let pendingEntry = "";
   try {
     for (;;) {
       const item = await reader.read();
       if (item.done) break;
       exportedBytes += item.value.length;
-      if (item.value.length > bodyBytes) {
-        let text = new TextDecoder().decode(item.value);
-        if (text.startsWith(",")) text = text.slice(1);
-        const entry = JSON.parse(text) as { startedDateTime: string; response: { content: { text: string } } };
+      const text = decoder.decode(item.value, { stream: true });
+      if (pendingEntry || /^,?\{"startedDateTime"/.test(text)) {
+        pendingEntry += pendingEntry ? text : text.replace(/^,/, "");
+        let entry: { startedDateTime: string; response: { content: { text: string } } };
+        try { entry = JSON.parse(pendingEntry); } catch { continue; }
+        pendingEntry = "";
         const at = Date.parse(entry.startedDateTime);
         assert(at >= previous); previous = at;
         assert.equal(entry.response.content.text, "A".repeat(bodyBytes));
@@ -57,6 +60,7 @@ try {
   } finally { await reader.cancel(); }
   const milliseconds = performance.now() - started;
   assert.equal(entries, requests);
+  assert.equal(pendingEntry, "");
   globalThis.gc?.();
   console.log(JSON.stringify({ environment: { node: process.version, platform: process.platform, indexedDB: "fake-indexeddb" },
     requests, uniqueStoredBodyBytes: bodyBytes, exportedBytes, entries, milliseconds,

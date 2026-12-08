@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="az">
+  <head>
+    <meta charset="utf-8">
+    <title>Catcher</title>
+    <style>body{color:#172333;width:360px;margin:16px;font:14px system-ui,sans-serif}h1{font-size:20px}input,button,select{font:inherit;margin:3px;padding:6px}button{cursor:pointer}p{overflow-wrap:anywhere}select{max-width:335px}label{margin:8px 0;display:block}#status{min-height:2em}</style>
+    <script type="module" crossorigin src="/chunks/popup-Cr9ARldD.js"></script>
+    <link rel="modulepreload" crossorigin href="/chunks/urls-ybkOypev.js">
+  </head>
+  <body>
+    <h1>Catcher</h1>
+    <label><input id="deep" type="checkbox">Dərin toplama: səhifə, kod,
+      API cavabları və canlı mesajlar</label>
+    <p>
+      Hər iki rejim səhifənin görünən mətnini, DOM inventarını, storage
+      açarlarını və IndexedDB/CacheStorage/service worker metadata-sını qeydə
+      alır.
+      Dərin rejim əlavə olaraq tam URL-ləri (query dəyərləri ilə), sorğu və
+      cavab başlıqlarını və məzmununu, sayt yaddaşını və cookie-ləri saxlayır.
+      O, səhifədə bəyan edilmiş source map URL-lərinə bir dəfə GET sorğusu da
+      göndərə bilər. İxracda token, cookie və şəxsi məlumat ola bilər. Tam
+      şəbəkə tarixçəsi üçün sessiya başladıqdan sonra səhifəni yeniləyin və
+      lazım olan bölmələri açın.
+      Snapshot həmçinin saytın daxili fayllarını, canvas və yaradılmış resursları
+      saxlayır; kodda göstərilən source map fayllarını da əldə edir. JavaScript
+      vəziyyəti və düymələrin hadisə kodları da çıxarılır. Sessiya zamanı yaranan
+      blob-lar və shader mənbələri yaradılan anda izlənir.
+    </p>
+    <label><input id="static" type="checkbox">DevTools açıq olanda statik
+      resursları saxla</label><button id="start">Başlat</button><button id="snap">Snapshot</button><button id="stop">Dayandır</button>
+    <label>Əlavə sayt origin-i<input id="origin" placeholder="https://cdn.example"></label><button id="allow">İcazə ver</button>
+    <p id="detected"></p>
+    <button id="allow-detected">Aşkarlanan originlərə icazə ver</button>
+    <label>Sessiyalar<select id="sessions"></select></label><button id="json">JSON</button><button id="zip">ZIP</button><button id="delete">Sil</button><button id="refresh">Yenilə</button>
+    <p id="stats"></p>
+    <p id="status" role="status"></p>
+  </body>
+</html>

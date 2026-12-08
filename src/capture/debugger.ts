@@ -1,7 +1,8 @@
 import type { Protocol } from "devtools-protocol";
 import { LIMITS, type ArtifactPurpose, type Session } from "../core/protocol";
-import { allowedOrigin, endpoint } from "../core/urls";
-import { loss, saveAsset, writeBatch } from "../storage/database";
+import { endpoint, permissionPattern } from "../core/urls";
+import { captureAllows } from "../core/capture-scope";
+import { createAssetWriter, noteStorageFailure, saveAsset, writeBatch } from "../storage/database";
 import { NetworkCapture, decodeBody, type CaptureIO } from "./network";
 import { computedStyles, scopedSnapshot } from "./snapshot";
 import { storageExpression } from "./page-state";
@@ -12,8 +13,8 @@ import { RuntimeState } from "./runtime-state";
 import { EventListeners } from "./listeners";
 import { NativeObserver } from "./native-observer";
 import { frameAccessUrl, sameFrameDocument, type BrowserFrame } from "./frames";
+import { captureScheduler, releaseCdpBuffers, reserveCdpBuffer } from "./scheduler";
 
-const marker = "catcher-debugger-session";
 type Target = { url: string; initialized: boolean; type: "page" | "iframe" | "worker" | "service-worker" };
 type Context = { url: string; frame: string; internal: boolean; default: boolean };
 const workerTarget = (type: Target["type"]) => type === "worker" || type === "service-worker";
@@ -43,18 +44,33 @@ export class DebuggerCapture {
   private backendNodes = new Map<string, Set<number>>();
   private attached = false;
   private stopping = false;
+  private closed = false;
+  private nativeDrained = false;
+  private permissionEpoch = 0;
+  private stopTask?: Promise<void>;
   private heartbeat?: ReturnType<typeof setInterval>;
   private snapshotTask?: Promise<void>;
   private io: CaptureIO;
+  get connected() { return this.attached; }
+  private readonly marker: string;
   constructor(private session: Session) {
+    this.marker = "catcher-debugger-session" + (session.scope === "all-tabs" ? "-" + session.tab : "");
     this.io = {
-      allows: (url) => allowedOrigin(this.session.origins, url),
+      allows: (url) => captureAllows(this.session, url),
       send: <T>(method: string, params?: object, target?: string) =>
         this.send<T>(method, params, target),
       save: (url, mime, bytes, purpose, requestId, label, originalUrl) =>
         this.save(url, mime, bytes, purpose, requestId, label, originalUrl),
-      loss: (code, count) => loss(this.session.id, code, count),
+      openBody: async (url, mime, requestId) => {
+        const epoch = this.permissionEpoch;
+        if (this.closed || !this.io.allows(url) || !await this.permitted(url)) return null;
+        return createAssetWriter(this.session.id, url, mime, this.session.tab, "debugger", { purpose: "response", requestId },
+          () => !this.closed && epoch === this.permissionEpoch);
+      },
+      work: (job) => captureScheduler.run(this.session.tab, job),
+      loss: (code, count = 1) => this.io.emit({ kind: "diagnostic", code, count }),
       emit: async (event, document = "", at = Date.now()) => {
+        if (this.closed) return;
         await writeBatch(
           {
             session: this.session.id,
@@ -62,9 +78,9 @@ export class DebuggerCapture {
             sequence: 0,
             items: [{ at, event }],
           },
-          { source: "debugger", frame: -1, document, page: null },
+          { source: "debugger", tab: this.session.tab, frame: -1, document, page: null },
           false,
-        );
+        ).catch(async (error) => { await noteStorageFailure(error); throw error; });
       },
     };
     this.network = new NetworkCapture(this.io);
@@ -73,7 +89,14 @@ export class DebuggerCapture {
     this.sourceMaps = new DeclaredSourceMaps(this.io);
     this.runtimeState = new RuntimeState(this.io);
     this.listeners = new EventListeners(this.io);
-    this.native = new NativeObserver(this.io, session.id);
+    this.native = new NativeObserver(this.io, session.id + (session.scope === "all-tabs" ? "-" + session.tab : ""));
+  }
+  invalidatePermissions() { this.permissionEpoch++; }
+  private async permitted(url: string) {
+    const parsed = new URL(url);
+    if (parsed.protocol === "ws:") parsed.protocol = "http:";
+    if (parsed.protocol === "wss:") parsed.protocol = "https:";
+    return !chrome.permissions?.contains || await chrome.permissions.contains({ origins: [permissionPattern(parsed.origin)] });
   }
   private send<T>(
     method: string,
@@ -123,9 +146,9 @@ export class DebuggerCapture {
     this.drainJobs();
   }
   private drainJobs() {
-    while (!this.stopping && this.tasks.size < LIMITS.captureTasks && this.jobs.length) {
+    while (!this.closed && this.tasks.size < LIMITS.captureTasks && this.jobs.length) {
       const job = this.jobs.shift()!;
-      this.track(job.run().catch(async (error) => {
+      this.track(captureScheduler.run(this.session.tab, async () => { if (!this.closed) await job.run(); }).catch(async (error) => {
         await this.io.emit({
           kind: "diagnostic",
           code: "cdp-" + job.code + "-unavailable",
@@ -136,7 +159,7 @@ export class DebuggerCapture {
     }
   }
   private async flushJobs() {
-    while (this.jobs.length) {
+    while ((this.jobs.length || this.tasks.size) && !this.closed) {
       this.drainJobs();
       if (!this.tasks.size) break;
       await Promise.allSettled([...this.tasks]);
@@ -151,7 +174,8 @@ export class DebuggerCapture {
     label?: string,
     originalUrl?: string,
   ) {
-    if (url.length > 8192 || !this.io.allows(url)) return null;
+    const epoch = this.permissionEpoch;
+    if (this.closed || url.length > 8192 || !this.io.allows(url) || !await this.permitted(url)) return null;
     return saveAsset(
       this.session.id,
       url,
@@ -170,7 +194,8 @@ export class DebuggerCapture {
         label: label?.slice(0, 240),
         originalUrl,
       },
-    );
+      () => !this.closed && epoch === this.permissionEpoch,
+    ).catch(async (error) => { await noteStorageFailure(error); throw error; });
   }
   private async json(
     url: string,
@@ -181,24 +206,29 @@ export class DebuggerCapture {
     const bytes = new TextEncoder().encode(JSON.stringify(data));
     await this.save(url, "application/json", bytes, purpose, "", label);
   }
-  async start() {
-    const saved = (await chrome.storage.session.get(marker))[marker] as
+  async start(recover = true) {
+    const saved = (recover ? (await chrome.storage.session.get(this.marker))[this.marker] : undefined) as
       | { id?: string; tab?: number }
       | undefined;
     let recovered = false;
     if (saved?.id === this.session.id && saved.tab === this.session.tab) {
       try {
-        await this.send("Runtime.enable");
+        // Probe without consuming executionContextCreated before the new
+        // instance is ready to receive events.
+        await this.send("Page.getFrameTree");
         recovered = true;
-      } catch {
-        /* browser detached while worker was gone */
+      } catch (error) {
+        // A terminated worker can leave an owned but unusable CDP connection.
+        // Only the matching session marker authorizes releasing that connection.
+        await this.io.emit({ kind: "diagnostic", code: "cdp-worker-reconnect", count: 1, detail: String(error).slice(0, 360) });
+        await chrome.debugger.detach({ tabId: this.session.tab }).catch(() => {});
       }
     }
     if (!recovered)
       await chrome.debugger.attach({ tabId: this.session.tab }, "1.3");
     this.attached = true;
     await chrome.storage.session.set({
-      [marker]: { id: this.session.id, tab: this.session.tab },
+      [this.marker]: { id: this.session.id, tab: this.session.tab },
     });
     const tab = await chrome.tabs.get(this.session.tab);
     this.targets.set("", {
@@ -206,12 +236,20 @@ export class DebuggerCapture {
       initialized: false,
       type: "page",
     });
+    if (recovered) {
+      // Domains remain enabled across MV3 worker restarts. Re-enable them from
+      // a clean subscription so current worlds/scripts/child targets replay.
+      await this.send("Target.setAutoAttach", { autoAttach: false, waitForDebuggerOnStart: false, flatten: true }).catch(() => {});
+      for (const domain of ["Runtime", "Debugger", "CSS"])
+        await this.send(domain + ".disable").catch(() => {});
+    }
     await this.initialize("");
+    await this.readyDocument();
     this.heartbeat = setInterval(() => {
       if (this.attached && !this.stopping && this.tasks.size < LIMITS.captureTasks)
         this.track(this.native.heartbeat(this.defaultContexts()));
     }, 10_000);
-    if (recovered) await this.io.loss("cdp-worker-recovered");
+    if (recovered) await this.io.emit({ kind: "diagnostic", code: "cdp-worker-recovered", count: 1, outcome: "recovered" });
     this.track(this.snapshot());
   }
   private async initialize(target: string) {
@@ -219,15 +257,16 @@ export class DebuggerCapture {
     if (!entry || entry.initialized) return;
     entry.initialized = true;
     try {
-      await this.send(
+      if (reserveCdpBuffer(this, target, LIMITS.cdpBuffer, LIMITS.cdpGlobalBuffer)) await this.send(
         "Network.enable",
         {
-          maxTotalBufferSize: LIMITS.totalAssets,
-          maxResourceBufferSize: LIMITS.asset,
+          maxTotalBufferSize: LIMITS.cdpBuffer,
+          maxResourceBufferSize: LIMITS.cdpBuffer,
           maxPostDataSize: LIMITS.asset,
         },
         target,
       );
+      else await this.io.loss("cdp-global-network-buffer-unavailable");
       // Chromium 159's durable store returns an empty bufferedData for an
       // already-started response stream, silently losing its first bytes.
       // Disable it explicitly (also on recovery) and use the renderer buffer.
@@ -236,14 +275,16 @@ export class DebuggerCapture {
         // Source labels are page-controlled; establish browser context origins
         // before CSS.enable and Debugger.enable deliver existing sources.
         "Runtime.enable",
-        ...(workerTarget(entry.type) ? [] : ["Page.enable", "DOM.enable", "CSS.enable", "DOMStorage.enable"]),
+        // chrome.debugger does not expose DOMStorage. NativeObserver records
+        // supported Storage method calls; isolated snapshots retain full state.
+        ...(workerTarget(entry.type) ? [] : ["Page.enable", "DOM.enable", "CSS.enable"]),
         "Debugger.enable",
       ]) {
         await this.attempt("cdp-" + method.replace(".", "-") + "-unavailable",
           async () => { await this.send(method, {}, target); });
       }
       if (!workerTarget(entry.type)) await this.attempt("native-observer-unavailable", () =>
-        this.native.install(target, false, this.session.origins));
+        this.native.install(target, false, this.session.origins, this.session.scope === "all-tabs"));
       await this.send(
         "Target.setAutoAttach",
         {
@@ -271,7 +312,7 @@ export class DebuggerCapture {
     // Chromium 159's renderer. Enable network/debugger before resuming, then
     // install the optional native observer once the worker is runnable.
     if (workerTarget(entry.type)) await this.attempt("native-observer-unavailable", () =>
-      this.native.install(target, true, this.session.origins));
+      this.native.install(target, true, this.session.origins, this.session.scope === "all-tabs"));
   }
   update(session: Session) {
     this.session = session;
@@ -279,12 +320,28 @@ export class DebuggerCapture {
       if (!entry.initialized && (entry.type === "iframe" || this.io.allows(entry.url)))
         this.track(entry.type === "iframe" ? this.initializeFrame(target) : this.initialize(target));
       else if (entry.initialized)
-        this.track(this.native.install(target, workerTarget(entry.type), session.origins));
+        this.track(this.native.install(target, workerTarget(entry.type), session.origins, session.scope === "all-tabs"));
   }
   private rememberFrame(frame: BrowserFrame, target: string) {
     this.frames.set(frame.id, frame);
     this.frameUrls.set(frame.id, frame.url);
     this.frameTargets.set(frame.id, target);
+  }
+  private async proveLocalFrame(frame: BrowserFrame, target: string): Promise<BrowserFrame> {
+    if (!this.io.allows(frame.url) && !/^(about:(blank|srcdoc)([?#]|$)|blob:)/.test(frame.url)) return frame;
+    // Chrome 158 reports :// for some inherited frames in Page.getFrameTree.
+    // Read the browser-created isolated world; never infer permission from the
+    // parent's URL or a page-controlled sourceURL label.
+    const world = await this.send<Protocol.Page.CreateIsolatedWorldResponse>("Page.createIsolatedWorld",
+      { frameId: frame.id, worldName: "catcher-origin-proof", grantUniveralAccess: false }, target);
+    const response = await this.send<Protocol.Runtime.EvaluateResponse>("Runtime.evaluate", {
+      expression: "({url:location.href,origin:globalThis.origin})", contextId: world.executionContextId,
+      returnByValue: true, silent: true,
+    }, target);
+    const value = response.result.value as { url?: string; origin?: string } | undefined;
+    if (!response.exceptionDetails && value?.url && value.origin && sameFrameDocument(frame, value.url))
+      return { ...frame, securityOrigin: value.origin };
+    return { ...frame, securityOrigin: "null" };
   }
   private captureStylesheet(target: string, header: Protocol.CSS.CSSStyleSheetHeader) {
     const context = [...this.contexts.entries()].find(([key, value]) =>
@@ -294,13 +351,13 @@ export class DebuggerCapture {
     if (!this.io.allows(url)) return;
     this.schedule("stylesheet", async () => {
       if (!this.io.allows(context.url)) return;
-      if (header.sourceMapURL) await this.sourceMaps.capture(header.sourceMapURL, url);
       const { text } = await this.send<Protocol.CSS.GetStyleSheetTextResponse>(
         "CSS.getStyleSheetText", { styleSheetId: header.styleSheetId }, target,
       );
       if (!this.io.allows(context.url)) return;
       await this.save(url, "text/css", new TextEncoder().encode(text), "stylesheet",
         header.styleSheetId, header.isConstructed ? "Constructed stylesheet" : "CSSOM stylesheet");
+      if (header.sourceMapURL) this.schedule("source-map", () => this.sourceMaps.capture(header.sourceMapURL!, url));
     });
   }
   private captureScript(target: string, event: Protocol.Debugger.ScriptParsedEvent) {
@@ -312,7 +369,6 @@ export class DebuggerCapture {
     if (!this.io.allows(url)) return;
     this.schedule("script", async () => {
       if (!this.io.allows(context.url)) return;
-      if (event.sourceMapURL) await this.sourceMaps.capture(event.sourceMapURL, url);
       const { scriptSource, bytecode } = await this.send<Protocol.Debugger.GetScriptSourceResponse>(
         "Debugger.getScriptSource", { scriptId: event.scriptId }, target,
       );
@@ -329,11 +385,13 @@ export class DebuggerCapture {
         "script", event.scriptId, JSON.stringify({
           inline: !event.url, originalURL: event.url, sourceMapURL: event.sourceMapURL ?? "",
         }));
+      if (event.sourceMapURL) this.schedule("source-map", () => this.sourceMaps.capture(event.sourceMapURL!, url));
     });
   }
   private frameDiagnostic(code: string, frame: BrowserFrame, target: string, detail: string) {
     return this.io.emit({
       kind: "diagnostic", code, count: 1, detail: detail.slice(0, 360),
+      outcome: code.includes("origin") || code.endsWith("excluded") ? "not-permitted" : "loss",
       url: endpoint(frame.url), rawUrl: frame.url.slice(0, 8192),
       frameId: frame.id.slice(0, 120), targetSession: (target || "root").slice(0, 120),
       ...(frame.securityOrigin !== undefined ? { securityOrigin: frame.securityOrigin.slice(0, 300) } : {}),
@@ -345,7 +403,7 @@ export class DebuggerCapture {
     let frame: BrowserFrame = { id: target, url: entry.url };
     try {
       const { frameTree } = await this.send<Protocol.Page.GetFrameTreeResponse>("Page.getFrameTree", {}, target);
-      frame = frameTree.frame;
+      frame = await this.proveLocalFrame(frameTree.frame, target);
       this.rememberFrame(frame, target);
       entry.url = frame.url;
       if (frameAccessUrl(frame, (url) => this.io.allows(url))) {
@@ -366,9 +424,21 @@ export class DebuggerCapture {
     method: string,
     raw: unknown,
   ) {
-    if (!this.attached || this.stopping || source.tabId !== this.session.tab)
+    if (!this.attached || this.closed || source.tabId !== this.session.tab)
       return;
     const target = source.sessionId ?? "";
+    if (this.stopping) {
+      // Auto-attach may have paused a target immediately before Stop. Resume it
+      // even though no new collectors are admitted.
+      if (method === "Target.attachedToTarget") {
+        const id = (raw as Protocol.Target.AttachedToTargetEvent).sessionId;
+        this.track(this.send<void>("Runtime.runIfWaitingForDebugger", {}, id).catch(() => {}));
+        return;
+      }
+      // The hook stop command drains Blob promises and queued Storage records.
+      // Those already admitted observations still arrive via binding events.
+      if (method !== "Runtime.bindingCalled" || this.nativeDrained) return;
+    }
     if (method === "Target.attachedToTarget") {
       const p = raw as Protocol.Target.AttachedToTargetEvent;
       if (this.targets.size >= 128) {
@@ -405,6 +475,7 @@ export class DebuggerCapture {
     if (method === "Target.detachedFromTarget") {
       const id = (raw as Protocol.Target.DetachedFromTargetEvent).sessionId;
       this.network.detach(id);
+      releaseCdpBuffers(this, LIMITS.cdpBuffer, id);
       this.targets.delete(id);
       this.backendNodes.delete(id);
       for (const [key, value] of this.sheets)
@@ -442,11 +513,15 @@ export class DebuggerCapture {
         internal: c.name === "catcher-storage",
         default: aux?.isDefault ?? workerTarget(this.targets.get(target)?.type ?? "page"),
       });
+      if (aux?.isDefault && this.io.allows(c.origin) && !workerTarget(this.targets.get(target)!.type))
+        this.track(this.native.ensure({ id: c.id, target }, this.session.origins, this.session.scope === "all-tabs")
+          .catch(() => {})); // A context can disappear during navigation; readyDocument retries current worlds.
     }
     if (method === "Runtime.bindingCalled") {
       const event = raw as Protocol.Runtime.BindingCalledEvent;
       const context = this.contexts.get(target + "\0" + event.executionContextId);
-      const url = context && (this.frameUrls.get(context.frame) || context.url);
+      const frame = context && this.frames.get(context.frame);
+      const url = frame ? frameAccessUrl(frame, (raw) => this.io.allows(raw)) : context?.url;
       if (context?.default && this.io.allows(context.url) && url && event.name === this.native.binding) {
         if (this.tasks.size < LIMITS.captureTasks) this.track(this.native.receive(event, url, target));
         else this.track(this.io.loss("native-resource-backpressure"));
@@ -467,7 +542,7 @@ export class DebuggerCapture {
     }
     if (method === "CSS.styleSheetAdded") {
       const header = (raw as Protocol.CSS.StyleSheetAddedEvent).header;
-      if (this.sheets.size < LIMITS.files)
+      if (this.sheets.size < LIMITS.sourceRegistry)
         this.sheets.set(target + "\0" + header.styleSheetId, {
           target,
           header,
@@ -489,34 +564,10 @@ export class DebuggerCapture {
     if (method === "Debugger.scriptParsed") {
       const event = raw as Protocol.Debugger.ScriptParsedEvent;
       if (event.url.startsWith("catcher://") || this.contexts.get(target + "\0" + event.executionContextId)?.internal) return;
-      if (this.scripts.size < LIMITS.files)
+      if (this.scripts.size < LIMITS.sourceRegistry)
         this.scripts.set(target + "\0" + event.scriptId, { target, event });
       else this.track(this.io.loss("cdp-script-limit"));
       this.captureScript(target, event);
-    }
-    if (
-      method === "DOMStorage.domStorageItemAdded" ||
-      method === "DOMStorage.domStorageItemUpdated" ||
-      method === "DOMStorage.domStorageItemRemoved" ||
-      method === "DOMStorage.domStorageItemsCleared"
-    ) {
-      const event = raw as {
-        storageId: { securityOrigin?: string; storageKey?: string; isLocalStorage: boolean };
-        key?: string;
-        oldValue?: string;
-        newValue?: string;
-      };
-      const origin = event.storageId.securityOrigin ?? event.storageId.storageKey ?? "";
-      if (this.io.allows(origin + "/")) {
-        const at = Date.now();
-        this.schedule("storage-change", async () => {
-          const bytes = new TextEncoder().encode(JSON.stringify({ method, event }));
-          await this.save(origin + "/", "application/json", bytes, "storage", "",
-            "Live DOM storage change: " + method);
-          await this.io.emit({ kind: "diagnostic", code: "cdp-storage-change-recorded",
-            count: 1, detail: method + " at " + origin }, target, at);
-        });
-      }
     }
     if (
       method === "Runtime.consoleAPICalled" ||
@@ -535,10 +586,12 @@ export class DebuggerCapture {
   async detached(tab: number, reason: string) {
     if (tab !== this.session.tab || !this.attached || this.stopping) return;
     this.attached = false;
+    releaseCdpBuffers(this, LIMITS.cdpBuffer);
     clearInterval(this.heartbeat);
-    await this.io.loss("cdp-detached-" + reason.slice(0, 40));
+    if (reason !== "tab_closed" && reason !== "target_closed")
+      await this.io.loss("cdp-detached-" + reason.slice(0, 40));
     await this.network.stop();
-    await chrome.storage.session.remove(marker);
+    await chrome.storage.session.remove(this.marker);
   }
   private defaultContexts() {
     return [...this.contexts.entries()].filter(([, c]) => c.default && this.io.allows(c.url)).map(([key]) => {
@@ -546,7 +599,17 @@ export class DebuggerCapture {
       return { target: target!, id: Number(id) };
     });
   }
+  async readyDocument() {
+    let ready = 0;
+    for (const context of this.defaultContexts()) {
+      if (workerTarget(this.targets.get(context.target)?.type ?? "page")) continue;
+      await this.attempt("native-observer-unavailable", () =>
+        this.native.ensure(context, this.session.origins, this.session.scope === "all-tabs").then(() => { ready++; }));
+    }
+    return ready;
+  }
   snapshot(): Promise<void> {
+    if (this.stopping || this.closed) return this.snapshotTask ?? Promise.resolve();
     if (this.snapshotTask) return this.snapshotTask;
     this.snapshotTask = this.takeSnapshot().finally(() => {
       this.snapshotTask = undefined;
@@ -565,6 +628,7 @@ export class DebuggerCapture {
         kind: "diagnostic",
         code,
         count: 1,
+        outcome: /wasn't found|was not found|not supported|Unknown method|Method not found/i.test(String(error)) ? "not-supported" : "loss",
         detail: String(error).slice(0, 360),
       });
     }
@@ -576,12 +640,13 @@ export class DebuggerCapture {
       let pageUrl: string | null = null;
       const snapshotFrames = new Map<string, BrowserFrame>();
       const excludedFrames = new Map<string, { frame: BrowserFrame; target: string }>();
-      const rememberTree = (tree: Protocol.Page.FrameTree, owner: string) => {
-        this.rememberFrame(tree.frame, owner);
-        snapshotFrames.set(tree.frame.id, tree.frame);
-        if (!frameAccessUrl(tree.frame, (url) => this.io.allows(url)))
-          excludedFrames.set(tree.frame.id, { frame: tree.frame, target: owner });
-        for (const child of tree.childFrames ?? []) rememberTree(child, owner);
+      const rememberTree = async (tree: Protocol.Page.FrameTree, owner: string) => {
+        const frame = await this.proveLocalFrame(tree.frame, owner).catch(() => ({ ...tree.frame, securityOrigin: "null" }));
+        this.rememberFrame(frame, owner);
+        snapshotFrames.set(frame.id, frame);
+        if (!frameAccessUrl(frame, (url) => this.io.allows(url)))
+          excludedFrames.set(frame.id, { frame, target: owner });
+        for (const child of tree.childFrames ?? []) await rememberTree(child, owner);
       };
       await this.attempt("cdp-frame-tree-unavailable", async () => {
         const result = await this.send<Protocol.Page.GetFrameTreeResponse>(
@@ -590,8 +655,8 @@ export class DebuggerCapture {
           target,
         );
         entry.url = result.frameTree.frame.url;
-        rememberTree(result.frameTree, target);
-        pageUrl = frameAccessUrl(result.frameTree.frame, (url) => this.io.allows(url));
+        await rememberTree(result.frameTree, target);
+        pageUrl = frameAccessUrl(snapshotFrames.get(result.frameTree.frame.id)!, (url) => this.io.allows(url));
       });
       if (!pageUrl) continue;
       if (!target) {
@@ -602,7 +667,7 @@ export class DebuggerCapture {
           try {
             const { frameTree } = await this.send<Protocol.Page.GetFrameTreeResponse>("Page.getFrameTree", {}, owner);
             child.url = frameTree.frame.url;
-            rememberTree(frameTree, owner);
+            await rememberTree(frameTree, owner);
           } catch (error) {
             const frame = { id: owner, url: child.url };
             excludedFrames.set(owner, { frame, target: owner });
@@ -693,10 +758,12 @@ export class DebuggerCapture {
     }
     // Limit concurrency so large styles/source bundles cannot flood the worker.
     const jobs: Array<() => Promise<void>> = [];
-    for (const [frameId, url] of this.frameUrls) {
+    for (const [frameId] of this.frameUrls) {
       const frame = this.frames.get(frameId);
-      if (!this.io.allows(url) || !frame || !frameAccessUrl(frame, (raw) => this.io.allows(raw))) continue;
+      const url = frame && frameAccessUrl(frame, (raw) => this.io.allows(raw));
+      if (!frame || !url) continue;
       const target = this.frameTargets.get(frameId) ?? "";
+      const stillCurrent = () => this.frames.get(frameId) === frame && !!frameAccessUrl(frame, (raw) => this.io.allows(raw)) && !this.closed;
       jobs.push(() =>
         this.attempt("cdp-accessibility-unavailable", async () => {
           const tree =
@@ -705,6 +772,7 @@ export class DebuggerCapture {
               { frameId },
               target,
             );
+          if (!stillCurrent()) return;
           await this.json(
             url,
             { frameId, ...tree },
@@ -742,9 +810,9 @@ export class DebuggerCapture {
               }, this.backendNodes.get(target)));
           }
           await this.attempt("cdp-opfs-unavailable", () =>
-            this.frameArtifacts.fileSystem(world.executionContextId, target));
+            this.frameArtifacts.fileSystem(world.executionContextId, target, { frame, url, current: stillCurrent }));
           await this.attempt("cdp-generated-unavailable", () =>
-            this.frameArtifacts.generated(world.executionContextId, target));
+            this.frameArtifacts.generated(world.executionContextId, target, { frame, url, current: stillCurrent }));
           const response = await this.send<Protocol.Runtime.EvaluateResponse>(
             "Runtime.evaluate",
             {
@@ -765,13 +833,13 @@ export class DebuggerCapture {
             truncated: number;
             complete: boolean;
           };
-          if (!this.io.allows(value.url)) throw Error("Storage frame navigated outside session origins");
+          if (!stillCurrent() || !sameFrameDocument(frame, value.url)) throw Error("Storage frame document changed");
           if (value.errors.length)
             await this.io.loss("storage-partial", value.errors.length);
           if (value.truncated)
             await this.io.loss("storage-budget", value.truncated);
           await this.json(
-            value.url,
+            url,
             response.result.value,
             "storage",
             "Web storage values, IndexedDB schemas and records",
@@ -817,27 +885,47 @@ export class DebuggerCapture {
       }),
     );
   }
-  async stop() {
+  stop(snapshot = true) {
+    return this.stopTask ??= this.stopOnce(snapshot);
+  }
+  private async stopOnce(snapshot: boolean) {
+    // Close event admission before awaiting anything; accepted jobs may drain.
+    this.stopping = true;
+    clearInterval(this.heartbeat);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timeout = false;
+    let stage = "network";
     try {
-      await this.checkpoint();
-    } finally {
-      clearInterval(this.heartbeat);
-      await this.flushJobs();
-      await this.native.stop(this.defaultContexts()).catch(() => this.io.loss("native-observer-stop-error"));
-      await this.flushJobs();
-      this.stopping = true;
-      try {
+      const nativeStop = this.native.stop(this.defaultContexts()).catch(() => this.io.loss("native-observer-stop-error"))
+        .finally(() => { this.nativeDrained = true; });
+      const drain = (async () => {
+        // Finalize accepted network bodies before optional snapshots can exhaust the deadline.
         await this.network.stop();
-        while (this.tasks.size) await Promise.allSettled([...this.tasks]);
-      } finally {
+        stage = "snapshot";
+        await this.snapshotTask;
+        if (snapshot) await this.takeSnapshot();
+        stage = "native";
+        await nativeStop;
+        stage = "jobs";
+        await this.flushJobs();
+      })();
+      await Promise.race([drain, new Promise<void>((resolve) => {
+        timer = setTimeout(() => { timeout = true; resolve(); }, 20_000);
+      })]);
+      if (timeout) await this.io.emit({ kind: "diagnostic", code: "cdp-stop-deadline", count: 1, outcome: "partial",
+        detail: `Stop deadline at ${stage}; network ${JSON.stringify(this.network.workload)}; queue ${JSON.stringify(captureScheduler.state)}. Durable prefixes remain partial; late results fenced.` });
+    } finally {
+        clearTimeout(timer);
+        this.closed = true;
+        releaseCdpBuffers(this, LIMITS.cdpBuffer);
+        this.jobs = [];
         if (this.attached) {
           await chrome.debugger
             .detach({ tabId: this.session.tab })
             .catch(() => {});
           this.attached = false;
         }
-        await chrome.storage.session.remove(marker);
-      }
+        await chrome.storage.session.remove(this.marker);
     }
   }
 }

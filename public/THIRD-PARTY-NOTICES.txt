@@ -1,5 +1,9 @@
 @zip.js/zip.js 2.25.1
 
+Distribution note for Catcher 2.6.0: hash-wasm 4.13.0 (license below) is
+also a direct dependency for incremental SHA-256 of durable capture chunks.
+zip.js supplies ZIP64 compression; warcio supplies compatibility WARC output.
+
 BSD 3-Clause License
 
 Copyright (c) 2023, Gildas Lormeau

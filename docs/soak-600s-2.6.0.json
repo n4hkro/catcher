@@ -1,0 +1,11 @@
+{
+  "version": "2.6.0",
+  "status": "incomplete",
+  "durationSeconds": 600,
+  "rounds": 730,
+  "fixtureRequests": 14600,
+  "stopResult": "returned",
+  "finalization": "post-stop IndexedDB event readback failed when the browser page execution context was destroyed",
+  "metrics": "No complete observations/report were produced; this run is not counted as passing soak coverage.",
+  "evidence": ".local/verification-2.6.0/soak-600s.log"
+}

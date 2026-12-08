@@ -25,6 +25,16 @@ function fixture() {
   return { io, events, losses, files };
 }
 
+test("unavailable source maps retain the requested URL and HTTP error for diagnosis", async () => {
+  const f = fixture();
+  const maps = new DeclaredSourceMaps(f.io, async () => new Response("missing", { status: 404 }));
+  await maps.capture("app.js.map", "https://fixture.test/assets/app.js");
+  const diagnostic = f.events.find((event) => event.kind === "diagnostic");
+  assert.equal(diagnostic?.code, "source-map-unavailable");
+  assert.equal(diagnostic?.rawUrl, "https://fixture.test/assets/app.js.map");
+  assert.match(diagnostic?.detail ?? "", /HTTP 404/);
+});
+
 test("unfinished fetch preserves the initial buffer before racing chunks and separates target request IDs", async () => {
   const f = fixture();
   let initial!: (value: { bufferedData: string }) => void;

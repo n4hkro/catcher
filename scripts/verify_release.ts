@@ -86,7 +86,9 @@ async function verify() {
     releaseSourceFingerprintSha256: fingerprint,
     releaseSourceFingerprintScope: "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts.",
   };
-  const reports = ["docs/verification.json", "docs/verification-" + VERSION + ".json"];
+  // Keep historical and user-owned verification snapshots immutable. Release
+  // evidence is stored in a versioned report for this build only.
+  const reports = ["docs/verification-" + VERSION + ".json"];
   for (const file of reports) {
     const report = await readJson(file);
     assert.equal(report.version, VERSION, "Report version differs: " + file);

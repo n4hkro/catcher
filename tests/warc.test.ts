@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
 import { WARCParser } from "warcio";
-import { changeSession, finishSession, saveAsset, startSession, writeBatch } from "../src/storage/database";
-import { LIMITS, type HttpExchange, type Session } from "../src/core/protocol";
+import { finishSession, saveAsset, startSession, writeBatch } from "../src/storage/database";
+import { type HttpExchange, type Session } from "../src/core/protocol";
 import { endpoint } from "../src/core/urls";
 import { warcStream } from "../src/export/warc";
 
@@ -38,16 +38,12 @@ test("WARC retains a distinct response URL when identical bytes have an HTTP rec
   await writeBatch({ session: session.id, producer: "warc", sequence: 0,
     items: [{ at: session.created, event: exchange(session, firstUrl, hash) }] },
   { source: "debugger", frame: -1, document: "main", page: null });
-  // A final asset observation can fit while its subsequent HTTP event exceeds the event budget.
-  await changeSession(session.id, (state) => { state.count = LIMITS.events - 1; });
+  // Reproduce an interrupted producer: the asset commits but its HTTP event never arrives.
   assert.equal(await saveAsset(session.id, orphanUrl, "text/plain", bytes,
     session.tab, "debugger", undefined, { purpose: "response", requestId: "orphan" }), hash);
-  await writeBatch({ session: session.id, producer: "warc", sequence: 1,
-    items: [{ at: session.created + 1, event: { ...exchange(session, orphanUrl, hash), requestId: "orphan" } }] },
-  { source: "debugger", frame: -1, document: "main", page: null });
   const completed = await finishSession(session.id);
   assert.equal(completed.assetCount, 1);
-  assert.equal(completed.losses["event-limit"], 1);
+  assert.equal(completed.losses["event-limit"], undefined);
   const entries = await archive(completed);
   assert.deepEqual(entries.filter((entry) => entry.type !== "warcinfo").map(({ type, url }) => ({ type, url })), [
     { type: "request", url: firstUrl }, { type: "response", url: firstUrl },

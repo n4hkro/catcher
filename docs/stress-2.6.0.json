@@ -1,0 +1,402 @@
+{
+  "version": "2.6.0",
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "assets": 10000,
+  "events": 1010000,
+  "uniquePayloadBytes": 1074343216,
+  "resumedExport": true,
+  "assetIngestionMs": null,
+  "ingestionMs": 566338,
+  "exportMs": 467462.69999999925,
+  "zipBytes": 1092974142,
+  "storage": {
+    "quota": 5679084210,
+    "usage": 2279584434,
+    "usageDetails": {
+      "fileSystem": 1092974308,
+      "indexedDB": 1186610077,
+      "serviceWorkerRegistrations": 49
+    }
+  },
+  "losses": {},
+  "processSamples": [
+    {
+      "at": 1796673882622,
+      "cpuSeconds": 8.9375,
+      "workingSetBytes": 670289920,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796673897410,
+      "cpuSeconds": 13.265625,
+      "workingSetBytes": 667217920,
+      "processes": 13,
+      "supported": true
+    },
+    {
+      "at": 1796673912376,
+      "cpuSeconds": 17.796875,
+      "workingSetBytes": 654602240,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796673927269,
+      "cpuSeconds": 23,
+      "workingSetBytes": 649392128,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796673942406,
+      "cpuSeconds": 27.984375,
+      "workingSetBytes": 662351872,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796673958364,
+      "cpuSeconds": 32.734375,
+      "workingSetBytes": 647499776,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796673973091,
+      "cpuSeconds": 37.625,
+      "workingSetBytes": 597553152,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796673987585,
+      "cpuSeconds": 42.546875,
+      "workingSetBytes": 538632192,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674002371,
+      "cpuSeconds": 47.984375,
+      "workingSetBytes": 554033152,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674017334,
+      "cpuSeconds": 52.671875,
+      "workingSetBytes": 553484288,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674033237,
+      "cpuSeconds": 58.234375,
+      "workingSetBytes": 546643968,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674048776,
+      "cpuSeconds": 62.078125,
+      "workingSetBytes": 514285568,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674064703,
+      "cpuSeconds": 66.9375,
+      "workingSetBytes": 507252736,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674078843,
+      "cpuSeconds": 71.78125,
+      "workingSetBytes": 515780608,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674093910,
+      "cpuSeconds": 76.21875,
+      "workingSetBytes": 501092352,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674113524,
+      "cpuSeconds": 81.046875,
+      "workingSetBytes": 488673280,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674131774,
+      "cpuSeconds": 92.1875,
+      "workingSetBytes": 471523328,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674141252,
+      "cpuSeconds": 99.6875,
+      "workingSetBytes": 477876224,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674156131,
+      "cpuSeconds": 113.21875,
+      "workingSetBytes": 486391808,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674169487,
+      "cpuSeconds": 125.765625,
+      "workingSetBytes": 514174976,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674183625,
+      "cpuSeconds": 141.3125,
+      "workingSetBytes": 510205952,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674198215,
+      "cpuSeconds": 157.90625,
+      "workingSetBytes": 503304192,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674214804,
+      "cpuSeconds": 175.515625,
+      "workingSetBytes": 524181504,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674228958,
+      "cpuSeconds": 189.921875,
+      "workingSetBytes": 523567104,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674245362,
+      "cpuSeconds": 206.671875,
+      "workingSetBytes": 516263936,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674259947,
+      "cpuSeconds": 214.359375,
+      "workingSetBytes": 504512512,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674275901,
+      "cpuSeconds": 223.71875,
+      "workingSetBytes": 514596864,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674290881,
+      "cpuSeconds": 232.015625,
+      "workingSetBytes": 512458752,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674306385,
+      "cpuSeconds": 241.171875,
+      "workingSetBytes": 517971968,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674320074,
+      "cpuSeconds": 248.03125,
+      "workingSetBytes": 501788672,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674337083,
+      "cpuSeconds": 257.390625,
+      "workingSetBytes": 504250368,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674349683,
+      "cpuSeconds": 264.28125,
+      "workingSetBytes": 500273152,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674364801,
+      "cpuSeconds": 272.953125,
+      "workingSetBytes": 501559296,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674384440,
+      "cpuSeconds": 281.5,
+      "workingSetBytes": 499576832,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674394945,
+      "cpuSeconds": 286.921875,
+      "workingSetBytes": 494448640,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674409695,
+      "cpuSeconds": 295.296875,
+      "workingSetBytes": 495775744,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674430362,
+      "cpuSeconds": 304.734375,
+      "workingSetBytes": 469602304,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674440010,
+      "cpuSeconds": 310.328125,
+      "workingSetBytes": 470118400,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674455810,
+      "cpuSeconds": 319.203125,
+      "workingSetBytes": 499367936,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674473389,
+      "cpuSeconds": 327.46875,
+      "workingSetBytes": 474451968,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674487001,
+      "cpuSeconds": 335.546875,
+      "workingSetBytes": 424611840,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674500349,
+      "cpuSeconds": 342.734375,
+      "workingSetBytes": 425156608,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674515673,
+      "cpuSeconds": 351.84375,
+      "workingSetBytes": 435990528,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674530811,
+      "cpuSeconds": 359.984375,
+      "workingSetBytes": 451018752,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674545276,
+      "cpuSeconds": 369.1875,
+      "workingSetBytes": 445440000,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674560080,
+      "cpuSeconds": 377.578125,
+      "workingSetBytes": 441245696,
+      "processes": 11,
+      "supported": true
+    },
+    {
+      "at": 1796674574020,
+      "cpuSeconds": 386.359375,
+      "workingSetBytes": 455532544,
+      "processes": 11,
+      "supported": true
+    }
+  ],
+  "date": "2026-12-07T20:16:24.553Z",
+  "directory": "C:\\Users\\Acer\\Desktop\\catcher\\.local\\stress-g7xdlI",
+  "manifest": {
+    "manifest_version": 3,
+    "name": "Catcher",
+    "description": "Saytın məzmunu, kodu, resursları və şəbəkə trafiki üçün inventar və dərin toplama.",
+    "version": "2.6.0",
+    "minimum_chrome_version": "158",
+    "permissions": [
+      "activeTab",
+      "pageCapture",
+      "scripting",
+      "storage",
+      "unlimitedStorage",
+      "webRequest",
+      "webNavigation",
+      "debugger"
+    ],
+    "optional_host_permissions": [
+      "http://*/*",
+      "https://*/*"
+    ],
+    "content_security_policy": {
+      "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+    },
+    "action": {
+      "default_title": "Catcher",
+      "default_popup": "popup.html"
+    },
+    "background": {
+      "service_worker": "background.js"
+    },
+    "devtools_page": "devtools.html"
+  },
+  "archiveReadback": {
+    "assets": 10000,
+    "records": 1010000,
+    "bytes": 1074343216,
+    "sha256AndCrc": "passed",
+    "durationMs": 27141.0835
+  },
+  "harnessManifestOverrides": {
+    "backgroundServiceWorker": "stress-background.js",
+    "injectedHostPermissions": [
+      "http://*/*",
+      "https://*/*"
+    ],
+    "note": "Temporary local harness manifest copied from the built files; host permission override supports localhost fixture capture."
+  }
+}

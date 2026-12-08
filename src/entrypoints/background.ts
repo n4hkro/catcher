@@ -10,13 +10,13 @@ import {
   type SourceContext,
 } from "../core/protocol";
 import {
-  allowedOrigin,
   brief,
   endpoint,
   permissionPattern,
   staticExtension,
   webOrigin,
 } from "../core/urls";
+import { captureAllows, captureIncludesTab, capturePatterns, forTab } from "../core/capture-scope";
 import {
   active,
   changeSession,
@@ -28,15 +28,25 @@ import {
   startSession,
   writeBatch,
   records,
+  recoverWrites,
+  noteStorageFailure,
 } from "../storage/database";
 
 const scriptId = "inventory-capture-v2";
-let deepCapture: DebuggerCapture | undefined;
+const captures = new Map<number, DebuggerCapture>();
+const tabTasks = new Map<number, Promise<void>>();
+const enrolledTabs = new Set<number>();
+const knownTabs = new Set<number>();
+const closedTabs = new Set<number>();
+let liveSession: Session | undefined;
+let recoveringTabs = false;
 let stopNetworkCapture: (() => void) | undefined;
 let networkSession = "";
 let networkOrigins = "";
 let networkWakePending = false;
 let lastNetworkWake = 0;
+let recoveryWindow = true, recoveryEvents = 0;
+const recoveryStarted = Date.now();
 function timed<T>(promise: Promise<T>, milliseconds: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
@@ -58,7 +68,7 @@ function timed<T>(promise: Promise<T>, milliseconds: number): Promise<T> {
 async function register(s: Session) {
   const spec: chrome.scripting.RegisteredContentScript = {
     id: scriptId,
-    matches: [...new Set(s.origins.map(permissionPattern))],
+    matches: capturePatterns(s),
     js: ["content-scripts/capture.js"],
     allFrames: true,
     matchOriginAsFallback: true,
@@ -91,29 +101,29 @@ function inheritedFrameUrl(url: string) {
 function allowedFrame(
   frame: NavigatedFrame,
   byId: Map<number, NavigatedFrame>,
-  origins: readonly string[],
+  s: Session,
   seen = new Set<number>(),
 ): boolean {
-  if (allowedOrigin(origins, frame.url)) return true;
+  if (captureAllows(s, frame.url)) return true;
   if (!inheritedFrameUrl(frame.url) || seen.has(frame.frameId)) return false;
   seen.add(frame.frameId);
   if (frame.url.startsWith("blob:")) {
     try {
-      return allowedOrigin(origins, new URL(frame.url).origin + "/");
+      return captureAllows(s, new URL(frame.url).origin + "/");
     } catch {
       return false;
     }
   }
   const parent = byId.get(frame.parentFrameId ?? -1);
-  return Boolean(parent && allowedFrame(parent, byId, origins, seen));
+  return Boolean(parent && allowedFrame(parent, byId, s, seen));
 }
 function browserFrames(s: Session) {
   // webNavigation.getAllFrames omits existing blob: documents in Chromium.
   // Probe the current isolated worlds and authorize their security origins.
-  return chrome.scripting.executeScript({
+  return timed(chrome.scripting.executeScript({
     target: { tabId: s.tab, allFrames: true },
     func: () => ({ url: location.href, origin: globalThis.origin }),
-  });
+  }), 8000);
 }
 async function frames(s: Session, cmd: "begin" | "end" | "snapshot") {
   const list = await browserFrames(s);
@@ -160,14 +170,14 @@ async function mhtmlFramesAllowed(s: Session, tabUrl: string) {
         ...(endpoint(frame.url) ? { url: endpoint(frame.url) } : {}),
         frameId: String(frame.frameId), resourceType: "frame",
       } }],
-    }, { source: "extension", frame: frame.frameId, document: "", page: endpoint(frame.url) }, false);
+    }, { source: "extension", tab: s.tab, frame: frame.frameId, document: "", page: endpoint(frame.url) }, false);
   };
   if (!list.some((f) => f.frameId === 0)) {
     await report({ frameId: 0, url: tabUrl }, "Main frame was not present in the navigation inventory");
     return false;
   }
   for (const frame of list) {
-    if (!allowedFrame(frame, byId, s.origins)) {
+    if (!allowedFrame(frame, byId, s)) {
       await report(frame, "Frame URL is outside the approved session origins");
       return false;
     }
@@ -185,7 +195,7 @@ async function mhtmlFramesAllowed(s: Session, tabUrl: string) {
         await report(frame, "Frame browser origin is opaque, unavailable, or outside the approved session origins");
         return false;
       }
-      if (frame.frameId === 0 && !allowedOrigin(s.origins, tabUrl)) {
+      if (frame.frameId === 0 && !captureAllows(s, tabUrl)) {
         await report(frame, "Main frame navigated outside the approved session origin");
         return false;
       }
@@ -198,7 +208,7 @@ async function mhtmlFramesAllowed(s: Session, tabUrl: string) {
   return true;
 }
 function attachSessionNetwork(s: Session) {
-  const origins = [...new Set(s.origins.map(permissionPattern))].sort();
+  const origins = capturePatterns(s).sort();
   const originKey = origins.join("\n");
   if (networkSession === s.id && networkOrigins === originKey) return;
   detachSessionNetwork();
@@ -229,7 +239,7 @@ async function capturePage(s: Session) {
     await loss(s.id, "page-capture-tab-unavailable");
     return;
   }
-  if (!tab.url || !allowedOrigin(s.origins, tab.url)) {
+  if (!tab.url || !captureAllows(s, tab.url)) {
     await loss(s.id, "page-capture-origin-unavailable");
     return;
   }
@@ -305,29 +315,145 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   );
   return result;
 }
-async function end(s: Session) {
+async function tabState(s: Session, tab: chrome.tabs.Tab, status: NonNullable<Session["tabs"]>[number]["status"],
+  action: Extract<Evidence, { kind: "tab" }>["action"], detail?: string) {
+  if (tab.id === undefined) return;
+  knownTabs.add(tab.id);
+  const url = endpoint(tab.pendingUrl || tab.url);
+  const at = Date.now();
   await changeSession(s.id, (x) => {
-    x.status = "stopping";
-  });
-  detachSessionNetwork();
-  try {
-    await frames(s, "end");
-  } catch {
-    await loss(s.id, "tab-unavailable");
-  }
-  if (deepCapture) {
-    const capture = deepCapture;
-    try {
-      await capture.stop();
-    } catch {
-      await loss(s.id, "cdp-stop-error");
+    x.tabs ??= [];
+    let entry = x.tabs.find((t) => t.id === tab.id);
+    if (!entry) {
+      entry = { id: tab.id!, opened: at, origin: url?.origin ?? "", status };
+      x.tabs.push(entry);
     }
-    deepCapture = undefined;
+    if (entry.closed && status !== "closed") return;
+    entry.status = status;
+    if (url) entry.origin = url.origin;
+    if (tab.title) entry.title = brief(tab.title, 160);
+    if (tab.windowId !== undefined) entry.window = tab.windowId;
+    entry.error = detail;
+    if (status === "closed") entry.closed = at;
+  });
+  await writeBatch({ session: s.id, producer: "tabs", sequence: 0, items: [{ at, event: {
+    kind: "tab", action, tabId: tab.id, url,
+    ...(tab.openerTabId !== undefined ? { openerTabId: tab.openerTabId } : {}),
+    ...(detail ? { detail: detail.slice(0, 360) } : {}),
+  } }] }, { source: "extension", tab: tab.id, frame: 0, document: "", page: url }, false);
+}
+function enrollTab(tab: chrome.tabs.Tab, recover = recoveringTabs): Promise<void> {
+  const s = liveSession, id = tab.id;
+  if (!s || s.status !== "active" || !captureIncludesTab(s, id) || closedTabs.has(id)) return Promise.resolve();
+  const pending = tabTasks.get(id);
+  if (pending) return pending;
+  if (enrolledTabs.has(id)) return Promise.resolve();
+  const url = tab.pendingUrl || tab.url || "about:blank";
+  // Attach to new blank tabs before their first HTTP navigation. Browser and
+  // extension pages cannot be debugged; a later web navigation retries them.
+  if (!captureAllows(s, url) && url !== "about:blank") {
+    if (url.startsWith(chrome.runtime.getURL(""))) return Promise.resolve();
+    return tabState(s, tab, "unavailable", "unavailable", "Brauzerin daxili və ya qorunan səhifəsi izlənə bilmir.");
   }
-  await chrome.scripting
-    .unregisterContentScripts({ ids: [scriptId] })
-    .catch(() => {});
-  await Promise.allSettled([...inFlight]);
+  enrolledTabs.add(id);
+  const scoped = forTab(s, id);
+  const capture = s.deepCapture ? new DebuggerCapture(scoped) : undefined;
+  if (capture) captures.set(id, capture);
+  // Start attachment immediately, before IndexedDB writes, so a newly opened
+  // tab can be observed as early as Chrome permits.
+  const attachment = capture?.start(recover);
+  const task = (async () => {
+    try {
+      await Promise.all([attachment, tabState(s, tab, "starting", "opened")]);
+      if (closedTabs.has(id)) return;
+      if (captureAllows(s, url)) await frames(scoped, "begin").catch(() => loss(s.id, "frame-unavailable"));
+      const current = await chrome.tabs.get(id);
+      const ready = !capture || await capture.readyDocument() > 0;
+      const web = captureAllows(s, current.url ?? "");
+      if (!closedTabs.has(id)) await tabState(s, current, !web ? "waiting" : ready ? "capturing" : "unavailable", "attached",
+        web && !ready ? "Canlı sənəd izləyicisi hələ əlçatmazdır; şəbəkə müşahidəsi davam edir." : undefined);
+    } catch (error) {
+      if (!closedTabs.has(id)) {
+        await tabState(s, tab, "unavailable", "unavailable", String(error).slice(0, 360));
+        await loss(s.id, "tab-capture-unavailable");
+      }
+      if (capture?.connected) await capture.stop(false).catch(() => {});
+      captures.delete(id);
+      enrolledTabs.delete(id);
+      if (s.scope !== "all-tabs" && !closedTabs.has(id)) throw error;
+    }
+  })();
+  tabTasks.set(id, task);
+  void task.finally(() => { if (tabTasks.get(id) === task) tabTasks.delete(id); }).catch(() => {});
+  return task;
+}
+async function eachTab<T>(items: T[], action: (item: T) => Promise<void>) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(4, items.length) }, async () => {
+    while (next < items.length) await action(items[next++]!);
+  }));
+}
+async function beginSession(s: Session, recover = false) {
+  liveSession = s;
+  recoveringTabs = recover;
+  try {
+    attachSessionNetwork(s);
+    await register(s);
+    const tabs = s.scope === "all-tabs" ? await chrome.tabs.query({}) : [await chrome.tabs.get(s.tab)];
+    await eachTab(tabs, (tab) => enrollTab(tab, recover));
+    if (recover) for (const previous of s.tabs ?? []) {
+      if (!previous.closed && !tabs.some((t) => t.id === previous.id))
+        await tabState(s, { id: previous.id } as chrome.tabs.Tab, "closed", "closed", "Tab brauzer izləyicisi bərpa edilənədək bağlanıb.");
+    }
+  } finally { recoveringTabs = false; }
+}
+async function snapshotTabs(s: Session) {
+  await Promise.allSettled([...tabTasks.values()]);
+  await eachTab([...enrolledTabs].filter((id) => !closedTabs.has(id)), async (id) => {
+    const scoped = forTab(s, id);
+    await frames(scoped, "snapshot").catch(() => loss(s.id, "frame-unavailable"));
+    const capture = captures.get(id);
+    if (capture) await capture.checkpoint();
+    else await capturePage(scoped);
+  });
+}
+function closeTab(id: number) {
+  const s = liveSession;
+  if (!s || s.status !== "active" || !captureIncludesTab(s, id) || !knownTabs.has(id) && !enrolledTabs.has(id)) return;
+  if (s.scope !== "all-tabs") { void serial(() => end(s)).catch(console.error); return; }
+  closedTabs.add(id);
+  const capture = captures.get(id);
+  observe((async () => {
+    if (capture) await capture.detached(id, "tab_closed");
+    await tabTasks.get(id)?.catch(() => {});
+    if (capture) await capture.stop(false).catch(() => loss(s.id, "cdp-stop-error"));
+    captures.delete(id);
+    enrolledTabs.delete(id);
+    await tabState(s, { id } as chrome.tabs.Tab, "closed", "closed");
+  })());
+}
+async function end(s: Session) {
+  if (liveSession?.id === s.id) liveSession.status = "stopping";
+  // Stop admission in every attached tab immediately, including tabs whose
+  // content world no longer answers. Do not leave later tab groups recording.
+  const drains = [...captures.values()].map((capture) => capture.stop().catch(() => loss(s.id, "cdp-stop-error")));
+  await changeSession(s.id, (x) => { x.status = "stopping"; });
+  detachSessionNetwork();
+  await chrome.scripting.unregisterContentScripts({ ids: [scriptId] }).catch(() => {});
+  await timed(Promise.allSettled([...tabTasks.values()]), 20_000).catch(() => loss(s.id, "tab-stop-deadline"));
+  // Drain lifecycle callbacks before stopping their individual debuggers.
+  await timed(Promise.allSettled([...inFlight]), 20_000).catch(() => loss(s.id, "lifecycle-stop-deadline"));
+  await eachTab([...enrolledTabs].filter((id) => !closedTabs.has(id)), async (id) => {
+    await frames(forTab(s, id), "end").catch(() => loss(s.id, "tab-unavailable"));
+  });
+  await Promise.allSettled(drains);
+  captures.clear();
+  enrolledTabs.clear();
+  knownTabs.clear();
+  closedTabs.clear();
+  liveSession = undefined;
+  await timed(Promise.allSettled([...inFlight]), 20_000).catch(() => loss(s.id, "lifecycle-stop-deadline"));
+  await recoverWrites(s.id);
   return finishSession(s.id);
 }
 async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
@@ -337,7 +463,7 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
     if (msg.type === "state") {
       const s = await active(),
         observed = new Set<string>();
-      if (s)
+      if (s && s.scope !== "all-tabs" && msg.includeObservedOrigins)
         for await (const row of records(s.id)) {
           const event = row.event;
           if (!("url" in event) || !event.url) continue;
@@ -354,15 +480,15 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
       return {
         active: s,
         sessions: await sessions(),
-        observedOrigins: [...observed].sort().slice(0, 48),
+        ...(msg.includeObservedOrigins ? { observedOrigins: [...observed].sort().slice(0, 48) } : {}),
       };
     }
     if (msg.type === "asset-policy") {
       const s = await active();
       return s?.status === "active" &&
         s.staticContent &&
-        msg.tab === s.tab &&
-        s.origins.includes(msg.origin)
+        captureIncludesTab(s, msg.tab) &&
+        captureAllows(s, msg.origin)
         ? s.id
         : null;
     }
@@ -372,7 +498,7 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
         !s ||
         s.status !== "active" ||
         s.id !== msg.session ||
-        s.tab !== msg.tab ||
+        !captureIncludesTab(s, msg.tab) ||
         !s.staticContent
       )
         return null;
@@ -381,7 +507,7 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
         return;
       }
       if (
-        !allowedOrigin(s.origins, msg.url) ||
+        !captureAllows(s, msg.url) ||
         !staticExtension(msg.url, msg.mime)
       )
         throw Error("Resurs növü qəbul edilmir.");
@@ -403,7 +529,7 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
           !t.url ||
           webOrigin(t.url) !== msg.origin ||
           !(await chrome.permissions.contains({
-            origins: [permissionPattern(msg.origin)],
+            origins: capturePatterns({ scope: msg.scope, origins: [msg.origin] }),
           }))
         )
           throw Error("Sayt icazəsi tələb olunur.");
@@ -412,32 +538,25 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
           msg.origin,
           msg.staticContent,
           msg.deepCapture,
+          msg.scope,
         );
         try {
-          attachSessionNetwork(s);
-          await register(s);
-          if (s.deepCapture) {
-            deepCapture = new DebuggerCapture(s);
-            await deepCapture.start();
-          }
-          await frames(s, "begin");
+          await beginSession(s);
         } catch (e) {
           await end(s);
           throw e;
         }
-        return s;
+        return (await active()) ?? s;
       }
       if (msg.type === "delete") {
         await eraseSession(msg.session);
         return;
       }
-      const s = await active();
+      const s = msg.type === "stop" && liveSession ? liveSession : await active();
       if (!s || msg.session !== s.id) throw Error("Aktiv sessiya tapılmadı.");
       if (msg.type === "stop") return end(s);
       if (msg.type === "snapshot") {
-        await frames(s, "snapshot");
-        if (deepCapture) await deepCapture.checkpoint();
-        else await capturePage(s);
+        await snapshotTabs(s);
         return;
       }
       const origin = webOrigin(msg.origin);
@@ -452,7 +571,8 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
         if (!x.origins.includes(origin)) x.origins.push(origin);
       });
       await register(changed);
-      deepCapture?.update(changed);
+      liveSession = changed;
+      for (const [tab, capture] of captures) capture.update(forTab(changed, tab));
       attachSessionNetwork(changed);
       await frames(changed, "begin");
     });
@@ -461,7 +581,7 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
     s = await active();
   if (
     !s ||
-    sender.tab?.id !== s.tab ||
+    !captureIncludesTab(s, sender.tab?.id) ||
     !sender.url ||
     !sender.origin ||
     !allowedSenderFrame(s, sender.url, sender.origin)
@@ -469,10 +589,14 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
     return msg.type === "hello"
       ? null
       : Promise.reject(Error("Sessiyadan kənar."));
-  if (msg.type === "hello") return s.status === "active" ? s.id : null;
+  if (msg.type === "hello") {
+    if (s.status === "active" && sender.tab) observe(enrollTab(sender.tab));
+    return s.status === "active" ? s.id : null;
+  }
   if (msg.session !== s.id) throw Error("Sessiya dəyişib.");
   const context: SourceContext = {
     source: "document",
+    tab: sender.tab!.id,
     frame: sender.frameId ?? 0,
     document: sender.documentId ?? msg.producer,
     page: endpoint(sender.url),
@@ -496,30 +620,70 @@ export default defineBackground(() => {
   chrome.webRequest.onBeforeRedirect.addListener(wake, allUrls);
   chrome.webRequest.onCompleted.addListener(wake, allUrls);
   chrome.webRequest.onErrorOccurred.addListener(wake, allUrls);
-  chrome.debugger.onEvent.addListener((source, method, params) =>
-    deepCapture?.handle(source, method, params),
-  );
+  chrome.debugger.onEvent.addListener((source, method, params) => {
+    if (recoveryWindow && (source.tabId === undefined || !captures.get(source.tabId)?.connected)) recoveryEvents++;
+    if (source.tabId !== undefined) captures.get(source.tabId)?.handle(source, method, params);
+  });
   chrome.debugger.onDetach.addListener((source, reason) => {
-    if (deepCapture && source.tabId !== undefined)
-      observe(deepCapture.detached(source.tabId, reason));
+    const id = source.tabId, s = liveSession;
+    const capture = id === undefined ? undefined : captures.get(id);
+    if (id !== undefined && capture && s?.status === "active") observe((async () => {
+      await capture.detached(id, reason);
+      if (!closedTabs.has(id)) await tabState(s, { id } as chrome.tabs.Tab, "unavailable", "unavailable", "Debugger ayrıldı: " + reason);
+    })());
   });
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     void handle(msg, sender).then(
       (value) => reply({ ok: true, value }),
-      (e) => reply({ ok: false, error: String(e.message ?? e) }),
+      (e) => { if (/QuotaExceeded|UnknownError|AbortError/i.test(String(e.name))) void noteStorageFailure(e);
+        reply({ ok: false, error: String(e.message ?? e) }); },
     );
     return true;
   });
-  chrome.tabs.onRemoved.addListener((tab) => {
-    void serial(async () => {
-      const s = await active();
-      if (s?.tab === tab) await end(s);
-    });
+  chrome.tabs.onCreated.addListener((tab) => { observe(enrollTab(tab)); });
+  chrome.tabs.onUpdated.addListener((_id, change, tab) => {
+    const s = liveSession;
+    if (change.url && s?.status === "active" && enrolledTabs.has(_id)) {
+      const web = captureAllows(s, change.url);
+      observe(tabState(s, tab, web ? "starting" : change.url === "about:blank" ? "waiting" : "unavailable", "navigated",
+        !web && change.url !== "about:blank" ? "Brauzerin daxili və ya qorunan səhifəsi izlənə bilmir." : undefined));
+    }
+    if (change.url || change.status === "loading") observe(enrollTab(tab));
+  });
+  chrome.tabs.onRemoved.addListener(closeTab);
+  chrome.tabs.onReplaced.addListener((added, removed) => {
+    closeTab(removed);
+    observe(chrome.tabs.get(added).then((tab) => enrollTab(tab)));
+  });
+  chrome.webNavigation.onBeforeNavigate.addListener((d) => {
+    if (d.frameId !== 0 || liveSession?.status !== "active") return;
+    observe(chrome.tabs.get(d.tabId).then((tab) => enrollTab({ ...tab, pendingUrl: d.url })));
+  });
+  chrome.webNavigation.onCompleted.addListener((d) => {
+    const s = liveSession;
+    if (d.frameId !== 0 || s?.status !== "active" || !captureIncludesTab(s, d.tabId) || !captureAllows(s, d.url)) return;
+    observe((async () => {
+      const tab = await chrome.tabs.get(d.tabId);
+      await enrollTab(tab);
+      if (s.status !== "active" || closedTabs.has(d.tabId)) return;
+      const capture = captures.get(d.tabId);
+      const ready = !s.deepCapture || Boolean(capture?.connected && await capture.readyDocument());
+      await tabState(s, tab, ready ? "capturing" : "unavailable", "navigated", ready ? undefined : "Səhifənin dərin izləyicisi hazır deyil.");
+      // A page may close before the user presses Snapshot/Stop. Save each
+      // completed document, while continuous network/DOM observation continues.
+      await captures.get(d.tabId)?.snapshot();
+    })());
   });
   chrome.permissions.onRemoved.addListener(() => {
+    // Fence already admitted asynchronous byte writes before queued admin work.
+    for (const capture of captures.values()) capture.invalidatePermissions();
     void serial(async () => {
       const s = await active();
       if (!s) return;
+      if (s.scope === "all-tabs") {
+        if (!await chrome.permissions.contains({ origins: capturePatterns(s) })) await end(s);
+        return;
+      }
       const origins: string[] = [];
       for (const origin of s.origins)
         if (
@@ -536,7 +700,8 @@ export default defineBackground(() => {
         const changed = await changeSession(s.id, (x) => {
           x.origins = origins;
         });
-        deepCapture?.update(changed);
+        liveSession = changed;
+        for (const [tab, capture] of captures) capture.update(forTab(changed, tab));
         await register(changed);
         attachSessionNetwork(changed);
       }
@@ -544,26 +709,24 @@ export default defineBackground(() => {
   });
   void serial(async () => {
     const s = await active();
-    if (!s) return;
+    if (!s) { recoveryWindow = false; return; }
+    await recoverWrites(s.id);
     if (
       s.status === "stopping" ||
       !(await chrome.permissions.contains({
-        origins: [permissionPattern(s.origin)],
+        origins: capturePatterns(s),
       }))
     ) {
       await end(s);
       return;
     }
     if (s.status !== "active") return;
-    attachSessionNetwork(s);
-    if (s.deepCapture) {
-      deepCapture = new DebuggerCapture(s);
-      try {
-        await deepCapture.start();
-      } catch {
-        await loss(s.id, "cdp-recovery-unavailable");
-      }
-    }
+    await beginSession(s, true);
+    recoveryWindow = false;
+    await writeBatch({ session: s.id, producer: "worker-recovery", sequence: 0, items: [{ at: Date.now(), event: {
+      kind: "diagnostic", code: "worker-observation-gap", count: Math.max(1, recoveryEvents), outcome: "partial",
+      detail: `Worker restarted. Recovery took ${Date.now() - recoveryStarted} ms; ${recoveryEvents} CDP callbacks arrived before capture was ready. Earlier unobserved traffic cannot be reconstructed.`,
+    } }] }, { source: "extension", tab: s.tab, frame: -1, document: "", page: null }, false);
   }).catch(console.error);
   for (const [phase, source] of [
     ["committed", chrome.webNavigation.onCommitted],
@@ -600,16 +763,17 @@ async function record(
   const s = await active();
   if (
     !s ||
-    s.tab !== tab ||
+    !captureIncludesTab(s, tab) ||
     s.status === "completed" ||
     at < s.created ||
-    !allowedOrigin(s.origins, url)
+    !captureAllows(s, url)
   )
     return;
   await writeBatch(
     { session: s.id, producer: source, sequence: 0, items: [{ at, event }] },
     {
       source,
+      tab,
       frame,
       document: doc,
       page: source === "webNavigation" ? endpoint(url) : null,
@@ -618,8 +782,8 @@ async function record(
   );
 }
 function allowedSenderFrame(s: Session, url: string, origin: string) {
-  if (!origin || !allowedOrigin(s.origins, origin + "/")) return false;
-  if (allowedOrigin(s.origins, url)) {
+  if (!origin || !captureAllows(s, origin + "/")) return false;
+  if (captureAllows(s, url)) {
     try {
       return new URL(url).origin === new URL(origin + "/").origin;
     } catch {
@@ -631,7 +795,7 @@ function allowedSenderFrame(s: Session, url: string, origin: string) {
     if (u.protocol === "about:" && ["blank", "srcdoc"].includes(u.pathname))
       return true;
     if (u.protocol === "blob:")
-      return allowedOrigin(s.origins, u.origin + "/");
+      return captureAllows(s, u.origin + "/");
   } catch {
     /* Opaque and malformed sender URLs remain excluded. */
   }

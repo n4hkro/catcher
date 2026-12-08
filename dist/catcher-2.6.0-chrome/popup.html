@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="az">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Catcher</title>
+    <script type="module" crossorigin src="/chunks/popup-BHBQaZBv.js"></script>
+    <link rel="modulepreload" crossorigin href="/chunks/protocol-BPNOZVGE.js">
+    <link rel="modulepreload" crossorigin href="/chunks/urls-vuynf6Dv.js">
+    <link rel="modulepreload" crossorigin href="/chunks/capture-scope-D_2JUkfp.js">
+    <link rel="stylesheet" crossorigin href="/assets/popup-DX7XLTll.css">
+  </head>
+  <body data-ready="false">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 12h8m-4-4v8" /></svg></span>
+        <div><h1>Catcher</h1><p>Sayt toplama paneli</p></div>
+      </div>
+      <span id="version" class="version"></span>
+      <a href="inspect.html" target="_blank">Qeydlər</a>
+    </header>
+    <main id="panel" aria-busy="true">
+      <section id="capture" class="card" aria-labelledby="capture-title">
+        <div class="capture-heading">
+          <span id="live-status" class="badge" data-state="loading">Yüklənir</span>
+          <span id="capture-origin" class="site-name"></span>
+          <select id="scope" aria-label="Toplama əhatəsi"><option value="all-tabs">Bütün tablar</option><option value="tab">Bu tab və origin-lər</option></select>
+        </div>
+        <h2 id="capture-title">Vəziyyət yoxlanılır…</h2>
+        <p id="capture-hint" class="muted">Sessiya və yadda saxlanmış seçimlər oxunur.</p>
+        <div class="mode-row">
+          <div><span id="deep-title" class="mode-title">Dərin toplama</span><p id="deep-help">Kod, API cavabları və sayt yaddaşı</p></div>
+          <div class="switch-control"><span id="deep-state" class="switch-state">—</span><button id="deep" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="deep-title" aria-describedby="deep-help mode-hint" disabled><span></span></button></div>
+        </div>
+        <div class="mode-row">
+          <div><span id="static-title" class="mode-title">Statik resurslar</span><p id="static-help">DevTools açıq olduqda əlavə toplama</p></div>
+          <div class="switch-control"><span id="static-state" class="switch-state">—</span><button id="static" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="static-title" aria-describedby="static-help mode-hint" disabled><span></span></button></div>
+        </div>
+        <p id="mode-hint" class="mode-hint">Seçimlər yüklənir…</p>
+        <div class="capture-actions">
+          <button id="start" class="primary" disabled>Başlat</button>
+          <button id="snap" disabled>Snapshot</button>
+          <button id="stop" class="stop" disabled>Dayandır</button>
+        </div>
+      </section>
+      <details id="tab-coverage" class="disclosure tab-coverage">
+        <summary id="tab-summary">Bütün açıq və sonradan açılan tablar</summary>
+        <div class="disclosure-body"><p id="tab-hint" class="muted">Bütün pəncərələrdəki HTTP/HTTPS saytları avtomatik izlənir.</p><ul id="tab-list"></ul></div>
+      </details>
+      <details id="origins" class="disclosure">
+        <summary><span id="origins-summary">Əlavə sayt icazələri</span></summary>
+        <div class="disclosure-body">
+          <p class="muted">Saytın istifadə etdiyi əlavə API və CDN ünvanlarına buradan icazə verin.</p>
+          <label for="origin">Sayt origin-i</label>
+          <div class="origin-row"><input id="origin" type="url" placeholder="https://cdn.example" autocomplete="off" spellcheck="false"><button id="allow" disabled>İcazə ver</button></div>
+          <p id="detected" class="muted"></p>
+          <button id="allow-detected" class="full-width" disabled>Aşkarlanan originlərə icazə ver</button>
+        </div>
+      </details>
+      <section class="card sessions-card" aria-labelledby="sessions-title">
+        <div class="section-heading"><h2 id="sessions-title"><label for="sessions">Sessiyalar</label></h2><button id="refresh" class="text-button" title="Sessiyaları və əlavə saytları yenilə">Yenilə</button></div>
+        <select id="sessions" disabled><option>Yüklənir…</option></select>
+        <div id="session-summary">
+          <div class="session-meta"><p id="stats" class="session-status muted">Sessiyalar yüklənir…</p>
+          <p id="session-mode" class="session-mode" hidden></p></div>
+          <div id="metrics" class="metrics" hidden>
+            <div><strong id="record-count">0</strong><span>qeyd</span></div>
+            <div><strong id="file-count">0</strong><span>fayl</span></div>
+            <div><strong id="byte-count">0 B</strong><span>həcm</span></div>
+          </div>
+        </div>
+        <div class="export-actions"><button id="zip" class="primary" title="Məzmun faylları və hesabatlarla tam arxiv" disabled>ZIP yüklə</button><button id="json" title="Yalnız inventar və metadata" disabled>JSON</button><button id="delete" class="delete" disabled>Sil</button></div>
+        <p id="export-hint" class="muted" hidden>İxrac üçün sessiyanı dayandırın.</p>
+        <details id="diagnostics" class="disclosure warnings" hidden>
+          <summary><span id="diagnostics-summary"></span></summary>
+          <div class="disclosure-body"><p>Saylar toplama zamanı qeydə alınan hallardır; eyni resurs təkrar sayıla bilər. Ətraflı məlumat ZIP-dəki əhatə hesabatındadır.</p><ul id="diagnostics-list"></ul></div>
+        </details>
+      </section>
+      <p id="status" role="status" aria-live="polite" hidden></p>
+      <details id="help" class="disclosure help">
+        <summary>İstifadə və toplama haqqında</summary>
+        <div class="disclosure-body">
+          <p><strong>Başlat → səhifələri istifadə et → Dayandır → ZIP.</strong> Bütün pəncərələrdə açıq olan və sonradan açılan HTTP/HTTPS tabları eyni sessiyada izlənir. Tab bağlananda onun saxlanmış məlumatı qalır, digər tablarda toplama davam edir. Snapshot bütün izlənən tabların cari vəziyyətini saxlayır.</p>
+          <p>Toplamadan əvvəlki trafik geri qaytarılmır; ilkin trafik üçün tabı yeniləyin. Yeni tabda qoşulmadan əvvəl baş verən ən erkən hadisələr, brauzerin daxili və qorunan səhifələri əlçatmaz ola bilər. Tabların vəziyyəti və natamam hissələr ayrıca göstərilir.</p>
+          <p>Hər iki rejim səhifənin görünən mətnini, DOM inventarını, storage açarlarını və IndexedDB/CacheStorage/service worker metadata-sını qeydə alır.</p>
+          <p>Dərin rejim əlavə olaraq tam URL-ləri (query dəyərləri ilə), sorğu və cavab başlıqlarını və məzmununu, sayt yaddaşını və cookie-ləri saxlayır. O, səhifədə bəyan edilmiş source map URL-lərinə bir dəfə GET sorğusu da göndərə bilər.</p>
+          <p>Statik resurs seçimi yalnız DevTools açıq olduqda işləyən əlavə toplama yolunu aktivləşdirir. Bu seçimin açıq olması DevTools-un da açıq olduğunu bildirmir.</p>
+          <p>Dərin snapshot saytın daxili fayllarını, canvas, yaradılmış resursları və JavaScript vəziyyətinin əlçatan hissəsini saxlayır. Hər izlənən tabda yaranan blob-lar, shader mənbələri və yaddaşın setItem/removeItem/clear çağırışları izlənir. Birbaşa açar təyinatları növbəti snapshot-da görünə bilər.</p>
+          <p>İxracda token, cookie və şəxsi məlumat ola bilər.</p>
+        </div>
+      </details>
+    </main>
+  </body>
+</html>

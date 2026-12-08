@@ -3,12 +3,31 @@ import assert from "node:assert/strict";
 import type { Protocol } from "devtools-protocol";
 import type { CaptureIO } from "../src/capture/network";
 import { DebuggerCapture } from "../src/capture/debugger";
-import { finishSession, startSession } from "../src/storage/database";
+import { database, finishSession, startSession } from "../src/storage/database";
 import { allowedOrigin } from "../src/core/urls";
 import { LIMITS, type Evidence } from "../src/core/protocol";
 import "fake-indexeddb/auto";
 
 const origin = "https://jobs.test";
+
+test("permission revocation fences admitted body writes and pending permission checks", async (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "chrome");
+  let permit = async () => true;
+  Object.defineProperty(globalThis, "chrome", { configurable: true, value: { permissions: { contains: () => permit() } } });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, "chrome", previous); else Reflect.deleteProperty(globalThis, "chrome"); });
+  const s = await startSession(806, origin, false, true); t.after(() => finishSession(s.id));
+  const capture = new DebuggerCapture(s), io = (capture as unknown as { io: CaptureIO }).io;
+  const writer = await io.openBody!(origin + "/stream", "text/plain", "r"); assert(writer);
+  await writer.append(new Uint8Array([10, 20]));
+  capture.invalidatePermissions();
+  await assert.rejects(writer.append(new Uint8Array([30])), /revoked/);
+  assert.equal((await (await database()).getAllFromIndex("journal", "session", s.id))[0]!.bytes, 2);
+  let release!: (value: boolean) => void;
+  permit = () => new Promise<boolean>((resolve) => { release = resolve; });
+  const pending = io.openBody!(origin + "/late", "text/plain", "late");
+  capture.invalidatePermissions(); release(true);
+  assert.equal(await pending, null);
+});
 
 type State = {
   tasks: Set<Promise<void>>;
@@ -75,7 +94,7 @@ function script(scriptId: string): Protocol.Debugger.ScriptParsedEvent {
   };
 }
 
-test("CDP saves short-lived scripts, stylesheets and storage updates from their live events", async () => {
+test("CDP saves short-lived scripts and stylesheets from their live events", async () => {
   const session = await startSession(801, origin, false, true);
   const capture = new DebuggerCapture(session);
   const f = harness(capture, async (method) => {
@@ -91,18 +110,30 @@ test("CDP saves short-lived scripts, stylesheets and storage updates from their 
         startColumn: 0, endColumn: 10 },
     } as Protocol.CSS.StyleSheetAddedEvent);
     capture.handle({ tabId: session.tab }, "Debugger.scriptParsed", script("short-js"));
-    capture.handle({ tabId: session.tab }, "DOMStorage.domStorageItemUpdated", {
-      storageId: { securityOrigin: origin, isLocalStorage: true },
-      key: "fixture-key", oldValue: "before", newValue: "short-lived-storage-value",
-    } as Protocol.DOMStorage.DomStorageItemUpdatedEvent);
     await idle(f.state);
     assert(f.saved.some((item) => item.purpose === "script" && item.text.includes("shortLivedFixture")));
     assert(f.saved.some((item) => item.purpose === "stylesheet" && item.text.includes("color: teal")));
-    assert(f.saved.some((item) => item.purpose === "storage" && item.text.includes("short-lived-storage-value")));
-    assert(f.events.some((event) => event.kind === "diagnostic" && event.code === "cdp-storage-change-recorded"));
   } finally {
     await finishSession(session.id);
   }
+});
+
+test("a blocked source map never delays transient CSS and JavaScript source reads", async () => {
+  const session = await startSession(805, origin, false, true), capture = new DebuggerCapture(session);
+  let release!: () => void;
+  const barrier = new Promise<void>((resolve) => { release = resolve; });
+  const f = harness(capture, async (method) => {
+    if (method === "CSS.getStyleSheetText") return { text: "body{color:teal}" };
+    if (method === "Debugger.getScriptSource") return { scriptSource: "window.transient=true" };
+    throw Error(method);
+  });
+  Object.assign(capture, { sourceMaps: { capture: () => barrier } });
+  try {
+    capture.handle({ tabId: session.tab }, "Debugger.scriptParsed", { ...script("map-script"), sourceMapURL: origin + "/slow.map" });
+    capture.handle({ tabId: session.tab }, "CSS.styleSheetAdded", { header: { styleSheetId: "map-css", frameId: "main", sourceURL: origin + "/x.css", sourceMapURL: origin + "/slow.map" } });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(f.saved.length, 2, "Both originals must be saved while maps are still blocked");
+  } finally { release(); await idle(f.state); await finishSession(session.id); }
 });
 
 test("CDP preserves a bounded FIFO of script capture work and reports queue overflow", async () => {

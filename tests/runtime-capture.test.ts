@@ -97,6 +97,13 @@ function nativeFixture(overrides: Partial<NativeConfig> = {}) {
     shaderSource(_shader: object, source: string) { shaderCalls++; if (source === "throw") throw Error("native-error"); }
   }
   class Device { createShaderModule(options: { code: string }) { return { code: options.code }; } }
+  class Storage {
+    entries = new Map<string, string>();
+    setItem(key: unknown, value: unknown) { this.entries.set(String(key), String(value)); }
+    removeItem(key: unknown) { this.entries.delete(String(key)); }
+    clear() { this.entries.clear(); }
+  }
+  const localStorage = new Storage(), sessionStorage = new Storage(), storageNative = Storage.prototype.setItem;
   const native = LocalURL.createObjectURL, glNative = GL.prototype.shaderSource;
   const config: NativeConfig = { binding: "nativeBinding", control: "nativeStop", origins: ["https://allowed.test"],
     fileBytes: 1024, bytes: 4096, files: 8, ...overrides };
@@ -104,13 +111,51 @@ function nativeFixture(overrides: Partial<NativeConfig> = {}) {
     // tsx preserves function names using this helper in Function#toString.
     __name: (fn: Function, name: string) => Object.defineProperty(fn, "name", { value: name, configurable: true }),
     location: { origin: "https://allowed.test" }, WebGLRenderingContext: GL, GPUDevice: Device,
+    Storage, localStorage, sessionStorage,
     nativeBinding: (text: string) => messages.push(JSON.parse(text)) });
   vm.runInContext(`(${installNativeObserver.toString()})(${JSON.stringify(config)})`, context);
-  return { messages, LocalURL, GL, Device, native, glNative, context,
+  return { messages, LocalURL, GL, Device, native, glNative, context, Storage, localStorage, sessionStorage, storageNative,
     stats: () => ({ urls, shaderCalls, getters }),
     accessor: { get code() { getters++; return "getter-wgsl"; } },
     stop: () => vm.runInContext("nativeStop?.()", context) as Promise<void> };
 }
+
+test("Storage hooks retain transient primitive writes without repeating object coercion or changing native errors", async () => {
+  const f = nativeFixture();
+  let conversions = 0;
+  try {
+    f.localStorage.setItem("temporary", "before-remove");
+    f.localStorage.removeItem("temporary");
+    f.sessionStorage.setItem(7, false);
+    f.sessionStorage.clear();
+    const key = { toString() { conversions++; return "object-key"; } };
+    f.localStorage.setItem(key, "object-value");
+    assert.equal(conversions, 1, "Observer must not repeat native argument conversion");
+    assert.equal(f.localStorage.entries.get("object-key"), "object-value");
+    const count = f.messages.length;
+    assert.throws(() => f.Storage.prototype.setItem.call(null, "bad", "value"));
+    assert.equal(f.messages.length, count, "Failed native calls must not become successful observations");
+    const changes = f.messages.filter((m) => m.kind === "storage");
+    assert.deepEqual(changes.map((m) => [m.area, m.method, m.key, m.value]), [
+      ["localStorage", "setItem", "temporary", "before-remove"],
+      ["localStorage", "removeItem", "temporary", null],
+      ["sessionStorage", "setItem", "7", "false"],
+      ["sessionStorage", "clear", null, null],
+    ]);
+    assert(f.messages.some((m) => m.code === "native-storage-nonliteral"));
+  } finally { await f.stop(); }
+  assert.equal(f.Storage.prototype.setItem, f.storageNative);
+});
+
+test("Storage observers stop recording at their own event budget without blocking site writes", async () => {
+  const f = nativeFixture({ storageEvents: 1 });
+  try {
+    for (let i = 0; i < 3; i++) f.localStorage.setItem("key-" + i, "value");
+    assert.equal(f.localStorage.entries.size, 3);
+    assert.equal(f.messages.filter((m) => m.kind === "storage").length, 1);
+    assert.equal(f.messages.filter((m) => m.code === "native-storage-budget").length, 1);
+  } finally { await f.stop(); }
+});
 
 test("native observer retains revoked Blob bytes, shader strings and return/errors; skips descriptor getters and restores hooks", async () => {
   const f = nativeFixture();

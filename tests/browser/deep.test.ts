@@ -1,3 +1,4 @@
+import { installAssetReader } from "./asset-reader";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -144,10 +145,11 @@ test(
         headless: true,
         executablePath:
           process.env.CHROMIUM_EXECUTABLE ?? chromium.executablePath(),
-        args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext],
+        args: ["--headless=new", "--disable-extensions-except=" + ext, "--load-extension=" + ext],
         ignoreDefaultArgs: ["--disable-extensions"],
       },
     );
+    await ctx.addInitScript(installAssetReader);
     t.after(() => ctx.close());
     t.after(() =>
       rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }),
@@ -156,6 +158,7 @@ test(
       ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
     const workerUrl = new URL(sw.url());
     const page = await ctx.newPage();
+    page.on("console", (message) => { if (message.text().startsWith("deep-page:")) console.log(message.text()); });
     await page.goto(origin);
     await page.evaluate(async () => {
       const root = await navigator.storage.getDirectory();
@@ -225,12 +228,14 @@ test(
     }, origin);
     // The first renderer snapshot recovers the already loaded image; it must
     // not refetch it or manufacture an historical HTTP exchange.
+    console.log("deep-stage: snapshot-initial", Date.now());
     const initialSnapshot = await panel.evaluate(
       (session) => chrome.runtime.sendMessage({ type: "snapshot", session }), session,
     );
     assert.equal(initialSnapshot.ok, true, initialSnapshot.error);
     assert.equal(preloadedRequests, 1);
     assert.equal(cacheRequests, 0);
+    console.log("deep-stage: reload", Date.now());
     await page.reload();
     assert.equal(
       (
@@ -242,6 +247,7 @@ test(
       ).ok,
       true,
     );
+    console.log("deep-stage: traffic", Date.now());
     await page.evaluate(async (origin) => {
       const canvas = document.createElement("canvas");
       canvas.width = 16; canvas.height = 16;
@@ -260,6 +266,7 @@ test(
       // The map can already be an HTTP asset before declaration recovery.
       // Duplicate site paths must still produce the original source files.
       await (await fetch("/mapped.js.map")).text();
+      console.log("deep-page:", "fetch-stream");
       const streamResponse = await fetch("/fetch-stream");
       const streamReader = streamResponse.body!.getReader();
       const decoder = new TextDecoder();
@@ -276,8 +283,10 @@ test(
         })
       ).text();
       await (await fetch("/binary")).arrayBuffer();
+      console.log("deep-page:", "wasm");
       await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
       await (await fetch("/redirect")).text();
+      console.log("deep-page:", "worker");
       await new Promise<void>((resolve, reject) => {
         const worker = new Worker("/worker.js");
         worker.onerror = () => reject(Error("dedicated worker failed"));
@@ -287,6 +296,7 @@ test(
       await (
         await fetch(origin.replace("127.0.0.1", "localhost") + "/forbidden")
       ).text();
+      console.log("deep-page:", "frame");
       const frame = document.createElement("iframe");
       const loaded = new Promise<void>((resolve) => {
         frame.onload = () => resolve();
@@ -298,6 +308,7 @@ test(
         .getElementById("late")!
         .attachShadow({ mode: "open" }).innerHTML =
         "<i>late-first</i><b>late-second</b>";
+      console.log("deep-page:", "sse");
       await new Promise<void>((resolve, reject) => {
         const source = new EventSource("/events");
         source.onerror = () => reject(Error("SSE failed"));
@@ -306,6 +317,7 @@ test(
           resolve();
         });
       });
+      console.log("deep-page:", "ws");
       await new Promise<void>((resolve, reject) => {
         const socket = new WebSocket(origin.replace("http", "ws") + "/socket");
         socket.onerror = () => reject(Error("WS failed"));
@@ -320,12 +332,14 @@ test(
     await page.waitForFunction(
       () => !!document.getElementById("late")?.shadowRoot?.lastElementChild,
     );
+    console.log("deep-stage: stop", Date.now());
     await page.bringToFront();
     const result = await panel.evaluate(
       (session) => chrome.runtime.sendMessage({ type: "stop", session }),
       session,
     );
     assert.equal(result.ok, true, result.error);
+    console.log("deep-stage: readback", Date.now());
     const data = await panel.evaluate(async (session) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const r = indexedDB.open("catcher-inventory-v2");
@@ -357,8 +371,8 @@ test(
         assets.push({
           hash: file.hash,
           mime: file.mime,
-          bytes: [...new Uint8Array(await file.data.arrayBuffer())],
-          text: file.mime === "application/json" ? await file.data.text() : "",
+          bytes: [...new Uint8Array(await (await window.catcherAssetBlob(db, file as import("../../src/core/protocol").Asset)).arrayBuffer())],
+          text: file.mime === "application/json" ? await (await window.catcherAssetBlob(db, file as import("../../src/core/protocol").Asset)).text() : "",
         });
       db.close();
       return { rows, assets };
@@ -541,7 +555,8 @@ test(
     const downloadPromise = exportPage.waitForEvent("download", {
       timeout: 15000,
     });
-    await exportPage.locator("button").click();
+    await exportPage.locator("#profile").selectOption("compatibility");
+    await exportPage.locator("button:not(#cancel)").click();
     const download = await downloadPromise.catch(async (error) => {
       throw Error(
         String(error) +
@@ -549,7 +564,8 @@ test(
           (await exportPage.locator("#status").innerText()),
       );
     });
-    const saved = path.join(dir, "capture.zip");
+    console.log("deep-stage: export", Date.now());
+        const saved = path.join(dir, "capture.zip");
     await download.saveAs(saved);
     const zip = new ZipReader(
       new Uint8ArrayReader(new Uint8Array(await readFile(saved))),

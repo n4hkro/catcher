@@ -1,0 +1,50 @@
+{
+  "version": "2.6.0",
+  "verifiedAt": "2026-12-07T20:36:00.8386961Z",
+  "scope": "Durable chunked capture and recovery, request/frame provenance, bounded multi-tab scheduling, streaming HAR/WARC/ZIP export, inspector and capture controls.",
+  "environment": {
+    "os": "Windows",
+    "node": "26.13.1",
+    "npm": "11.20.0",
+    "chromeStable": "158.0.8127.107",
+    "chromiumTest": "159.0.8154.6"
+  },
+  "checks": {
+    "lint": "passed: npm run lint",
+    "typecheck": "passed: npm run typecheck",
+    "unitTests": "passed: npm test, 82/82",
+    "browserTests": "passed: 9/9 browser tests on Chrome 158.0.8127.107",
+    "storageStress": "passed: 10,000 assets, 1,010,000 events, 1,074,343,216 unique bytes; compact ZIP readback verified all records and bytes with CRC/SHA-256",
+    "soak": "passed: 20 tabs for 120 seconds, 3,000 fixture requests; 12 MiB body hash verified; Stop returned in 4.65 seconds; overload gaps are recorded",
+    "exportBenchmark": "passed: 128 HAR entries/128 MiB output, 37.4 MiB/s synthetic Node benchmark; peak process RSS 189 MB",
+    "securityAudit": "passed: npm audit --audit-level=high; 0 vulnerabilities",
+    "releasePackage": "passed: zipped package matches unpacked build, CRC/content checks, manifest and source version verified",
+    "releaseSourceFingerprintSha256": "26250095b2ad89d3a207e255f8791dac5857eea4f890aeba96d401a8e178100d",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts.",
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "unpackedPackage": "passed: all 17 files in dist/catcher-2.6.0-chrome match the build by SHA-256"
+  },
+  "limitations": [
+    "A separate ten-minute soak run returned Stop but its post-stop event readback lost the browser execution context; it is documented as incomplete and is not counted as a pass.",
+    "The final 30-second harness sanity attempt timed out before the MV3 service worker started; no fixture requests ran and it is not counted as a passing soak. The separate ten-minute run is incomplete as recorded in docs/soak-600s-2.6.0.json."
+  ],
+  "evidence": {
+    "unitLog": ".local/verification-2.6.0/unit-release.log",
+    "browserLog": ".local/verification-2.6.0/browser-release-stable.log",
+    "buildLog": ".local/verification-2.6.0/build-final.log",
+    "benchmarkLog": ".local/verification-2.6.0/bench-final.log",
+    "storageStressLog": ".local/verification-2.6.0/stress-final.log",
+    "storageReadbackLog": ".local/verification-2.6.0/stress-readback-final.log",
+    "soakReport": "docs/soak-2.6.0.json",
+    "auditJson": ".local/verification-2.6.0/audit-final.json"
+  },
+  "extension": {
+    "file": "dist/catcher-2.6.0-chrome.zip",
+    "bytes": 199532,
+    "files": 17,
+    "sha256": "2bd053cc6c79ced24bf498780aa2778913cb8b2e466fdeb36eda4f1a87bd2ce6"
+  }
+}

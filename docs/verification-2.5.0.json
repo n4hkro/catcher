@@ -1,0 +1,54 @@
+{
+  "version": "2.5.0",
+  "verifiedAt": "2026-12-07T17:37:37.400Z",
+  "scope": "All existing/new tab capture, per-tab debugger recovery and provenance, persistent accessible switches, popup/export redesign, inherited frame Storage observation and existing capture regressions.",
+  "environment": {
+    "os": "Windows",
+    "node": "26.13.1",
+    "chromium": "159.0.8154.6"
+  },
+  "checks": {
+    "lint": "passed: npm run lint",
+    "typecheck": "passed: npm run typecheck",
+    "unitTests": "passed: 70/70 via npx tsx --test --test-concurrency=2 tests/*.test.ts on final implementation",
+    "browserTests": "passed: 8/8 via npm run test:browser; final frame, popup and all-tabs changes separately verified by 3/3 focused Chromium tests",
+    "finalBrowserRegression": "passed: npx tsx --test --test-concurrency=1 tests/browser/frames.test.ts tests/browser/popup.test.ts tests/browser/tabs.test.ts against final ZIP build",
+    "allTabs": "passed: two pre-existing origins, new tab, new window, cross-origin navigation, blocked debugger, forced background worker termination/recovery, starting-tab closure, all-site-tab closure followed by new tab, and stop boundary; HTTP bodies, DOM changes and transient Storage values retained with source tabs",
+    "inheritedFrames": "passed: live Storage changes in about:blank, srcdoc and blob frames; browser-origin checks still exclude opaque and foreign frames",
+    "popupLifecycle": "passed: keyboard/pointer switches, saved choices after reopen, active session flags over conflicting preferences, history separation, external stop polling, transport failure/recovery, recorded export mode",
+    "popupVisual": "passed: visually inspected active/completed/tab-list screenshots; collapsed 392/420 x 600 layouts fit and 320px has no horizontal overflow",
+    "audit": "passed: npm audit --audit-level=high; 0 vulnerabilities",
+    "zipBuild": "passed: npm run zip",
+    "diffWhitespace": "passed: git diff --check",
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "releaseSourceFingerprintSha256": "1d42b18f8eae2003dcc2227abd8b5bc1afa5e705c0bda7b176a19ae17ff3407a",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
+  },
+  "evidence": {
+    "unitLog": "test-results/unit-2.5.0.log",
+    "browserLog": "test-results/browser-2.5.0.log",
+    "finalBrowserLog": "test-results/final-browser-2.5.0.log",
+    "screenshots": [
+      "test-results/popup-ui/active.png",
+      "test-results/popup-ui/completed-392.png",
+      "test-results/all-tabs/active.png"
+    ]
+  },
+  "limitations": [
+    "Chrome-internal/protected pages, inaccessible profiles/windows and opaque frames are not fully observable; unavailable tabs and diagnostic reasons are shown.",
+    "New tab debugger attachment is asynchronous. Events before attachment and traffic before capture starts cannot be guaranteed; reload a tab after start for its full initial HTTP exchanges.",
+    "The shared session remains bounded to 100,000 events, 1,000 distinct files and 128 MiB of unique content, with additional per-resource/runtime/storage limits. Gaps are reported, not silently described as complete.",
+    "Old single-tab sessions and omitted-scope legacy API calls preserve their old scope; the new popup starts all-tabs sessions. Deep capture defaults on for new preferences and preserves intentional saved settings.",
+    "Validation used disposable local Chromium fixtures. No live AVIS account capture or installation into the user browser was performed.",
+    "The installed extension must be reloaded from the new files. Historical sessions and losses are not rewritten."
+  ],
+  "extension": {
+    "file": "dist/catcher-2.5.0-chrome.zip",
+    "bytes": 182735,
+    "files": 13,
+    "sha256": "934f245cf7b6c2b6c054b3b948f6c8df62f1096550db1ae803d4f24a04cbfbee"
+  }
+}

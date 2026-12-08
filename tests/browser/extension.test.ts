@@ -1,3 +1,4 @@
+import { installAssetReader } from "./asset-reader";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -48,10 +49,11 @@ test(
         headless: true,
         executablePath:
           process.env.CHROMIUM_EXECUTABLE ?? chromium.executablePath(),
-        args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext],
+        args: ["--headless=new", "--disable-extensions-except=" + ext, "--load-extension=" + ext],
         ignoreDefaultArgs: ["--disable-extensions"],
       },
     );
+    await ctx.addInitScript(installAssetReader);
     t.after(() => ctx.close());
     t.after(() =>
       rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }),
@@ -84,11 +86,14 @@ test(
     await other.goto(origin + "/other");
     const panel = await ctx.newPage();
     await panel.goto(base + "/popup.html");
-    assert.equal(await panel.locator("#deep").isChecked(), false);
+    await panel.waitForFunction(() => document.body.dataset.ready === "true");
+    assert.equal(await panel.locator("#deep").getAttribute("aria-checked"), "true");
+    await panel.locator("#help summary").click();
     assert.match(await panel.locator("body").innerText(), /query dəyərləri ilə/);
     assert.match(await panel.locator("body").innerText(), /token, cookie/);
     assert.match(await panel.locator("body").innerText(), /source map URL-lərinə/);
     assert.match(await panel.locator("body").innerText(), /storage açarlarını/);
+    await panel.locator("#help summary").click();
     const host = "http://127.0.0.1/*";
     assert.equal(await panel.evaluate((origin) =>
       chrome.permissions.contains({ origins: [origin] }), host), false);
@@ -187,7 +192,7 @@ test(
       const mhtml = await Promise.all(assets.filter((asset) =>
         result.some((row) => row.event.kind === "asset" &&
           row.event.mime === "multipart/related" && row.event.hash === asset.hash),
-      ).map((asset) => asset.data.text()));
+      ).map(async (asset) => (await window.catcherAssetBlob(db, asset as import("../../src/core/protocol").Asset)).text()));
       db.close();
       return { rows: result, mhtml };
     }, sid);

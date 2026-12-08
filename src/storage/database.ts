@@ -1,6 +1,8 @@
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { openDB, unwrap, type DBSchema, type IDBPDatabase } from "idb";
+import { createSHA256 } from "hash-wasm";
 import {
   LIMITS,
+  STORAGE_VERSION,
   type Asset,
   type ArtifactPurpose,
   type Batch,
@@ -8,7 +10,8 @@ import {
   type SourceContext,
   type StoredSample,
 } from "../core/protocol";
-import { allowedOrigin, endpoint } from "../core/urls";
+import { endpoint } from "../core/urls";
+import { captureAllows, captureIncludesTab } from "../core/capture-scope";
 
 interface InventoryDB extends DBSchema {
   config: { key: string; value: string };
@@ -24,11 +27,36 @@ interface InventoryDB extends DBSchema {
     indexes: { session: string };
   };
   assets: { key: [string, string]; value: Asset; indexes: { session: string } };
+  chunks: { key: [string, number]; value: { owner: string; part: number; data: Uint8Array<ArrayBuffer> } };
+  journal: { key: string; value: AssetIntent; indexes: { session: string } };
+}
+export interface AssetDetails {
+  purpose: ArtifactPurpose;
+  requestId?: string;
+  label?: string;
+  document?: string;
+  originalUrl?: string;
+  complete?: boolean;
+}
+export interface AssetIntent {
+  id: string; session: string; url: string; mime: string; tab: number;
+  source: SourceContext["source"]; details?: AssetDetails;
+  created: number; bytes: number; chunks: number; state: "writing" | "interrupted";
 }
 let connection: Promise<IDBPDatabase<InventoryDB>> | undefined;
+let lastFailure = 0;
+export async function noteStorageFailure(error: unknown) {
+  if (Date.now() - lastFailure < 1000) return;
+  lastFailure = Date.now();
+  if (typeof chrome !== "undefined") await chrome.storage.local.set({ "catcher-storage-failure": {
+    at: lastFailure, code: error instanceof Error ? error.name : "StorageError",
+    message: "Storage əməliyyatı tamamlanmadı: disk, yazı növbəsi və ya cavab vaxtı problemi. Sessiya qeydlərində boşluq ola bilər.",
+  } }).catch(() => {}); // Disk-full may also prevent this independent status write; the caller still receives the error.
+}
 export function database() {
-  return (connection ??= openDB<InventoryDB>("catcher-inventory-v2", 1, {
-    upgrade(db) {
+  return (connection ??= openDB<InventoryDB>("catcher-inventory-v2", STORAGE_VERSION, {
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
       db.createObjectStore("config");
       db.createObjectStore("sessions", { keyPath: "id" });
       const ev = db.createObjectStore("events", {
@@ -43,13 +71,43 @@ export function database() {
       db.createObjectStore("assets", {
         keyPath: ["session", "hash"],
       }).createIndex("session", "session");
+      }
+      if (oldVersion < 2) {
+        db.createObjectStore("chunks", { keyPath: ["owner", "part"] });
+        db.createObjectStore("journal", { keyPath: "id" }).createIndex("session", "session");
+      }
     },
+    blocking() { void connection?.then((db) => db.close()); connection = undefined; },
+    blocked() { void noteStorageFailure(new DOMException("Close older Catcher pages to complete the storage upgrade", "VersionError")); },
     terminated() {
       connection = undefined;
     },
   }).catch((error) => {
     connection = undefined;
     throw error;
+  }).then((db) => {
+    const native = unwrap(db), original = native.transaction.bind(native);
+    let pending = 0;
+    // A suspended or failed browser storage operation must not accumulate an
+    // unlimited queue of dependent writes. Abort the whole atomic transaction;
+    // receipts/counters never acknowledge it and committed journal chunks stay.
+    native.transaction = ((...args: Parameters<IDBDatabase["transaction"]>) => {
+      if (pending >= LIMITS.storageTasks) {
+        const error = new DOMException("Storage transaction queue full", "QuotaExceededError");
+        void noteStorageFailure(error); throw error;
+      }
+      const tx = original(...args);
+      pending++;
+      const timer = setTimeout(() => {
+        try { tx.abort(); } catch { /* already committed/aborted */ }
+        void noteStorageFailure(new DOMException("IndexedDB transaction deadline", "TimeoutError"));
+      }, 20_000);
+      const settled = () => { clearTimeout(timer); pending--; };
+      tx.addEventListener("complete", settled, { once: true });
+      tx.addEventListener("abort", settled, { once: true });
+      return tx;
+    }) as IDBDatabase["transaction"];
+    return db;
   }));
 }
 export async function active(): Promise<Session | undefined> {
@@ -68,6 +126,7 @@ export async function startSession(
   origin: string,
   staticContent: boolean,
   deepCapture = false,
+  scope: Session["scope"] = "tab",
 ): Promise<Session> {
   const db = await database(),
     tx = db.transaction(["config", "sessions"], "readwrite");
@@ -76,6 +135,8 @@ export async function startSession(
   const s: Session = {
     id: crypto.randomUUID(),
     tab,
+    scope,
+    tabs: [],
     origin,
     origins: [origin],
     created: Date.now(),
@@ -144,18 +205,18 @@ export async function writeBatch(
   if (previous && batch.sequence <= previous.sequence) return "duplicate";
   if (deduplicate && batch.sequence > (previous?.sequence ?? -1) + 1)
     countLoss(s, "batch-gap", batch.sequence - (previous?.sequence ?? -1) - 1);
-  let lost = 0;
+  const writes: Promise<unknown>[] = [];
   for (const item of batch.items) {
-    if (item.event.kind === "diagnostic")
-      countLoss(s, item.event.code, item.event.count);
-    if (s.count >= LIMITS.events) {
-      lost++;
-      continue;
+    if (item.event.kind === "diagnostic") {
+      const e = item.event;
+      const outcome = e.outcome ?? (e.code === "cdp-worker-recovered" ? "recovered" : "loss");
+      if (outcome === "loss" || outcome === "partial") countLoss(s, e.code, e.count);
+      else { s.diagnostics ??= {}; s.diagnostics[e.code] = (s.diagnostics[e.code] ?? 0) + e.count; }
     }
-    await events.add({ ...context, ...item, session: s.id });
+    writes.push(events.add({ ...context, ...item, session: s.id }));
     s.count++;
   }
-  if (lost) countLoss(s, "event-limit", lost);
+  await Promise.all(writes);
   if (deduplicate)
     await receipts.put({
       session: s.id,
@@ -173,15 +234,17 @@ export async function saveAsset(
   bytes: Uint8Array<ArrayBuffer>,
   frameTab: number,
   source: SourceContext["source"] = "devtools",
-  maxBytes = LIMITS.asset,
-  details?: {
-    purpose: ArtifactPurpose;
-    requestId?: string;
-    label?: string;
-    document?: string;
-    originalUrl?: string;
-  },
+  maxBytes: number = LIMITS.asset,
+  details?: AssetDetails,
+  guard: () => boolean = () => true,
 ) {
+  if (bytes.length > maxBytes) { await loss(id, "asset-operation-size"); return null; }
+  if (bytes.length > LIMITS.storageChunk) {
+    const writer = await createAssetWriter(id, url, mime, frameTab, source, details, guard);
+    if (!writer) return null;
+    await writer.append(bytes);
+    return writer.finish(details?.complete !== false);
+  }
   const hash = Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
     (x) => x.toString(16).padStart(2, "0"),
@@ -194,28 +257,20 @@ export async function saveAsset(
     files = tx.objectStore("assets"),
     s = await ss.get(id);
   if (
-    !s ||
+    !guard() || !s ||
     s.status === "completed" ||
     (s.status === "stopping" &&
       source !== "debugger" &&
       source !== "extension") ||
-    s.tab !== frameTab ||
+    !captureIncludesTab(s, frameTab) ||
     (source === "devtools" && !s.staticContent) ||
     (source === "debugger" && !s.deepCapture) ||
-    !allowedOrigin(s.origins, url)
+    !captureAllows(s, url)
   )
     return null;
   const exists = await files.getKey([id, hash]);
   let saved: string | null = null;
-  if (
-    bytes.length > maxBytes ||
-    s.count >= LIMITS.events ||
-    (!exists &&
-      (s.assetCount >= LIMITS.files ||
-        s.assetBytes + bytes.length > LIMITS.totalAssets))
-  ) {
-    countLoss(s, "asset-budget");
-  } else {
+  {
     saved = hash;
     if (!exists) {
       await files.put({
@@ -223,7 +278,11 @@ export async function saveAsset(
         hash,
         bytes: bytes.length,
         mime,
-        data: new Blob([bytes], { type: mime }),
+        // Structured binary avoids a separate browser Blob-file commit for
+        // every tiny live event. Legacy Blob rows remain readable.
+        data: bytes,
+        complete: details?.complete !== false,
+        originalUrl: url, purpose: details?.purpose,
       });
       s.assetCount++;
       s.assetBytes += bytes.length;
@@ -232,6 +291,7 @@ export async function saveAsset(
       session: id,
       at: Date.now(),
       source,
+      tab: frameTab,
       document: details?.document ?? "",
       frame: -1,
       page: null,
@@ -241,6 +301,8 @@ export async function saveAsset(
         hash,
         bytes: bytes.length,
         mime,
+        complete: details?.complete !== false,
+        observedBytes: bytes.length,
         ...(source === "debugger"
           ? {
               rawUrl: url,
@@ -273,26 +335,179 @@ export async function* records(id: string) {
     after = batch[batch.length - 1]!.id!;
   }
 }
+export async function recordPage(id: string, after = -1, limit = 100) {
+  return (await database()).getAllFromIndex("events", "ordered",
+    IDBKeyRange.bound([id, after], [id, Number.MAX_SAFE_INTEGER], true), Math.min(256, Math.max(1, limit)));
+}
 export async function* assets(id: string) {
-  const db = await database(),
-    keys = await db.getAllKeysFromIndex("assets", "session", id);
-  for (const key of keys) {
-    const value = await db.get("assets", key);
-    if (value) yield value;
+  const db = await database();
+  let after = "";
+  for (;;) {
+    const page = await db.getAll("assets", IDBKeyRange.bound([id, after], [id, "\uffff"], true), 64);
+    if (!page.length) return;
+    for (const value of page) yield value;
+    after = page.at(-1)!.hash;
   }
+}
+function accepts(s: Session | undefined, intent: Pick<AssetIntent, "tab" | "source" | "url">) {
+  return !!s && s.status !== "completed" && captureIncludesTab(s, intent.tab) && captureAllows(s, intent.url) &&
+    (intent.source !== "debugger" || s.deepCapture) && (intent.source !== "devtools" || s.staticContent) &&
+    (s.status !== "stopping" || ["debugger", "extension"].includes(intent.source));
+}
+
+/** Intent and every chunk commit share the metadata database. No cross-backend transaction. */
+export async function createAssetWriter(session: string, url: string, mime: string, tab: number,
+  source: SourceContext["source"] = "debugger", details?: AssetDetails, guard: () => boolean = () => true) {
+  if (!endpoint(url)) throw Error("Yanlış resurs URL-i.");
+  const db = await database();
+  const intent: AssetIntent = { id: crypto.randomUUID(), session, url, mime, tab, source, details,
+    created: Date.now(), bytes: 0, chunks: 0, state: "writing" };
+  const tx = db.transaction(["sessions", "journal"], "readwrite");
+  const current = await tx.objectStore("sessions").get(session);
+  if (!guard() || !accepts(current, intent)) return null;
+  await tx.objectStore("journal").put(intent);
+  await tx.done;
+  return writerFor(intent, guard);
+}
+
+async function writerFor(intent: AssetIntent, guard: () => boolean) {
+  const digest = await createSHA256();
+  let closed = false;
+  let chain = Promise.resolve();
+  return {
+    id: intent.id,
+    get bytes() { return intent.bytes; },
+    append(bytes: Uint8Array<ArrayBuffer>) {
+      if (closed) return Promise.reject(Error("Asset writer closed"));
+      // Caller owns this buffer until the promise settles; at most one chunk is cloned by IDB.
+      chain = chain.then(async () => {
+        const db = await database();
+        for (let offset = 0; offset < bytes.length; offset += LIMITS.storageChunk) {
+          // Structured clone copies a view's whole backing buffer. Slice avoids
+          // writing a full CDP response once for every 256 KiB view.
+          const part = bytes.slice(offset, offset + LIMITS.storageChunk);
+          const tx = db.transaction(["sessions", "journal", "chunks"], "readwrite");
+          const current = await tx.objectStore("sessions").get(intent.session);
+          if (!guard() || !accepts(current, intent)) {
+            await tx.done; throw Error("Capture closed or origin revoked during write");
+          }
+          const next = { ...intent, chunks: intent.chunks + 1, bytes: intent.bytes + part.length };
+          await tx.objectStore("chunks").add({ owner: intent.id, part: intent.chunks, data: part });
+          await tx.objectStore("journal").put(next);
+          await tx.done;
+          digest.update(part);
+          Object.assign(intent, next);
+        }
+      });
+      return chain;
+    },
+    async finish(complete = true) {
+      if (closed) throw Error("Asset writer closed");
+      closed = true;
+      await chain;
+      if (!guard()) return null;
+      return commitIntent(intent, digest.digest("hex"), complete, guard);
+    },
+  };
+}
+
+async function commitIntent(intent: AssetIntent, hash: string, complete: boolean, guard: () => boolean = () => true) {
+  const db = await database();
+  const tx = db.transaction(["sessions", "journal", "assets", "events", "chunks"], "readwrite");
+  const store = tx.objectStore("sessions"), s = await store.get(intent.session);
+  if (!guard() || !accepts(s, intent)) { await tx.done; return null; }
+  const files = tx.objectStore("assets");
+  const exists = await files.get([intent.session, hash]);
+  if (!exists) {
+    await files.add({ session: intent.session, hash, mime: intent.mime, bytes: intent.bytes,
+      chunkId: intent.id, chunks: intent.chunks, complete, originalUrl: intent.url, purpose: intent.details?.purpose });
+    s!.assetCount++; s!.assetBytes += intent.bytes;
+  } else {
+    // Duplicate bytes need no second chunk set; the new observation still has its own completeness.
+    await tx.objectStore("chunks").delete(IDBKeyRange.bound([intent.id, 0], [intent.id, Number.MAX_SAFE_INTEGER]));
+  }
+  await tx.objectStore("events").add({ session: intent.session, at: intent.created, source: intent.source,
+    tab: intent.tab, frame: -1, document: intent.details?.document ?? "", page: null,
+    event: { kind: "asset", url: endpoint(intent.url)!, rawUrl: intent.url, hash, bytes: intent.bytes,
+      mime: intent.mime, purpose: intent.details?.purpose ?? "resource", requestId: intent.details?.requestId,
+      label: intent.details?.label, originalUrl: intent.details?.originalUrl, complete, observedBytes: intent.bytes } });
+  s!.count++;
+  if (!complete) countLoss(s!, "asset-interrupted");
+  await store.put(s!);
+  await tx.objectStore("journal").delete(intent.id);
+  await tx.done;
+  return hash;
+}
+
+export async function* journals(session: string) {
+  const db = await database();
+  let after = "";
+  for (;;) {
+    const page = await db.getAll("journal", IDBKeyRange.lowerBound(after, true), 64);
+    if (!page.length) return;
+    for (const row of page) if (row.session === session) yield row;
+    after = page.at(-1)!.id;
+  }
+}
+
+/** Invoke once on worker startup, before producers resume. Abandoned bytes stay visible. */
+export async function recoverWrites(session: string) {
+  let recovered = 0;
+  for await (const intent of journals(session)) {
+    const digest = await createSHA256();
+    for await (const bytes of assetChunks({ session, hash: "", bytes: intent.bytes, mime: intent.mime,
+      chunkId: intent.id, chunks: intent.chunks })) digest.update(bytes);
+    const hash = digest.digest("hex");
+    if (await commitIntent(intent, hash, false)) recovered++;
+  }
+  return recovered;
+}
+
+export async function* assetChunks(asset: Asset): AsyncGenerator<Uint8Array<ArrayBuffer>> {
+  if (asset.data) {
+    if (asset.data instanceof Uint8Array) { yield asset.data; return; }
+    for (let offset = 0; offset < asset.data.size; offset += LIMITS.storageChunk)
+      yield new Uint8Array(await asset.data.slice(offset, offset + LIMITS.storageChunk).arrayBuffer());
+    return;
+  }
+  const db = await database();
+  let bytes = 0;
+  for (let part = 0; part < (asset.chunks ?? 0); part++) {
+    const chunk = await db.get("chunks", [asset.chunkId!, part]);
+    if (!chunk) throw Error("Missing durable asset chunk: " + asset.hash + ":" + part);
+    bytes += chunk.data.length;
+    yield chunk.data;
+  }
+  if (bytes !== asset.bytes) throw Error("Asset byte count mismatch: " + asset.hash);
+}
+export function assetStream(asset: Asset) {
+  const iterator = assetChunks(asset);
+  return new ReadableStream<Uint8Array>({
+    async pull(c) { try { const r = await iterator.next(); if (r.done) c.close(); else c.enqueue(r.value); } catch (e) { c.error(e); } },
+    async cancel() { await iterator.return(undefined); },
+  });
+}
+export async function assetBlob(asset: Asset) {
+  if (asset.data) return asset.data instanceof Blob ? asset.data : new Blob([asset.data], { type: asset.mime });
+  const parts: BlobPart[] = [];
+  for await (const chunk of assetChunks(asset)) parts.push(chunk);
+  return new Blob(parts, { type: asset.mime });
 }
 export async function eraseSession(id: string) {
   const db = await database(),
     tx = db.transaction(
-      ["sessions", "assets", "events", "receipts"],
+      ["sessions", "assets", "events", "receipts", "journal", "chunks"],
       "readwrite",
     );
   const s = await tx.objectStore("sessions").get(id);
   if (!s || s.status !== "completed")
     throw Error("Yalnız bitmiş sessiya silinə bilər.");
-  for (const table of ["assets", "events", "receipts"] as const) {
+  for (const table of ["assets", "events", "receipts", "journal"] as const) {
     let cursor = await tx.objectStore(table).index("session").openCursor(id);
     while (cursor) {
+      const value = cursor.value;
+      const owner = "chunkId" in value ? value.chunkId : table === "journal" ? (value as AssetIntent).id : undefined;
+      if (owner) await tx.objectStore("chunks").delete(IDBKeyRange.bound([owner, 0], [owner, Number.MAX_SAFE_INTEGER]));
       await cursor.delete();
       cursor = await cursor.continue();
     }

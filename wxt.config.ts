@@ -7,12 +7,13 @@ export default defineConfig({
     name: "Catcher",
     description:
       "Saytın məzmunu, kodu, resursları və şəbəkə trafiki üçün inventar və dərin toplama.",
-    minimum_chrome_version: "125",
+    minimum_chrome_version: "158",
     permissions: [
       "activeTab",
       "pageCapture",
       "scripting",
       "storage",
+      "unlimitedStorage",
       "webRequest",
       "webNavigation",
       "debugger",

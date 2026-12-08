@@ -1,0 +1,41 @@
+{
+  "version": "2.4.8",
+  "verifiedAt": "2026-12-07T16:36:50.1600615Z",
+  "scope": "Screenshot-reported capture diagnostics, supported live Storage observation, cache-only resource recovery, popup layout and existing regression suites.",
+  "environment": {
+    "os": "Windows",
+    "node": "26.13.1",
+    "chromium": "159.0.8154.6"
+  },
+  "checks": {
+    "lint": "passed: npm run lint",
+    "typecheck": "passed: npm run typecheck",
+    "unitTests": "passed: 68/68 via npm test; 9/9 related runtime tests rerun after final accessor guard",
+    "browserTests": "passed: 6/6 via npm run test:browser",
+    "audit": "passed: npm audit --audit-level=high; 0 vulnerabilities",
+    "zipBuild": "passed: npm run zip",
+    "popupVisual": "passed: inspected collapsed and expanded screenshots; 392x600 collapsed layout without overflow",
+    "regressionBefore": "2.4.7 real Chromium test failed because cdp-DOMStorage-enable-unavailable was 1",
+    "regressionAfter": "2.4.8 passed: unsupported command absent, 4 transient Storage calls retained, cached resource recovered, cache miss reported, both server request counts stayed at 1",
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "releaseSourceFingerprintSha256": "f87ba84f5519e39f7ba91e7ac91c2e6829d0b665029dc685c72d038a579df784",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
+  },
+  "limitations": [
+    "No live AVIS account capture was performed; screenshot counters alone cannot identify the exact missing URLs or storage values.",
+    "Runtime and storage limits remain explicit; unavailable source maps and uncached resources cannot be recreated.",
+    "HTTP cache fallback is limited to unchanged same-origin frames without a controlling service worker and may return a stale cached representation, labeled http-cache-fallback.",
+    "Live Storage observation covers successful setItem/removeItem/clear calls with primitive arguments; direct assignments, other tabs and object coercions rely on later bounded snapshots.",
+    "Old sessions are not rewritten. The installed browser extension must be reloaded from the new files.",
+    "This is a scoped correction, not a repeat of the full 2.4.7 audit."
+  ],
+  "extension": {
+    "file": "dist/catcher-2.4.8-chrome.zip",
+    "bytes": 173469,
+    "files": 11,
+    "sha256": "9188254f6e7fa0572baa119a6d6b13bef8b55d3e60459f120c1a239f2716e7fc"
+  }
+}

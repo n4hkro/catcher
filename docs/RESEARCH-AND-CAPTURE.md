@@ -1,6 +1,6 @@
 # Catcher: 108 reponun qiymətləndirilməsi və dərin toplama
 
-Cari buraxılış və yoxlama nəticələri [quraşdırma və build təlimatında](../README.md), [6 dekabr tam auditində](AUDIT-2.4.7.md) verilir. Aşağıdakı araşdırma nəticələri 2.4.1 tarixçəsidir.
+Cari buraxılış və yoxlama nəticələri [quraşdırma və build təlimatında](../README.md), [2.5.0 GUI qeydlərində](TABS-AND-UI-2.5.0.md) verilir. [2.4.8 toplama düzəlişləri](CAPTURE-FIXES-2.4.8.md), [6 dekabr tam auditi](AUDIT-2.4.7.md) və aşağıdakı 2.4.1 araşdırma nəticələri tarixçədir.
 
 4 dekabr 2026 · Catcher 2.4.1. Mənbə: `catcher-research-repos` qovluğundakı əvvəlki 97 və yeni araşdırmadan əlavə edilən 11 checkout — birlikdə 108 repo. [Yeni GitHub araşdırması, seçimlər və tətbiqlər](RESEARCH-2.4.md). Əvvəlki qiymətləndirmə [bu sənəddə](research-decisions.md), bütün checkout-ların əsas modulları və fərdi qərarları [108 sətirlik cədvəldə](research-repositories.md), SHA-256 izləri və kod sübutları [inventarda](research-inventory.json) saxlanır.
 

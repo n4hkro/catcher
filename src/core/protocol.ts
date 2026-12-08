@@ -1,9 +1,10 @@
 import * as v from "valibot";
 
 export const FORMAT = "CATCHER" as const;
-export const VERSION = "2.4.7" as const;
+export const VERSION = "2.6.0" as const;
+export const STORAGE_VERSION = 2;
+export const EXPORT_VERSION = 2;
 export const LIMITS = {
-  events: 100_000,
   nodes: 14_000,
   chunk: 48,
   queue: 2_048,
@@ -11,8 +12,11 @@ export const LIMITS = {
   asset: 8 * 1024 * 1024,
   pageArchive: 64 * 1024 * 1024,
   screenshot: 16 * 1024 * 1024,
-  totalAssets: 128 * 1024 * 1024,
-  files: 1_000,
+  sourceRegistry: 1_000,
+  cdpBuffer: 2 * 1024 * 1024,
+  cdpGlobalBuffer: 128 * 1024 * 1024,
+  storageChunk: 256 * 1024,
+  storageTasks: 256,
   requests: 2_048,
   captureTasks: 64,
   stream: 1024 * 1024,
@@ -129,6 +133,14 @@ export const areas = [
 ] as const;
 export const evidenceSchema = v.variant("kind", [
   v.strictObject({
+    kind: v.literal("tab"),
+    action: v.picklist(["opened", "attached", "navigated", "closed", "unavailable"]),
+    tabId: id,
+    openerTabId: v.optional(id),
+    url: maybe(endpointSchema),
+    detail: v.optional(text(360)),
+  }),
+  v.strictObject({
     kind: v.literal("page"),
     reason: text(60),
     page: endpointSchema,
@@ -224,6 +236,8 @@ export const evidenceSchema = v.variant("kind", [
     purpose: v.optional(v.picklist(artifactPurposes)),
     requestId: v.optional(text(240)),
     label: v.optional(text(240)),
+    complete: v.optional(v.boolean()),
+    observedBytes: v.optional(id),
   }),
   v.strictObject({
     kind: v.literal("http"),
@@ -282,6 +296,7 @@ export const evidenceSchema = v.variant("kind", [
   }),
   v.strictObject({
     kind: v.literal("diagnostic"),
+    outcome: v.optional(v.picklist(["loss", "partial", "recovered", "not-supported", "not-permitted", "skipped", "info"])),
     code: text(80),
     count: id,
     detail: v.optional(text(360)),
@@ -312,6 +327,7 @@ export type StreamMessage = Extract<Evidence, { kind: "stream" }>;
 export type ArtifactPurpose = (typeof artifactPurposes)[number];
 export interface SourceContext {
   source: Source;
+  tab?: number;
   frame: number;
   document: string;
   page: Endpoint | null;
@@ -323,6 +339,17 @@ export interface StoredSample extends Sample, SourceContext {
 export interface Session {
   id: string;
   tab: number;
+  scope?: "tab" | "all-tabs";
+  tabs?: Array<{
+    id: number;
+    origin: string;
+    title?: string;
+    window?: number;
+    opened: number;
+    closed?: number;
+    status: "starting" | "waiting" | "capturing" | "unavailable" | "closed";
+    error?: string;
+  }>;
   origin: string;
   origins: string[];
   created: number;
@@ -334,13 +361,19 @@ export interface Session {
   assetBytes: number;
   assetCount: number;
   losses: Record<string, number>;
+  diagnostics?: Record<string, number>;
 }
 export interface Asset {
   session: string;
   hash: string;
   mime: string;
   bytes: number;
-  data: Blob;
+  data?: Blob | Uint8Array<ArrayBuffer>;
+  chunkId?: string;
+  chunks?: number;
+  complete?: boolean;
+  originalUrl?: string;
+  purpose?: ArtifactPurpose;
 }
 export interface Batch {
   session: string;
@@ -360,13 +393,14 @@ export const contentMessage = v.variant("type", [
   }),
 ]);
 export const adminMessage = v.variant("type", [
-  v.strictObject({ type: v.literal("state") }),
+  v.strictObject({ type: v.literal("state"), includeObservedOrigins: v.optional(v.boolean(), true) }),
   v.strictObject({
     type: v.literal("start"),
     tab: id,
     origin: text(300),
     staticContent: v.boolean(),
     deepCapture: v.optional(v.boolean(), false),
+    scope: v.optional(v.picklist(["tab", "all-tabs"]), "tab"),
   }),
   v.strictObject({
     type: v.literal("allow"),
@@ -401,7 +435,7 @@ export type AdminMessage = v.InferOutput<typeof adminMessage>;
 export type Reply<T = unknown> =
   | { ok: true; value: T }
   | { ok: false; error: string };
-export async function command<T>(message: AdminMessage): Promise<T> {
+export async function command<T>(message: v.InferInput<typeof adminMessage>): Promise<T> {
   const reply: Reply<T> | undefined = await chrome.runtime.sendMessage(message);
   if (!reply?.ok) throw new Error(reply?.error || "Əlavə cavab vermədi.");
   return reply.value;

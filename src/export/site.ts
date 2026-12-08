@@ -34,16 +34,17 @@ export function sitePath(artifact: Artifact) {
     stem + "__" + artifact.hash + suffix].join("/");
 }
 
-export function siteManifest(session: Session) {
+export function siteManifest(session: Session, compact = false) {
   async function* lines() {
     for await (const row of records(session.id)) {
       if (row.event.kind !== "asset") continue;
       const file = sitePath(row.event);
       if (!file) continue;
-      yield JSON.stringify({ at: row.at, source: row.source, document: row.document,
+      yield JSON.stringify({ at: row.at, source: row.source, tab: row.tab ?? session.tab, document: row.document,
         rawUrl: row.event.rawUrl ?? null, url: row.event.url, purpose: row.event.purpose ?? "resource",
         mime: row.event.mime, bytes: row.event.bytes, sha256: row.event.hash,
-        provenance: row.event.label ?? null, file, asset: "assets/" + row.event.hash }) + "\n";
+        provenance: row.event.label ?? null, file: compact ? "assets/" + row.event.hash : file,
+        asset: "assets/" + row.event.hash, complete: row.event.complete ?? true }) + "\n";
     }
   }
   return textStream(lines());

@@ -1,0 +1,37 @@
+name: Extended storage and tab checks
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Multi-tab workload duration in seconds
+        type: choice
+        options: ['120', '600', '3600']
+        default: '600'
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:stress
+      - run: npm run test:soak
+        env:
+          CATCHER_SOAK_SECONDS: ${{ inputs.seconds }}
+          CATCHER_STRESS_TABS: '20'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extended-check-evidence
+          path: |
+            docs/stress-*.json
+            docs/soak-*.json
+            .local/soak-*/observations.json
+          include-hidden-files: true

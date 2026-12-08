@@ -1,11 +1,15 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { fork } from "node:child_process";
 import { fileTypeFromBuffer } from "file-type";
 import {
   array,
   contained,
   file,
-  inventory,
+  inventoryEntries,
+  jsonArrayWriter,
   json,
   main,
   object,
@@ -623,57 +627,46 @@ main(import.meta.url, async () => {
     await json(arg, {
       bytes: b.length,
       sha256: createHash("sha256").update(b).digest("hex"),
-      analysis: await inspect(b, path.extname(input).slice(1)),
+      analysis: await inspectFile(input, path.extname(input).slice(1)),
     });
     return;
   }
-  const doc = await inventory(input);
-  const results = [];
-  let total = 0;
-  const paths = new Map<string, string>();
-  const sourceMaps = new Set<string>();
-  for (const row of array(doc.records)) {
-    const event = object(object(row).event);
-    if (event.kind === "asset" && event.purpose === "source-map") sourceMaps.add(string(event.hash));
-    if (event.kind === "asset")
-      paths.set(
-        string(event.hash),
-        string(event.rawUrl) || string(object(event.url).path),
-      );
-  }
-  for (const item of array(doc.assets).slice(0, 1000)) {
-    const a = object(item),
-      rel = string(a.filePath),
-      hash = string(a.hash);
-    try {
-      const filename = await contained(
-        arg!,
-        ["CATCHER", "RAW_CAPTURE_V2"].includes(string(doc.format))
-          ? rel.replace(/^assets\//, "")
-          : rel,
-      );
-      const bytes = await file(
-        filename,
-        Math.min(MAX, 256 * 1024 * 1024 - total),
-      );
-      total += bytes.length;
-      const sha = createHash("sha256").update(bytes).digest("hex");
-      if (hash && hash !== sha) throw Error("Content hash mismatch");
-      const source = paths.get(hash) || string(a.url) || rel;
-      const hint = new URL(source, "https://asset.invalid");
-      const ext = sourceMaps.has(hash) ? "map" : representationExtension(hint.href, string(a.mime));
-      results.push({
-        file: rel,
-        sha256: sha,
-        analysis: await inspect(bytes, ext),
-      });
-    } catch (e) {
-      results.push({ file: rel, error: String(e) });
+  const output = jsonArrayWriter(out);
+  let total = 0, count = 0;
+  try {
+    for await (const a of inventoryEntries(input, "assets")) {
+      const rel = string(a.filePath), hash = string(a.hash);
+      try {
+        const filename = await contained(arg!, rel.replace(/^assets\//, ""));
+        const digest = createHash("sha256");
+        let bytes = 0;
+        for await (const chunk of createReadStream(filename)) { digest.update(chunk); bytes += chunk.length; }
+        total += bytes;
+        const sha = digest.digest("hex");
+        if (hash && hash !== sha) throw Error("Content hash mismatch");
+        const hint = string(a.originalUrl) || rel;
+        const ext = a.purpose === "source-map" ? "map" : representationExtension(new URL(hint, "https://asset.invalid").href, string(a.mime));
+        await output.write({ file: rel, sha256: sha, bytes,
+          analysis: bytes > MAX ? { status: "parser-budget", originalPreserved: true, maxBytes: MAX } : await inspectFile(filename, ext) });
+      } catch (e) { await output.write({ file: rel, error: String(e) }); }
+      count++;
     }
-  }
-  await json(out, {
-    results,
-    bytesRead: total,
-    skipped: Math.max(0, array(doc.assets).length - 1000),
-  });
+    await output.close();
+    console.log(JSON.stringify({ records: count, bytesRead: total, output: out, format: "JSON array; no session count/byte ceiling" }));
+  } catch (error) { output.abort(); throw error; }
 });
+
+export async function inspectFile(filename: string, extension: string): Promise<unknown> {
+  if ((await stat(filename)).size > MAX) throw Error("Parser input exceeds 32 MiB; original file is retained");
+  return new Promise((resolve, reject) => {
+    const child = fork(new URL("./parser-worker.ts", import.meta.url), [filename, extension],
+      { execArgv: ["--max-old-space-size=256", "--import", "tsx"], stdio: ["ignore", "ignore", "pipe", "ipc"] });
+    const timer = setTimeout(() => { child.kill(); reject(Error("Parser exceeded 20 second CPU/wall-time budget")); }, 20_000);
+    child.once("message", (message: { ok?: boolean; value?: unknown; error?: string }) => {
+      clearTimeout(timer); child.kill();
+      if (message.ok) resolve(message.value); else reject(Error(message.error || "Parser failed"));
+    });
+    child.once("error", (error) => { clearTimeout(timer); reject(error); });
+    child.once("exit", (code) => { clearTimeout(timer); if (code !== 0) reject(Error("Parser process exited: " + code)); });
+  });
+}

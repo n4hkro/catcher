@@ -15,6 +15,12 @@ export type CDPSend = <T = unknown>(
   target?: string,
 ) => Promise<T>;
 export interface CaptureIO {
+  work?(job: () => Promise<void>): Promise<void>;
+  openBody?(url: string, mime: string, requestId: string): Promise<{
+    append(bytes: Uint8Array<ArrayBuffer>): Promise<void>;
+    finish(complete?: boolean): Promise<string | null>;
+    readonly bytes: number;
+  } | null>;
   send: CDPSend;
   allows(url: string): boolean;
   emit(event: Evidence, document?: string, at?: number): Promise<void>;
@@ -99,6 +105,7 @@ export class NetworkCapture {
   private closed = false;
   private sequence = 0;
   private readonly epoch = crypto.randomUUID();
+  get workload() { return { pending: this.pending.size, tasks: this.tasks.size }; }
   private streams: ResponseStreams;
   private extra: ExtraHeaders;
   constructor(private io: CaptureIO) {
@@ -244,8 +251,7 @@ export class NetworkCapture {
       this.report("cdp-body-backpressure");
     }
     const finalState = state;
-    this.track(
-      (async () => {
+    const work = async () => {
         let response = none(finalState);
         const status = r.response?.status;
         const noBody =
@@ -254,8 +260,13 @@ export class NetworkCapture {
           status === 204 ||
           status === 205 ||
           status === 304;
+        const spooled = r.stream && !noBody ? await this.streams.finish(r.stream, finalState === "captured").catch(async () => {
+          await this.io.loss("cdp-response-disk-write-failed"); return { hash: null, bytes: 0, complete: false };
+        }) : null;
+        if (spooled) response = { hash: spooled.hash, bytes: spooled.bytes, encoding: "binary",
+          state: !spooled.hash ? "failed" : spooled.complete ? spooled.bytes ? "captured" : "empty" : "partial" };
         if (finalState === "captured" && noBody) response = none("empty");
-        else if (finalState === "captured") {
+        else if (finalState === "captured" && !spooled) {
           try {
             const result =
               await this.io.send<Protocol.Network.GetResponseBodyResponse>(
@@ -277,8 +288,8 @@ export class NetworkCapture {
         if (r.stream) {
           try {
             const bytes = await this.streams.read(r.stream);
-            if (!bytes && ["pending", "failed", "unavailable"].includes(finalState))
-              await this.io.loss("cdp-response-stream-unavailable");
+            if (!bytes && !spooled && ["pending", "failed", "unavailable"].includes(finalState))
+              { await this.io.loss("cdp-response-stream-unavailable"); response = none("unavailable"); }
             if (bytes && !saturated && !noBody && response.state !== "captured" && response.state !== "empty") {
               const hash = await this.io.save(r.request.url,
                 r.response?.mimeType || mime(r.response?.headers), bytes,
@@ -340,8 +351,10 @@ export class NetworkCapture {
           r.frame,
           r.started + Math.max(0, (timestamp - r.timestamp) * 1000),
         );
-      })(),
-    );
+      };
+    // Stop/detach finalization must not wait behind new body reads in other tabs.
+    // It only drains already accepted bytes; no new browser body allocation.
+    this.track(this.io.work && finalState === "captured" ? this.io.work(work) : work());
   }
   handle(method: string, raw: unknown, target = "") {
     if (this.closed) return;
@@ -413,7 +426,7 @@ export class NetworkCapture {
       r.response = (raw as Protocol.Network.ResponseReceivedEvent).response;
       this.extra.response(key, !!(raw as Protocol.Network.ResponseReceivedEvent).hasExtraInfo && !r.cached);
       if (!r.stream && ["Fetch", "XHR", "EventSource"].includes(r.type)) {
-        r.stream = this.streams.begin(r.rawId, target);
+        r.stream = this.streams.begin(r.rawId, target, { url: r.request.url, mime: r.response?.mimeType || mime(r.response?.headers), id: r.id });
         if (!r.stream) this.report("cdp-response-stream-limit");
       }
       return;

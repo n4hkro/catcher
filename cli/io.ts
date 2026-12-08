@@ -8,6 +8,8 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { createReadStream, createWriteStream } from "node:fs";
+import { once } from "node:events";
 
 export function object(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -40,6 +42,43 @@ export async function inventory(name: string) {
   )
     throw Error("Unsupported inventory");
   return doc;
+}
+/** JSONL uses a per-record parser guard, independent of session size. */
+export async function* jsonLines(name: string) {
+  let pending = "";
+  for await (const chunk of createReadStream(name, { encoding: "utf8", highWaterMark: 64 * 1024 })) {
+    pending += chunk;
+    let start = 0, end: number;
+    while ((end = pending.indexOf("\n", start)) >= 0) {
+      const line = pending.slice(start, end); start = end + 1;
+      if (line.length > 32 * 1024 * 1024) throw Error("JSONL record exceeds parser budget");
+      if (line.trim()) yield object(JSON.parse(line));
+    }
+    pending = pending.slice(start);
+    if (pending.length > 32 * 1024 * 1024) throw Error("JSONL record exceeds parser budget");
+  }
+  if (pending.trim()) yield object(JSON.parse(pending));
+}
+export async function* inventoryEntries(name: string, section: "records" | "assets") {
+  if ((await stat(name)).isDirectory()) { yield* jsonLines(path.join(name, section + ".jsonl")); return; }
+  if (name.endsWith(".jsonl")) { yield* jsonLines(name); return; }
+  const doc = await inventory(name);
+  for (const row of array(doc[section])) yield object(row);
+}
+export function jsonArrayWriter(name: string) {
+  const stream = createWriteStream(name, { flags: "wx" });
+  let failed: Error | undefined, first = true;
+  stream.on("error", (error) => { failed = error; });
+  stream.write("[\n");
+  return {
+    async write(value: unknown) {
+      if (failed) throw failed;
+      const text = (first ? "" : ",\n") + JSON.stringify(value); first = false;
+      if (!stream.write(text)) await once(stream, "drain");
+    },
+    async close() { if (failed) throw failed; const done = once(stream, "finish"); stream.end("\n]\n"); await done; },
+    abort() { stream.destroy(); },
+  };
 }
 export async function destination(dir: string) {
   await mkdir(dir, { recursive: true });

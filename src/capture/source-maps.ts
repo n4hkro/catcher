@@ -1,5 +1,6 @@
 import { LIMITS } from "../core/protocol";
 import { decodeBody, type CaptureIO } from "./network";
+import { endpoint } from "../core/urls";
 
 /** Retrieve only explicitly declared maps. No guessed URLs or sourceRoot crawling. */
 export class DeclaredSourceMaps {
@@ -59,6 +60,7 @@ export class DeclaredSourceMaps {
         JSON.stringify({ source: inline ? "inline-source-map" : "declared-source-map", owner }));
     } catch (error) {
       await this.io.emit({ kind: "diagnostic", code: "source-map-unavailable", count: 1,
+        url: endpoint(inline ? owner : url.href), rawUrl: (inline ? owner : url.href).slice(0, 8192),
         detail: String(error).slice(0, 360) });
     }
   }

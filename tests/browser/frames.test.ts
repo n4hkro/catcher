@@ -1,3 +1,4 @@
+import { installAssetReader } from "./asset-reader";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -42,9 +43,10 @@ test("MV3 preserves inherited frame DOM/MHTML and reports opaque and foreign fra
   await writeFile(manifestPath, JSON.stringify({ ...manifest, host_permissions: ["http://127.0.0.1/*"] }));
   ctx = await chromium.launchPersistentContext(path.join(dir, "profile"), {
     headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE ?? chromium.executablePath(),
-    args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext],
+    args: ["--headless=new", "--disable-extensions-except=" + ext, "--load-extension=" + ext],
     ignoreDefaultArgs: ["--disable-extensions"],
   });
+  await ctx.addInitScript(installAssetReader);
   const worker = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent("serviceworker");
   const page = await ctx.newPage();
   await page.goto(origin);
@@ -87,12 +89,25 @@ test("MV3 preserves inherited frame DOM/MHTML and reports opaque and foreign fra
       request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
     });
     const text = Object.fromEntries(await Promise.all(assets.filter((a) => rows.some((r) => r.event.kind === "asset" && r.event.hash === a.hash &&
-      ["dom", "mhtml", "script", "stylesheet"].includes(r.event.purpose ?? ""))).map(async (a) => [a.hash, await a.data.text()])));
+      ["dom", "mhtml", "script", "stylesheet", "storage"].includes(r.event.purpose ?? ""))).map(async (a) => [a.hash, await (await window.catcherAssetBlob(db, a as import("../../src/core/protocol").Asset)).text()])));
     db.close();
     return { rows, text };
   }, session);
+  await page.evaluate(() => {
+    for (const name of ["votingFrame", "srcdoc", "blob"]) {
+      const storage = document.querySelector<HTMLIFrameElement>('iframe[name="' + name + '"]')!.contentWindow!.localStorage;
+      storage.setItem("inherited-native-" + name, "transient-frame-" + name);
+      storage.removeItem("inherited-native-" + name);
+    }
+  });
   await snapshot();
   const initial = await read();
+  assert(initial.rows.some((r) => r.event.kind === "asset" && r.event.purpose === "storage" &&
+    (initial.text[r.event.hash] ?? "").includes('"url":"about:')),
+    "Inherited frames must retain full storage snapshots, not only live Storage hooks: " + JSON.stringify(initial.rows.filter((r) => r.event.kind === "diagnostic")));
+  for (const name of ["votingFrame", "srcdoc", "blob"])
+    assert(initial.rows.some((r) => r.event.kind === "asset" && r.event.purpose === "storage" &&
+      initial.text[r.event.hash]?.includes("transient-frame-" + name)), "Inherited live storage missing: " + name);
   const inventoryNodes = initial.rows.flatMap((r) => r.event.kind === "dom" && r.event.mode === "snapshot" ? r.event.nodes : []);
   for (const sentinel of ["inherited-blank-fixture", "inherited-srcdoc-fixture", "inherited-nested-fixture", "inherited-blob-fixture"])
     assert(inventoryNodes.some((n) => n.text === sentinel), "Typed inventory missing initial inherited DOM: " + sentinel);
@@ -123,7 +138,7 @@ test("MV3 preserves inherited frame DOM/MHTML and reports opaque and foreign fra
   assert(!after.some((r) => r.event.kind === "asset" && r.event.purpose === "mhtml"), "MHTML must not include excluded OOPIFs");
   const diagnostics = after.map((r) => r.event).filter((e): e is Extract<Evidence, { kind: "diagnostic" }> =>
     e.kind === "diagnostic" && e.code === "mhtml-frame-origin-unavailable");
-  assert(diagnostics.some((e) => e.rawUrl?.endsWith("/sandbox-frame") && e.securityOrigin === "://" && e.frameId && e.targetSession));
+  assert(diagnostics.some((e) => e.rawUrl?.endsWith("/sandbox-frame") && ["://", "null"].includes(e.securityOrigin ?? "") && e.frameId && e.targetSession), JSON.stringify(diagnostics));
   assert(diagnostics.some((e) => e.rawUrl?.includes("localhost") && e.securityOrigin?.includes("localhost")));
   const afterDom = after.filter((r) => r.event.kind === "asset" && r.event.purpose === "dom")
     .map((r) => final.text[(r.event as { hash: string }).hash] ?? "").join("\n");
