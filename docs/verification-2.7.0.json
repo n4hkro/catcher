@@ -1,0 +1,55 @@
+{
+  "version": "2.7.0",
+  "verifiedAt": "2026-12-09T19:15:00Z",
+  "scope": "Shared capture write pressure, Storage Bucket lifecycle metadata, transport metadata and resumable ZIP64 volume export.",
+  "environment": {
+    "os": "Windows",
+    "node": "26.13.1",
+    "npm": "11.20.0",
+    "bundledChromium": "159.0.8154.6",
+    "currentStableChromeForTesting": "159.0.8154.59"
+  },
+  "checks": {
+    "install": "passed: npm ci",
+    "lint": "passed: npm run lint",
+    "typecheck": "passed: npm run typecheck",
+    "unitTests": "passed: 92/92",
+    "browserTests": "passed: 11/11 on bundled Chromium 159.0.8154.6",
+    "backpressureRegression": "passed: current 800/800 rows; retained 2.6.1 replay 256/800 rows",
+    "soak": "passed with explicit partial/loss states: 20 tabs, 120 seconds, 3,400 fixture requests, 3,402 HTTP observations, 12 MiB complete body SHA-256, one endless partial response, Stop 2.02 seconds, no failed writes",
+    "exportBenchmark": "passed: 128 entries, 134,348,518 bytes, 33.36 MiB/s synthetic Node benchmark",
+    "securityAudit": "passed: npm audit --audit-level=high, zero vulnerabilities",
+    "zipBuild": "passed: npm run zip",
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "releaseSourceFingerprintSha256": "5162a8e0f01877d4be3f3b91ab80d2b4b58ff4d2bf63bd4745039d87a0b6d73e",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
+  },
+  "limitations": [
+    "The 2.7.0 20-tab run was 120 seconds; longer high-load profiles can still report overload losses.",
+    "Storage Bucket pre-existing inventory, bucket IndexedDB/OPFS bytes and browser-delivered WebRTC/WebTransport payloads are not supported.",
+    "GPU command buffers, physical disk-full/power-loss and full browser lifecycle matrices were not run.",
+    "The 1 GiB+ stress evidence is the retained 2.6.1 run, not relabelled as a fresh 2.7.0 stress run.",
+    "Disposable stress profiles remain under .local because environment policy blocked automatic recursive cleanup."
+  ],
+  "evidence": {
+    "baselineRegression": ".local/verification-2.7.0/baseline-unit-with-regression.log",
+    "unitLog": ".local/verification-2.7.0/unit-current.log",
+    "browserLog": ".local/verification-2.7.0/browser-current.log",
+    "soakLog": ".local/verification-2.7.0/soak-current.log",
+    "deepBrowserLog": ".local/verification-2.7.0/deep-final.log",
+    "browserFinalLog": ".local/verification-2.7.0/browser-final.log",
+    "auditLog": ".local/verification-2.7.0/audit-current.log",
+    "soakReport": "docs/soak-120s-2.7.0.json",
+    "historicalStressReport": "docs/stress-2.6.1.json",
+    "research": ".local/verification-2.7.0/research/"
+  },
+  "extension": {
+    "file": "dist/catcher-2.7.0-chrome.zip",
+    "bytes": 206089,
+    "files": 17,
+    "sha256": "9006858de85658dcbc2bc1859deacfaae94bb6edc16eaa0f3e93f4e70dfe9652"
+  }
+}

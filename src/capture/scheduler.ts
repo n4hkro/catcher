@@ -26,6 +26,9 @@ export class FairScheduler {
   }
 }
 export const captureScheduler = new FairScheduler();
+// Distinct from CDP work: a capture task may await a write without deadlocking
+// its own scheduler. This bounds native IDB transactions across every tab.
+export const captureWrites = new FairScheduler(4, 2048);
 const buffers = new Map<object, Set<string>>();
 let allocatedBuffers = 0;
 export function reserveCdpBuffer(owner: object, target: string, bytes: number, total: number) {

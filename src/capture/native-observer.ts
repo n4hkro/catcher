@@ -160,6 +160,27 @@ export function installNativeObserver(config: NativeConfig) {
     if (code && "value" in code) shader(code.value, value, "wgsl");
     else loss("native-shader-accessor");
   });
+  // Observe successful sends without consuming incoming messages or touching
+  // ICE/media. Do not serialize user objects or add another native send call.
+  const channel = descriptor(root, "RTCDataChannel")?.value;
+  const channels = new WeakMap<object, number>(); let nextChannel = 0;
+  patch(channel?.prototype, "send", (args, _value, receiver) => {
+    if (!receiver || typeof receiver !== "object") return;
+    renewBudget();
+    let size: number;
+    if (typeof args[0] === "string") size = encoder.encode(args[0]).length;
+    else if (ArrayBuffer.isView(args[0])) {
+      // Native typed-array getters avoid a page-defined byteLength accessor.
+      const prototype = args[0] instanceof DataView ? DataView.prototype : Object.getPrototypeOf(Uint8Array.prototype);
+      size = apply(descriptor(prototype, "byteLength")!.get!, args[0], []);
+    } else {
+      try { size = apply(descriptor(ArrayBuffer.prototype, "byteLength")!.get!, args[0], []); }
+      catch { try { size = apply(blobSize, args[0], []); } catch { loss("native-rtc-size-unavailable"); return; } }
+    }
+    if (++storageEvents > (config.storageEvents ?? 2048)) { loss("native-rtc-metadata-budget"); return; }
+    const id = channels.get(receiver) ?? ++nextChannel; channels.set(receiver, id);
+    send({ kind: "webrtc-data", channel: id, bytes: size, sequence: ++sequence });
+  });
   const stop = () => {
     accepting = false;
     clearTimeout(lease);
@@ -191,6 +212,8 @@ export class NativeObserver {
   private scripts = new Map<string, string>();
   private loaded?: Promise<void>;
   private writes = Promise.resolve();
+  private persisting = false;
+  private dirty = false;
   private count = 0;
   private bytes = 0;
   private storageCount = 0;
@@ -209,10 +232,18 @@ export class NativeObserver {
     return `(${installNativeObserver.toString()})(${JSON.stringify(config)})\n//# sourceURL=catcher://native/observer`;
   }
   private persist() {
-    this.writes = this.writes.catch(() => {}).then(() => chrome.storage.session.set({ [this.storageKey]: {
-      scripts: Object.fromEntries(this.scripts), count: this.count, bytes: this.bytes,
-      storageCount: this.storageCount, storageBytes: this.storageBytes,
-    } }));
+    this.dirty = true;
+    if (this.persisting) return this.writes;
+    this.persisting = true;
+    this.writes = (async () => {
+      try { while (this.dirty) {
+        this.dirty = false;
+        await chrome.storage.session.set({ [this.storageKey]: {
+          scripts: Object.fromEntries(this.scripts), count: this.count, bytes: this.bytes,
+          storageCount: this.storageCount, storageBytes: this.storageBytes, windowStart: this.windowStart,
+        } });
+      } } finally { this.persisting = false; }
+    })();
     return this.writes;
   }
   install(target: string, worker: boolean, origins: string[], allOrigins = false) {
@@ -221,13 +252,14 @@ export class NativeObserver {
   private async installOnce(target: string, worker: boolean, origins: string[], allOrigins: boolean) {
     this.loaded ??= chrome.storage.session.get(this.storageKey).then((data) => {
       const state = (data[this.storageKey] ?? {}) as { scripts?: Record<string, unknown>; count?: number; bytes?: number;
-        storageCount?: number; storageBytes?: number };
+        storageCount?: number; storageBytes?: number; windowStart?: number };
       for (const [key, value] of Object.entries(state.scripts ?? {}))
         if (typeof value === "string") this.scripts.set(key, value);
       if (typeof state.count === "number" && Number.isSafeInteger(state.count) && state.count >= 0) this.count = state.count;
       if (typeof state.bytes === "number" && Number.isSafeInteger(state.bytes) && state.bytes >= 0) this.bytes = state.bytes;
       if (typeof state.storageCount === "number" && Number.isSafeInteger(state.storageCount) && state.storageCount >= 0) this.storageCount = state.storageCount;
       if (typeof state.storageBytes === "number" && Number.isSafeInteger(state.storageBytes) && state.storageBytes >= 0) this.storageBytes = state.storageBytes;
+      if (typeof state.windowStart === "number" && Number.isSafeInteger(state.windowStart)) this.windowStart = state.windowStart;
     });
     await this.loaded;
     if (this.stopping) return;
@@ -257,6 +289,15 @@ export class NativeObserver {
     if (!data || typeof data !== "object") return;
     if (data.kind === "diagnostic") {
       if (typeof data.code === "string" && /^native-[a-z-]{1,60}$/.test(data.code)) await this.io.loss(data.code);
+      return;
+    }
+    if (data.kind === "webrtc-data") {
+      if (typeof data.channel !== "number" || !Number.isSafeInteger(data.channel) || data.channel < 1 ||
+          typeof data.bytes !== "number" || !Number.isSafeInteger(data.bytes) || data.bytes < 0) { await this.io.loss("native-message-invalid"); return; }
+      if (++this.storageCount > LIMITS.queue) { await this.io.loss("native-rtc-metadata-budget"); return; }
+      await this.io.emit({ kind: "transport", transport: "webrtc-data", action: "sent", payload: "not-observed",
+        connectionId: (target + ":" + event.executionContextId + ":" + data.channel).slice(0, 240),
+        target: (target || "root").slice(0, 120), url: null, bytes: data.bytes });
       return;
     }
     if (data.kind === "storage") {

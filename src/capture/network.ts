@@ -101,6 +101,7 @@ function mime(headers: Protocol.Network.Headers = {}) {
 export class NetworkCapture {
   private pending = new Map<string, Request>();
   private sockets = new Map<string, { url: string; id: string }>();
+  private transports = new Map<string, { url: string; id: string }>();
   private tasks = new Set<Promise<void>>();
   private closed = false;
   private sequence = 0;
@@ -358,6 +359,18 @@ export class NetworkCapture {
   }
   handle(method: string, raw: unknown, target = "") {
     if (this.closed) return;
+    if (method.startsWith("Network.webTransport")) {
+      const event = raw as Protocol.Network.WebTransportCreatedEvent;
+      const key = this.key(target, event.transportId);
+      if (method === "Network.webTransportCreated" && this.io.allows(event.url) && event.url.length <= 8192 && this.transports.size < LIMITS.requests)
+        this.transports.set(key, { url: event.url, id: `${this.epoch}:wt:${++this.sequence}` });
+      const item = this.transports.get(key);
+      if (item && this.io.allows(item.url)) this.track(this.io.emit({ kind: "transport", transport: "webtransport",
+        action: method.endsWith("Created") ? "created" : method.endsWith("Closed") ? "closed" : "connected",
+        connectionId: item.id, target: (target || "root").slice(0, 120), url: endpoint(item.url), rawUrl: item.url, payload: "not-observed" }));
+      if (method.endsWith("Closed")) this.transports.delete(key);
+      return;
+    }
     const p = raw as { requestId?: string };
     const requestId = p.requestId ?? "";
     const key = this.key(target, requestId);
@@ -564,6 +577,7 @@ export class NetworkCapture {
     const pending = [...this.pending.values()];
     this.pending.clear();
     this.sockets.clear();
+    this.transports.clear();
     if (pending.length)
       this.track(this.io.loss("cdp-request-unfinished", pending.length));
     for (const r of pending)
@@ -579,6 +593,7 @@ export class NetworkCapture {
     if (missing) await this.io.loss("cdp-extra-headers-unavailable", missing);
   }
   detach(target: string) {
+    for (const key of this.transports.keys()) if (key.startsWith(target + "\0")) this.transports.delete(key);
     const missing = this.extra.clear(target);
     if (missing) this.track(this.io.loss("cdp-extra-headers-unavailable", missing));
     for (const [key, r] of this.pending)

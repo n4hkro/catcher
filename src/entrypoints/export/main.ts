@@ -1,6 +1,7 @@
 import { command, type Session } from "../../core/protocol";
 import { exportTo } from "../../export/archive";
 import { holdTemporary, temporaryName } from "../../export/temporary";
+import { directoryVolumes, exportVolumes } from "../../export/multipart";
 const params = new URLSearchParams(location.search),
   kind = params.get("format") === "zip" ? "zip" : "json";
 const button = document.querySelector("button")!,
@@ -39,6 +40,20 @@ async function init() {
     status.dataset.kind = "progress";
     status.textContent = "İxrac hazırlanır. Bu səhifəni açıq saxlayın.";
     try {
+      if (kind === "zip" && profile.value === "volumes") {
+        const choose = (window as Window & { showDirectoryPicker?: (options: { mode: "readwrite" }) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
+        if (!choose) throw Error("Bu brauzerdə qovluğa yazı seçimi yoxdur. Kompakt ZIP seçin.");
+        const directory = await choose.call(window, { mode: "readwrite" });
+        await navigator.locks.request("catcher-volumes-" + s.id, { ifAvailable: true }, async (lock) => {
+          if (!lock) throw Error("Bu sessiyanın başqa hissəli ixracı açıqdır.");
+          const result = await exportVolumes(s, directoryVolumes(directory), { signal: controller.signal,
+            progress: (part, bytes, resumed) => { status.textContent = `${part} hissə · ${(bytes / 1048576).toFixed(1)} MiB · ${resumed ? "Əvvəlki hissə yoxlanıldı" : "Saxlanıldı"}`; } });
+          const guide = await (await directory.getFileHandle("README.txt", { create: true })).createWritable();
+          await guide.write("Catcher independent ZIP64 volumes. Keep checkpoint.json and all part-*.zip + .zip.json receipts together. To resume, select this directory again in Catcher. To verify and reconstruct original files: npm run assemble -- VOLUMES_DIRECTORY EMPTY_OUTPUT_DIRECTORY. Each ZIP is independent; do not concatenate ZIP files. Completed volumes are SHA-256 checked before resume.\n"); await guide.close();
+          status.textContent = `${result.parts} hissə tamamlandı. Birləşdirmə təlimatı README.txt faylındadır.`;
+        });
+        return;
+      }
       const picker = (
         window as Window & {
           showSaveFilePicker?: (options: {
@@ -83,7 +98,7 @@ async function init() {
     } catch (e) {
       const canceled = e instanceof DOMException && e.name === "AbortError";
       status.dataset.kind = canceled ? "idle" : "error";
-      status.textContent = canceled ? "İxrac ləğv edildi. Yenidən saxlaya bilərsiniz." : String(e).replace(/^Error:\s*/, "");
+      status.textContent = canceled ? "İxrac dayandırıldı. Hissəli ixracı eyni qovluqdan davam etdirə bilərsiniz." : String(e).replace(/^Error:\s*/, "");
     } finally {
       cancel.hidden = true;
       button.disabled = false;

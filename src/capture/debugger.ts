@@ -13,7 +13,9 @@ import { RuntimeState } from "./runtime-state";
 import { EventListeners } from "./listeners";
 import { NativeObserver } from "./native-observer";
 import { frameAccessUrl, sameFrameDocument, type BrowserFrame } from "./frames";
-import { captureScheduler, releaseCdpBuffers, reserveCdpBuffer } from "./scheduler";
+import { captureScheduler, captureWrites, releaseCdpBuffers, reserveCdpBuffer } from "./scheduler";
+import { EventJournal } from "./event-journal";
+import { StorageBuckets } from "./storage-buckets";
 
 type Target = { url: string; initialized: boolean; type: "page" | "iframe" | "worker" | "service-worker" };
 type Context = { url: string; frame: string; internal: boolean; default: boolean };
@@ -36,6 +38,7 @@ export class DebuggerCapture {
   private jobs: Array<{ code: string; run: () => Promise<void> }> = [];
   private network: NetworkCapture;
   private resources: BrowserResources;
+  private buckets: StorageBuckets;
   private frameArtifacts: FrameArtifacts;
   private sourceMaps: DeclaredSourceMaps;
   private runtimeState: RuntimeState;
@@ -55,6 +58,9 @@ export class DebuggerCapture {
   private readonly marker: string;
   constructor(private session: Session) {
     this.marker = "catcher-debugger-session" + (session.scope === "all-tabs" ? "-" + session.tab : "");
+    const journal = new EventJournal((items, document) => captureWrites.run(this.session.tab, () =>
+      writeBatch({ session: this.session.id, producer: "debugger", sequence: 0, items },
+        { source: "debugger", tab: this.session.tab, frame: -1, document, page: null }, false)));
     this.io = {
       allows: (url) => captureAllows(this.session, url),
       send: <T>(method: string, params?: object, target?: string) =>
@@ -65,27 +71,23 @@ export class DebuggerCapture {
         if (this.session.policy?.largeResponses === "bounded") return null;
         const epoch = this.permissionEpoch;
         if (this.closed || !this.io.allows(url) || !await this.permitted(url)) return null;
-        return createAssetWriter(this.session.id, url, mime, this.session.tab, "debugger", { purpose: "response", requestId },
-          () => !this.closed && epoch === this.permissionEpoch);
+        const writer = await captureWrites.run(this.session.tab, () => createAssetWriter(this.session.id, url, mime, this.session.tab, "debugger", { purpose: "response", requestId },
+          () => !this.closed && epoch === this.permissionEpoch));
+        if (!writer) return null;
+        return { get bytes() { return writer.bytes; },
+          append: (bytes) => captureWrites.run(this.session.tab, () => writer.append(bytes)),
+          finish: (complete) => captureWrites.run(this.session.tab, () => writer.finish(complete)) };
       },
       work: (job) => captureScheduler.run(this.session.tab, job),
       loss: (code, count = 1) => this.io.emit({ kind: "diagnostic", code, count }),
       emit: async (event, document = "", at = Date.now()) => {
         if (this.closed) return;
-        await writeBatch(
-          {
-            session: this.session.id,
-            producer: "debugger",
-            sequence: 0,
-            items: [{ at, event }],
-          },
-          { source: "debugger", tab: this.session.tab, frame: -1, document, page: null },
-          false,
-        ).catch(async (error) => { await noteStorageFailure(error); throw error; });
+        await journal.emit(event, document, at).catch(async (error) => { await noteStorageFailure(error); throw error; });
       },
     };
     this.network = new NetworkCapture(this.io);
     this.resources = new BrowserResources(this.io);
+    this.buckets = new StorageBuckets(this.io, this.resources);
     this.frameArtifacts = new FrameArtifacts(this.io);
     this.sourceMaps = new DeclaredSourceMaps(this.io);
     this.runtimeState = new RuntimeState(this.io);
@@ -177,7 +179,7 @@ export class DebuggerCapture {
   ) {
     const epoch = this.permissionEpoch;
     if (this.closed || url.length > 8192 || !this.io.allows(url) || !await this.permitted(url)) return null;
-    return saveAsset(
+    return captureWrites.run(this.session.tab, () => saveAsset(
       this.session.id,
       url,
       mime,
@@ -196,7 +198,7 @@ export class DebuggerCapture {
         originalUrl,
       },
       () => !this.closed && epoch === this.permissionEpoch,
-    ).catch(async (error) => { await noteStorageFailure(error); throw error; });
+    )).catch(async (error) => { await noteStorageFailure(error); throw error; });
   }
   private async json(
     url: string,
@@ -243,6 +245,7 @@ export class DebuggerCapture {
       await this.send("Target.setAutoAttach", { autoAttach: false, waitForDebuggerOnStart: false, flatten: true }).catch(() => {});
       for (const domain of ["Runtime", "Debugger", "CSS"])
         await this.send(domain + ".disable").catch(() => {});
+      await this.send("Storage.disable").catch(() => {});
     }
     await this.initialize("");
     await this.readyDocument();
@@ -440,6 +443,9 @@ export class DebuggerCapture {
       // Those already admitted observations still arrive via binding events.
       if (method !== "Runtime.bindingCalled" || this.nativeDrained) return;
     }
+    if (this.targets.get(target)?.initialized && method.startsWith("Storage.storageBucket")) {
+      this.track(this.buckets.handle(method, raw, target)); return;
+    }
     if (method === "Target.attachedToTarget") {
       const p = raw as Protocol.Target.AttachedToTargetEvent;
       if (this.targets.size >= 128) {
@@ -476,6 +482,7 @@ export class DebuggerCapture {
     if (method === "Target.detachedFromTarget") {
       const id = (raw as Protocol.Target.DetachedFromTargetEvent).sessionId;
       this.network.detach(id);
+      this.track(this.buckets.detach(id));
       releaseCdpBuffers(this, LIMITS.cdpBuffer, id);
       this.targets.delete(id);
       this.backendNodes.delete(id);
@@ -814,6 +821,7 @@ export class DebuggerCapture {
             this.frameArtifacts.fileSystem(world.executionContextId, target, { frame, url, current: stillCurrent }));
           await this.attempt("cdp-generated-unavailable", () =>
             this.frameArtifacts.generated(world.executionContextId, target, { frame, url, current: stillCurrent }));
+          await this.attempt("storage-buckets-unavailable", () => this.buckets.snapshot(frameId, url, target, stillCurrent));
           const response = await this.send<Protocol.Runtime.EvaluateResponse>(
             "Runtime.evaluate",
             {
@@ -917,6 +925,7 @@ export class DebuggerCapture {
         detail: `Stop deadline at ${stage}; network ${JSON.stringify(this.network.workload)}; queue ${JSON.stringify(captureScheduler.state)}. Durable prefixes remain partial; late results fenced.` });
     } finally {
         clearTimeout(timer);
+        await this.buckets.stop();
         this.closed = true;
         releaseCdpBuffers(this, LIMITS.cdpBuffer);
         this.jobs = [];

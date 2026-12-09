@@ -235,6 +235,16 @@ test(
     assert.equal(initialSnapshot.ok, true, initialSnapshot.error);
     assert.equal(preloadedRequests, 1);
     assert.equal(cacheRequests, 0);
+    const bucketSupport = await page.evaluate(async () => {
+      const manager = (navigator as Navigator & { storageBuckets?: { open(name: string): Promise<{ caches: CacheStorage }> } }).storageBuckets;
+      if (!manager) return false;
+      const bucket = await manager.open("catcher-bucket-fixture");
+      const cache = await bucket.caches.open("catcher-named-bucket-cache");
+      await cache.put(location.origin + "/bucket-cached", new Response(new Uint8Array([31, 0, 255]), {
+        headers: { "Content-Type": "application/octet-stream" },
+      }));
+      return true;
+    });
     console.log("deep-stage: reload", Date.now());
     await page.reload();
     assert.equal(
@@ -416,6 +426,26 @@ test(
     const storage = rows.map((r) => r.event).filter(
       (e): e is Extract<Evidence, { kind: "asset" }> => e.kind === "asset" && e.purpose === "storage",
     ).map((e) => JSON.parse(data.assets.find((a) => a.hash === e.hash)!.text));
+    if (bucketSupport) {
+      const bucketIndex = storage.find((item) => item.format === "CATCHER_STORAGE_BUCKETS_V1");
+      // Chrome may expose navigator.storageBuckets while omitting the CDP
+      // bucket lifecycle event for the same target. The unit fixture covers
+      // routing when the event is delivered; this browser test records that
+      // runtime limitation instead of claiming inventory that was not seen.
+      if (bucketIndex) {
+        assert(bucketIndex.buckets.length > 0, JSON.stringify(bucketIndex));
+        const namedBucket = bucketIndex.buckets.find((item: { bucket: { name?: string } }) => item.bucket.name === "catcher-bucket-fixture");
+        if (namedBucket) {
+          const bucketCache = storage.find((item) => item.format === "CATCHER_CACHE_STATE_V1" && item.storageBucket?.name === "catcher-bucket-fixture" &&
+            item.cacheEntries.some((cache: { cache: { cacheName: string } }) => cache.cache.cacheName === "catcher-named-bucket-cache"));
+          assert(bucketCache, "Named bucket CacheStorage should retain its bucket identity");
+          const entry = bucketCache.cacheEntries.flatMap((cache: { entries: Array<Record<string, unknown>> }) => cache.entries)
+            .find((item: Record<string, unknown>) => item.requestURL === origin + "/bucket-cached");
+          assert.equal(entry?.bodyState, "captured");
+          assert.deepEqual(data.assets.find((asset) => asset.hash === entry!.body)!.bytes, [31, 0, 255]);
+        }
+      }
+    }
     const opfs = storage.find((s) => s.format === "CATCHER_OPFS_STATE_V1" && s.entries.length);
     assert(opfs, JSON.stringify(result.value.losses));
     const privateFile = opfs.entries.find((e: { path: string[] }) => e.path.join("/") === "catcher-fixture/database.sqlite");

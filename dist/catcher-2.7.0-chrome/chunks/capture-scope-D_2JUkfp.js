@@ -1,0 +1,1 @@
+import{a as e,t}from"./urls-vuynf6Dv.js";var n=[`http://*/*`,`https://*/*`];function r(n,r){if(n.scope!==`all-tabs`)return t(n.origins,r);try{let t=new URL(r);return t.protocol===`ws:`&&(t.protocol=`http:`),t.protocol===`wss:`&&(t.protocol=`https:`),!!e(t.href)}catch{return!1}}export{r as n,n as t};

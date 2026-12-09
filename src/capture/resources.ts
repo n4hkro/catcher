@@ -95,10 +95,10 @@ export class BrowserResources {
     }));
   }
 
-  async caches(origin: string, target = "") {
+  async caches(origin: string, target = "", storageBucket?: Protocol.Storage.StorageBucket) {
     if (!this.io.allows(origin)) return;
     const { caches } = await this.io.send<Protocol.CacheStorage.RequestCacheNamesResponse>(
-      "CacheStorage.requestCacheNames", { securityOrigin: origin }, target,
+      "CacheStorage.requestCacheNames", storageBucket ? { storageBucket } : { securityOrigin: origin }, target,
     );
     const cacheEntries: Array<{
       cache: Protocol.CacheStorage.Cache;
@@ -145,7 +145,7 @@ export class BrowserResources {
               if (!bytes) { item.bodyState = "oversize"; await this.io.loss("cache-body-size"); continue; }
               const mime = entry.responseHeaders.find((h) => h.name.toLowerCase() === "content-type")?.value ?? "application/octet-stream";
               const hash = await this.io.save(entry.requestURL, mime.split(";")[0]!.slice(0, 120),
-                bytes, "cache-response", "", JSON.stringify({ source: "CacheStorage", cacheName: cache.cacheName, encoding: "binary" }));
+                bytes, "cache-response", "", JSON.stringify({ source: "CacheStorage", cacheName: cache.cacheName, storageBucket, encoding: "binary" }));
               item.body = hash;
               item.bytes = bytes.length;
               item.bodyState = hash ? "captured" : "budget";
@@ -161,7 +161,7 @@ export class BrowserResources {
       }
     }
     await this.io.save(origin, "application/json", new TextEncoder().encode(JSON.stringify({
-      format: "CATCHER_CACHE_STATE_V1", origin, cacheEntries, includesBodies: true,
+      format: "CATCHER_CACHE_STATE_V1", origin, storageBucket, cacheEntries, includesBodies: true,
       complete: caches.length <= 100 && cacheEntries.every((c) => c.complete && c.entries.every((e) => e.bodyState === "captured")),
     })), "storage", "", "CacheStorage entries and response bodies");
   }

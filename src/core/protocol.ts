@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 export const FORMAT = "CATCHER" as const;
-export const VERSION = "2.6.1" as const;
+export const VERSION = "2.7.0" as const;
 export const STORAGE_VERSION = 2;
 export const EXPORT_VERSION = 2;
 export const LIMITS = {
@@ -132,6 +132,12 @@ export const areas = [
   "svg",
 ] as const;
 export const evidenceSchema = v.variant("kind", [
+  v.strictObject({
+    kind: v.literal("transport"), transport: v.picklist(["webtransport", "webrtc-data"]),
+    action: v.picklist(["created", "connected", "closed", "sent"]),
+    connectionId: text(240), target: text(120), url: maybe(endpointSchema),
+    rawUrl: v.optional(text(8192)), bytes: v.optional(id), payload: v.literal("not-observed"),
+  }),
   v.strictObject({
     kind: v.literal("tab"),
     action: v.picklist(["opened", "attached", "navigated", "closed", "unavailable"]),
