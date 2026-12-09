@@ -1,0 +1,418 @@
+{
+  "version": "2.6.1",
+  "date": "2026-12-09T16:17:41.027Z",
+  "browser": "158.0.8127.107",
+  "tabs": 20,
+  "durationSeconds": 600,
+  "rounds": 775,
+  "requests": 15500,
+  "observedHttp": 12458,
+  "startMs": 2199.2814,
+  "attachedMs": 2302.0510999999997,
+  "stopMs": 11607.634199999971,
+  "largeBodyBytes": 12582912,
+  "largeBodySha256": "9adcffb95e4882030bd227619e68a1d1d17c070cb7e6d8f6485bca492a0da559",
+  "bodyStates": {
+    "captured": 12457,
+    "partial": 1
+  },
+  "processSamples": [
+    {
+      "at": 18475.0288,
+      "cpuSeconds": 77.25,
+      "workingSetBytes": 2524610560,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 53616.7616,
+      "cpuSeconds": 109.75,
+      "workingSetBytes": 2561179648,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 78179.2178,
+      "cpuSeconds": 136.453125,
+      "workingSetBytes": 2581139456,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 101298.8109,
+      "cpuSeconds": 177.234375,
+      "workingSetBytes": 2624598016,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 124632.1851,
+      "cpuSeconds": 219.046875,
+      "workingSetBytes": 2647056384,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 151186.835,
+      "cpuSeconds": 255.8125,
+      "workingSetBytes": 2682032128,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 174732.90600000002,
+      "cpuSeconds": 301.28125,
+      "workingSetBytes": 2704621568,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 198924.1492,
+      "cpuSeconds": 337.9375,
+      "workingSetBytes": 2721480704,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 221918.8908,
+      "cpuSeconds": 391.046875,
+      "workingSetBytes": 2756698112,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 243710.7717,
+      "cpuSeconds": 454.4375,
+      "workingSetBytes": 2766340096,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 267734.00899999996,
+      "cpuSeconds": 525.34375,
+      "workingSetBytes": 2805731328,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 292493.087,
+      "cpuSeconds": 603.171875,
+      "workingSetBytes": 2841399296,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 313095.6036,
+      "cpuSeconds": 672.25,
+      "workingSetBytes": 2868424704,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 334627.2055,
+      "cpuSeconds": 742.109375,
+      "workingSetBytes": 2880745472,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 355996.41479999997,
+      "cpuSeconds": 799.671875,
+      "workingSetBytes": 2881204224,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 376912.56039999996,
+      "cpuSeconds": 853.71875,
+      "workingSetBytes": 2883063808,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 397220.36089999997,
+      "cpuSeconds": 911.609375,
+      "workingSetBytes": 2895290368,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 418157.4779,
+      "cpuSeconds": 974.0625,
+      "workingSetBytes": 2893606912,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 440833.5461,
+      "cpuSeconds": 1033.859375,
+      "workingSetBytes": 2526359552,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 465603.1765,
+      "cpuSeconds": 1105.1875,
+      "workingSetBytes": 2532241408,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 486245.90719999996,
+      "cpuSeconds": 1165.265625,
+      "workingSetBytes": 2545500160,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 507146.2046,
+      "cpuSeconds": 1229.75,
+      "workingSetBytes": 2388996096,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 528900.799,
+      "cpuSeconds": 1298.828125,
+      "workingSetBytes": 2440724480,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 553320.5483,
+      "cpuSeconds": 1374.734375,
+      "workingSetBytes": 2451542016,
+      "processes": 29,
+      "supported": true
+    },
+    {
+      "at": 578346.8617,
+      "cpuSeconds": 1446.046875,
+      "workingSetBytes": 2467618816,
+      "processes": 29,
+      "supported": true
+    }
+  ],
+  "writeMetrics": {
+    "completedWrites": 182904,
+    "failedWrites": 0,
+    "maxPending": 256,
+    "sampledTransactions": 4096,
+    "p50CommitMs": 96.6000000089407,
+    "p95CommitMs": 910.2999999970198,
+    "measurement": "Readwrite transaction creation to completion; reservoir of up to 4096 samples. Includes browser transaction queue wait."
+  },
+  "storage": {
+    "quota": 4064889001,
+    "usage": 83634345,
+    "usageDetails": {
+      "indexedDB": 83491404,
+      "serviceWorkerRegistrations": 142941
+    }
+  },
+  "eventReadback": "passed",
+  "responseBodyAssertions": "passed",
+  "session": {
+    "id": "4cc4a9c3-5156-4e46-862c-934631cfa79f",
+    "tab": 1817985459,
+    "scope": "all-tabs",
+    "tabs": [
+      {
+        "id": 1817985458,
+        "opened": 1796832434007,
+        "origin": "",
+        "status": "waiting",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985459,
+        "opened": 1796832434008,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985460,
+        "opened": 1796832434008,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985461,
+        "opened": 1796832434008,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985462,
+        "opened": 1796832434107,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985463,
+        "opened": 1796832434200,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985464,
+        "opened": 1796832434202,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985465,
+        "opened": 1796832434214,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985466,
+        "opened": 1796832434312,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985467,
+        "opened": 1796832434448,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985468,
+        "opened": 1796832434465,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985469,
+        "opened": 1796832434479,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985470,
+        "opened": 1796832434646,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985471,
+        "opened": 1796832435017,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985472,
+        "opened": 1796832435018,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985473,
+        "opened": 1796832435020,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985474,
+        "opened": 1796832435260,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985475,
+        "opened": 1796832435404,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985476,
+        "opened": 1796832435406,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985477,
+        "opened": 1796832435408,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      },
+      {
+        "id": 1817985478,
+        "opened": 1796832435602,
+        "origin": "http://127.0.0.1:60419",
+        "status": "capturing",
+        "title": "Soak",
+        "window": 1817985457
+      }
+    ],
+    "origin": "http://127.0.0.1:60419",
+    "origins": [
+      "http://127.0.0.1:60419"
+    ],
+    "created": 1796832433940,
+    "ended": 1796833053508,
+    "status": "completed",
+    "staticContent": false,
+    "deepCapture": true,
+    "count": 183159,
+    "assetBytes": 14399771,
+    "assetCount": 13638,
+    "pendingBytes": 0,
+    "losses": {
+      "batch-gap": 156,
+      "native-resource-backpressure": 525,
+      "cdp-response-stream-limit": 1669,
+      "cdp-storage-error": 1933,
+      "cdp-script-unavailable": 728,
+      "cdp-script-limit": 10553,
+      "cdp-request-unfinished": 1,
+      "tab-unavailable": 1,
+      "document-delivery": 725,
+      "asset-interrupted": 1
+    },
+    "diagnostics": {
+      "cdp-stream-capability-unavailable": 10128
+    }
+  },
+  "directory": "C:\\Users\\Acer\\Desktop\\catcher\\.local\\soak-F4ItS1"
+}

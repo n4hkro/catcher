@@ -4,7 +4,11 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,7 +25,7 @@ jobs:
       - run: npm run zip
       - uses: actions/upload-artifact@v4
         with:
-          name: catcher-chrome
+          name: catcher-chrome-${{ matrix.os }}
           path: .output/*-chrome.zip
           include-hidden-files: true
           if-no-files-found: error

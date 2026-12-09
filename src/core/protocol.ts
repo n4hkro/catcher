@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 export const FORMAT = "CATCHER" as const;
-export const VERSION = "2.6.0" as const;
+export const VERSION = "2.6.1" as const;
 export const STORAGE_VERSION = 2;
 export const EXPORT_VERSION = 2;
 export const LIMITS = {
@@ -360,9 +360,21 @@ export interface Session {
   count: number;
   assetBytes: number;
   assetCount: number;
+  pendingBytes?: number;
+  policy?: CapturePolicy;
+  stopReason?: "duration" | "content-budget";
+  deleteRequested?: number;
   losses: Record<string, number>;
   diagnostics?: Record<string, number>;
 }
+// null/absent means no session threshold. Zero is invalid, never "unlimited".
+const positiveBudget = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(Number.MAX_SAFE_INTEGER));
+export const capturePolicySchema = v.strictObject({
+  maxDurationMs: v.optional(v.nullable(positiveBudget), null),
+  maxBytes: v.optional(v.nullable(positiveBudget), null),
+  largeResponses: v.optional(v.picklist(["stream", "bounded"]), "stream"),
+});
+export type CapturePolicy = v.InferOutput<typeof capturePolicySchema>;
 export interface Asset {
   session: string;
   hash: string;
@@ -401,6 +413,7 @@ export const adminMessage = v.variant("type", [
     staticContent: v.boolean(),
     deepCapture: v.optional(v.boolean(), false),
     scope: v.optional(v.picklist(["tab", "all-tabs"]), "tab"),
+    policy: v.optional(capturePolicySchema),
   }),
   v.strictObject({
     type: v.literal("allow"),

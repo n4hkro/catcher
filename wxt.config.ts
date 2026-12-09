@@ -13,6 +13,7 @@ export default defineConfig({
       "pageCapture",
       "scripting",
       "storage",
+      "alarms",
       "unlimitedStorage",
       "webRequest",
       "webNavigation",

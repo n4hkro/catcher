@@ -1,10 +1,11 @@
+import { VERSION } from "../src/core/protocol";
 import { open, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { Reader, ZipReader } from "@zip.js/zip.js";
 
-const report = JSON.parse(await readFile("docs/stress-2.6.0.json", "utf8"));
+const report = JSON.parse(await readFile(`docs/stress-${VERSION}.json`, "utf8"));
 const input = await open(path.join(report.directory, "stress.zip"), "r");
 class DiskReader extends Reader<undefined> {
   constructor(size: number) { super(undefined); this.size = size; }
@@ -37,6 +38,6 @@ try {
   }
   assert.equal(assets, 10_000); assert.equal(records, 1_010_000); assert.equal(bytes, report.uniquePayloadBytes);
   report.archiveReadback = { assets, records, bytes, sha256AndCrc: "passed", durationMs: performance.now() - started };
-  await writeFile("docs/stress-2.6.0.json", JSON.stringify(report, null, 2));
+  await writeFile(`docs/stress-${VERSION}.json`, JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report.archiveReadback));
 } finally { await zip.close(); await input.close(); }

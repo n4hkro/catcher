@@ -1,4 +1,4 @@
-import { command, VERSION, type Session } from "../../core/protocol";
+import { command, VERSION, type Session, type CapturePolicy } from "../../core/protocol";
 import { webOrigin, permissionPattern } from "../../core/urls";
 import { allWebPatterns } from "../../core/capture-scope";
 
@@ -6,7 +6,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const button = (id: string) => $<HTMLButtonElement>(id);
 const select = $<HTMLSelectElement>("sessions");
 const preferenceKey = "catcher-popup-preferences";
-type Preferences = { deepCapture: boolean; staticContent: boolean };
+type Preferences = { deepCapture: boolean; staticContent: boolean; policy?: CapturePolicy };
 type PanelState = { active?: Session; sessions: Session[]; observedOrigins?: string[] };
 let preferences: Preferences = { deepCapture: true, staticContent: false };
 let state: PanelState = { sessions: [] };
@@ -21,7 +21,10 @@ const current = () => state.sessions.find((s) => s.id === selectedSession);
 const mode = (s: { deepCapture?: boolean }) => s.deepCapture ? "Dərin toplama" : "İnventar rejimi";
 const readPreferences = (value: unknown): Preferences => {
   const saved = value as Partial<Preferences> | null | undefined;
-  return { deepCapture: saved?.deepCapture !== false, staticContent: saved?.staticContent === true };
+  const positive = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : null;
+  return { deepCapture: saved?.deepCapture !== false, staticContent: saved?.staticContent === true,
+    policy: { maxDurationMs: positive(saved?.policy?.maxDurationMs), maxBytes: positive(saved?.policy?.maxBytes),
+      largeResponses: saved?.policy?.largeResponses === "bounded" ? "bounded" : "stream" } };
 };
 function siteName(url?: string) {
   try { return new URL(url!).host; } catch { return ""; }
@@ -63,6 +66,13 @@ function renderCapture() {
   $<HTMLSelectElement>("scope").disabled = locked;
   $("scope").hidden = Boolean(active);
   if (active) $<HTMLSelectElement>("scope").value = active.scope ?? "tab";
+  for (const [id, value] of [["duration", options.policy?.maxDurationMs == null ? "" : String(options.policy.maxDurationMs / 60_000)],
+    ["budget", options.policy?.maxBytes == null ? "" : String(options.policy.maxBytes / 1048576)],
+    ["large-responses", options.policy?.largeResponses ?? "stream"]] as const) {
+    const input = $<HTMLInputElement | HTMLSelectElement>(id);
+    input.disabled = locked;
+    if (document.activeElement !== input) input.value = value;
+  }
   for (const [id, enabled] of [["deep", !!options.deepCapture], ["static", options.staticContent]] as const) {
     button(id).setAttribute("aria-checked", String(enabled));
     button(id).disabled = locked;
@@ -100,9 +110,9 @@ function renderCapture() {
     : coverage.status === "completed" ? tabs.length + " tab · sessiya tamamlandı"
     : live + " tab izlənir" + (starting ? " · " + starting + " qoşulur" : "") +
       (unavailable ? " · " + unavailable + " əlçatmaz" : "");
-  $("tab-hint").textContent = !active || active.scope === "all-tabs"
+  $("tab-hint").textContent = (active?.scope ?? $<HTMLSelectElement>("scope").value) === "all-tabs"
     ? "Bütün pəncərələrdəki HTTP/HTTPS saytları və yeni tablar avtomatik izlənir."
-    : "Bu əvvəlki sessiya tək tab üçündür. Növbəti sessiya bütün tabları əhatə edəcək.";
+    : "Yalnız seçilmiş tab və icazə verdiyiniz origin-lər izlənir.";
   const tabSignature = JSON.stringify([coverage?.status, tabs]);
   if ($("tab-list").dataset.signature !== tabSignature) {
     $("tab-list").dataset.signature = tabSignature;
@@ -146,7 +156,8 @@ function renderSessions() {
   select.value = selectedSession;
   select.disabled = !ready || !state.sessions.length;
   const s = current();
-  $("stats").textContent = !ready ? "Sessiyalar yüklənir…" : s ? statuses[s.status] : "İlk sessiyanı yuxarıdan başladın.";
+  $("stats").textContent = !ready ? "Sessiyalar yüklənir…" : s ? statuses[s.status] +
+    (s.stopReason === "duration" ? " · Vaxt büdcəsi" : s.stopReason === "content-budget" ? " · Məzmun büdcəsi" : "") : "İlk sessiyanı yuxarıdan başladın.";
   $("stats").title = s?.origin ?? "";
   $("session-mode").hidden = !s;
   $("session-mode").textContent = s ? mode(s) + " · Statik resurslar: " + (s.staticContent ? "Açıq" : "Bağlı") : "";
@@ -155,7 +166,9 @@ function renderSessions() {
   $("file-count").textContent = number.format(s?.assetCount ?? 0);
   $("byte-count").textContent = bytes(s?.assetBytes ?? 0);
   for (const id of ["json", "zip", "delete"])
-    button(id).disabled = !ready || !fresh || Boolean(busy) || s?.status !== "completed";
+    button(id).disabled = !ready || !fresh || Boolean(busy) || s?.status !== "completed" || (id !== "delete" && !!s?.deleteRequested);
+  button("delete").textContent = s?.deleteRequested ? "Silinməni tamamla" : "Sil";
+  if (s?.deleteRequested) $("stats").textContent = "Silinmə yarımçıqdır; davam etdirə bilərsiniz.";
   $("export-hint").hidden = !s || s.status === "completed";
   const losses = Object.entries(s?.losses ?? {}).filter(([, count]) => count > 0);
   const diagnostics = JSON.stringify([s?.id, losses]);
@@ -226,10 +239,28 @@ for (const [id, key] of [["deep", "deepCapture"], ["static", "staticContent"]] a
     preferences = next;
   });
 }
+function readPolicy(): CapturePolicy {
+  const value = (id: string, unit: number) => {
+    const text = $<HTMLInputElement>(id).value.trim();
+    if (!text) return null;
+    const number = Number(text) * unit;
+    if (!Number.isSafeInteger(number) || number <= 0) throw Error("Büdcə müsbət ədəd olmalıdır; hədd qoymamaq üçün boş saxlayın.");
+    return number;
+  };
+  return { maxDurationMs: value("duration", 60_000), maxBytes: value("budget", 1048576),
+    largeResponses: $<HTMLSelectElement>("large-responses").value === "bounded" ? "bounded" : "stream" };
+}
+for (const id of ["duration", "budget", "large-responses"]) $(id).addEventListener("change", () => {
+  if (state.active) return;
+  const next = { ...preferences };
+  try { next.policy = readPolicy(); } catch (error) { message(String(error).replace(/^Error:\s*/, ""), "error"); return; }
+  void chrome.storage.local.set({ [preferenceKey]: next }).then(() => { preferences = next; }, (error) => message(String(error), "error"));
+});
+$("scope").addEventListener("change", renderCapture);
 click("start", async () => {
   if (!siteAvailable()) throw Error("Toplama üçün sayt tabını açın.");
   const origin = webOrigin(tab!.url!);
-  pendingOptions = { ...preferences };
+  pendingOptions = { ...preferences, policy: readPolicy() };
   const scope = $<HTMLSelectElement>("scope").value === "tab" ? "tab" : "all-tabs";
   renderCapture();
   // Request immediately inside the click gesture, before any storage/message await.

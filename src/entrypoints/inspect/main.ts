@@ -1,31 +1,49 @@
 import { command, type Session } from "../../core/protocol";
 import { recordPage } from "../../storage/database";
+import { cleanTemporaryExports } from "../../export/temporary";
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const select = get<HTMLSelectElement>("session"), status = get("status"), container = get("records");
 let after = -1, lastStart = -1, sessions: Session[] = [];
+let search: AbortController | undefined;
 async function load(reset = false) {
+  search?.abort();
+  const controller = new AbortController(); search = controller;
   if (reset) after = -1;
   const id = select.value;
   if (!id) return;
   const buttons = [...document.querySelectorAll("button")]; buttons.forEach((b) => { b.disabled = true; });
+  get<HTMLButtonElement>("cancel").disabled = false;
   try {
-    const rows = await recordPage(id, after), tab = get<HTMLInputElement>("tab").value, query = get<HTMLInputElement>("query").value.toLocaleLowerCase();
-    lastStart = after; after = rows.at(-1)?.id ?? after;
+    const tab = get<HTMLInputElement>("tab").value, query = get<HTMLInputElement>("query").value.toLocaleLowerCase();
+    const rows = [];
+    lastStart = after;
+    let scanned = 0;
+    while (rows.length < 100) {
+      const page = await recordPage(id, after);
+      if (controller.signal.aborted) return;
+      if (!page.length) break;
+      for (const row of page) {
+        after = row.id!; scanned++;
+        if ((!tab || row.tab === Number(tab)) && (!query || JSON.stringify(row).toLocaleLowerCase().includes(query))) rows.push(row);
+        if (rows.length === 100) break;
+      }
+      status.textContent = `${scanned} qeyd yoxlanıldı · ${rows.length} uyğun nəticə`;
+      if (page.length < 100) break;
+    }
     container.replaceChildren();
     let shown = 0;
     for (const row of rows) {
-      if (tab && row.tab !== Number(tab) || query && !JSON.stringify(row).toLocaleLowerCase().includes(query)) continue;
       const item = document.createElement("article"), details = document.createElement("details"), title = document.createElement("summary"), body = document.createElement("pre");
       title.textContent = `${row.id} · Tab ${row.tab ?? "—"} · ${row.event.kind} · ${new Date(row.at).toLocaleString("az-AZ")}`;
       body.textContent = JSON.stringify(row, null, 2);
       details.append(title, body); item.append(details); container.append(item); shown++;
     }
-    status.textContent = `${rows.length} qeyddən ${shown} göstərilir. ${rows.length ? "Son qeyd: " + after : "Yeni qeyd yoxdur."}`;
+    status.textContent = `${scanned} qeyd yoxlanıldı · ${shown} göstərilir. ${rows.length ? "Son baxılan qeyd: " + after : "Uyğun qeyd yoxdur."}`;
     const s = sessions.find((s) => s.id === id);
     get("metrics").textContent = s ? `${s.count.toLocaleString()} qeyd · ${s.assetCount.toLocaleString()} fayl · ${(s.assetBytes / 1048576).toFixed(1)} MiB · ${s.status === "completed" ? "Sessiya bitib; əhatə diagnostic qeydlərindədir" : "Toplama davam edir"}` : "";
     const estimate = await navigator.storage.estimate();
     get("storage").textContent = `Extension yaddaşı (təxmini): ${((estimate.usage ?? 0) / 1048576).toFixed(1)} MiB. Disk boşluğu bu göstəricidən müəyyən edilmir.`;
-  } finally { buttons.forEach((b) => { b.disabled = false; }); }
+  } finally { if (search === controller) { buttons.forEach((b) => { b.disabled = false; }); get<HTMLButtonElement>("cancel").disabled = true; } }
 }
 async function refresh() {
   const selected = select.value;
@@ -37,5 +55,10 @@ async function refresh() {
 function run(work: () => Promise<void>) { void work().catch((error) => { status.textContent = String(error); }); }
 get("first").onclick = () => run(() => load(true)); get("next").onclick = () => run(() => load());
 get("refresh").onclick = () => run(refresh); select.onchange = () => run(() => load(true));
-for (const id of ["query", "tab"]) get<HTMLInputElement>(id).onchange = () => { after = lastStart; run(() => load()); };
+get("cleanup").onclick = () => run(async () => {
+  const result = await cleanTemporaryExports();
+  status.textContent = `${result.removed} müvəqqəti ixrac silindi; ${result.busy} açıq ixrac saxlanıldı.`;
+});
+get("cancel").onclick = () => { search?.abort(); status.textContent = "Axtarış dayandırıldı; Növbəti düyməsi ilə davam edin."; };
+for (const id of ["query", "tab"]) get<HTMLInputElement>(id).onchange = () => run(() => load(true));
 run(refresh);

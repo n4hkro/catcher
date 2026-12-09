@@ -1,3 +1,4 @@
+import { VERSION } from "../../src/core/protocol";
 import { assets, assetChunks, database, finishSession, sessions, saveAsset, startSession, writeBatch } from "../../src/storage/database";
 import { exportTo } from "../../src/export/archive";
 import { createSHA256 } from "hash-wasm";
@@ -49,7 +50,7 @@ await exportTo(end, "zip", await handle.createWritable(), { profile: "compact", 
 const file = await handle.getFile();
 const a = document.createElement("a"); a.download = "stress.zip"; a.href = URL.createObjectURL(file); a.textContent = "Download"; document.body.append(a);
 lags.sort((a, b) => a - b);
-const result = { version: "2.6.0", browser: navigator.userAgent, assets: verifiedAssets, events: end.count, uniquePayloadBytes: verifiedBytes,
+const result = { version: VERSION, browser: navigator.userAgent, assets: verifiedAssets, events: end.count, uniquePayloadBytes: verifiedBytes,
   resumedExport: !!existing, assetIngestionMs: existing ? null : assetMs, ingestionMs, exportMs: performance.now() - exportStart, zipBytes: file.size,
   p50WriteMs: lags[Math.floor(lags.length * .5)], p95WriteMs: lags[Math.floor(lags.length * .95)],
   storage: await navigator.storage.estimate(), losses: end.losses };

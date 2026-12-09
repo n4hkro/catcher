@@ -1,0 +1,37 @@
+import { deleteDB } from "idb";
+
+const prefix = "catcher-export-v2-";
+const ownedName = /^catcher-export-v2-(index|file)-\d+-[0-9a-f-]{36}$/;
+export function temporaryName(kind: "index" | "file") { return prefix + kind + "-" + Date.now() + "-" + crypto.randomUUID(); }
+
+/** Web Locks are released by the browser when an export page dies. */
+export async function holdTemporary(name: string): Promise<() => Promise<void>> {
+  if (typeof navigator === "undefined" || !navigator.locks) return async () => {};
+  let ready!: () => void, release!: () => void;
+  const acquired = new Promise<void>((resolve) => { ready = resolve; });
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const work = navigator.locks.request(name, async () => { ready(); await held; });
+  await Promise.race([acquired, work]);
+  return async () => { release(); await work; };
+}
+
+/** Explicit maintenance removes only this version's disposable export data. */
+export async function cleanTemporaryExports() {
+  if (!navigator.locks || !indexedDB.databases) throw Error("Brauzer müvəqqəti ixracın təhlükəsiz təmizlənməsini dəstəkləmir.");
+  let removed = 0, busy = 0;
+  const clean = async (name: string, remove: () => Promise<unknown>) => {
+    if (!ownedName.test(name)) return;
+    await navigator.locks.request(name, { ifAvailable: true }, async (lock) => {
+      if (!lock) { busy++; return; }
+      await remove(); removed++;
+    });
+  };
+  for (const db of await indexedDB.databases()) if (db.name?.startsWith(prefix + "index-"))
+    await clean(db.name, () => deleteDB(db.name!));
+  const root = await navigator.storage.getDirectory();
+  for await (const [name, handle] of (root as FileSystemDirectoryHandle & {
+    entries(): AsyncIterableIterator<[string, FileSystemHandle]>;
+  }).entries()) if (handle.kind === "file" && name.startsWith(prefix + "file-"))
+    await clean(name, () => root.removeEntry(name));
+  return { removed, busy };
+}

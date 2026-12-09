@@ -62,6 +62,7 @@ export class DebuggerCapture {
       save: (url, mime, bytes, purpose, requestId, label, originalUrl) =>
         this.save(url, mime, bytes, purpose, requestId, label, originalUrl),
       openBody: async (url, mime, requestId) => {
+        if (this.session.policy?.largeResponses === "bounded") return null;
         const epoch = this.permissionEpoch;
         if (this.closed || !this.io.allows(url) || !await this.permitted(url)) return null;
         return createAssetWriter(this.session.id, url, mime, this.session.tab, "debugger", { purpose: "response", requestId },

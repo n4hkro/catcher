@@ -179,6 +179,13 @@ export function installNativeObserver(config: NativeConfig) {
 }
 
 export class NativeObserver {
+  private stopping = false;
+  private operations = new Set<Promise<unknown>>();
+  private track<T>(operation: Promise<T>) {
+    this.operations.add(operation);
+    void operation.then(() => this.operations.delete(operation), () => this.operations.delete(operation));
+    return operation;
+  }
   readonly binding: string;
   readonly control: string;
   private scripts = new Map<string, string>();
@@ -208,7 +215,10 @@ export class NativeObserver {
     } }));
     return this.writes;
   }
-  async install(target: string, worker: boolean, origins: string[], allOrigins = false) {
+  install(target: string, worker: boolean, origins: string[], allOrigins = false) {
+    return this.stopping ? Promise.resolve() : this.track(this.installOnce(target, worker, origins, allOrigins));
+  }
+  private async installOnce(target: string, worker: boolean, origins: string[], allOrigins: boolean) {
     this.loaded ??= chrome.storage.session.get(this.storageKey).then((data) => {
       const state = (data[this.storageKey] ?? {}) as { scripts?: Record<string, unknown>; count?: number; bytes?: number;
         storageCount?: number; storageBytes?: number };
@@ -220,7 +230,9 @@ export class NativeObserver {
       if (typeof state.storageBytes === "number" && Number.isSafeInteger(state.storageBytes) && state.storageBytes >= 0) this.storageBytes = state.storageBytes;
     });
     await this.loaded;
+    if (this.stopping) return;
     await this.io.send("Runtime.addBinding", { name: this.binding }, target);
+    if (this.stopping) return;
     const source = this.source(origins, allOrigins);
     if (worker) await this.io.send("Runtime.evaluate", { expression: source, silent: true }, target);
     else {
@@ -290,10 +302,14 @@ export class NativeObserver {
         ...(data.kind === "shader" ? { language: data.language, shaderId: data.shaderId } : {}) }),
       data.kind === "blob" && typeof data.originalURL === "string" ? data.originalURL.slice(0, 8192) : undefined);
   }
-  async ensure(context: { id: number; target: string }, origins: string[], allOrigins: boolean) {
+  ensure(context: { id: number; target: string }, origins: string[], allOrigins: boolean) {
+    return this.stopping ? Promise.resolve() : this.track(this.ensureOnce(context, origins, allOrigins));
+  }
+  private async ensureOnce(context: { id: number; target: string }, origins: string[], allOrigins: boolean) {
     // A newly created tab can navigate while addBinding/addScript is in flight.
     // Verify the actual new default world, without resetting an existing hook.
     await this.io.send("Runtime.addBinding", { name: this.binding, executionContextId: context.id }, context.target);
+    if (this.stopping) return;
     const expression = `(() => { const control = Object.getOwnPropertyDescriptor(globalThis, ${JSON.stringify(this.control)})?.value;
       if (typeof control === "function") { control("ping"); return true; }
       ${this.source(origins, allOrigins)}\n
@@ -311,13 +327,17 @@ export class NativeObserver {
     }, context.target)));
   }
   async stop(contexts: Array<{ id: number; target: string }>) {
-    for (const context of contexts) await this.io.send("Runtime.evaluate", {
-      expression: `globalThis[${JSON.stringify(this.control)}]?.()`, contextId: context.id,
-      awaitPromise: true, silent: true,
-    }, context.target).catch(() => {});
+    this.stopping = true;
+    await Promise.allSettled([...this.operations]);
+    // First remove preloads, then drain hooks. Accepted ensure/install calls
+    // cannot recreate wrappers or register another preload after teardown.
     for (const [target, identifier] of this.scripts)
       await this.io.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }, target).catch(() => {});
     const targets = new Set(["", ...contexts.map((c) => c.target), ...this.scripts.keys()]);
+    for (const context of [...contexts, ...[...targets].map((target) => ({ target, id: undefined }))]) await this.io.send("Runtime.evaluate", {
+      expression: `globalThis[${JSON.stringify(this.control)}]?.()`, ...(context.id === undefined ? {} : { contextId: context.id }),
+      awaitPromise: true, silent: true,
+    }, context.target).catch(() => {});
     for (const target of targets) await this.io.send("Runtime.removeBinding", { name: this.binding }, target).catch(() => {});
     await this.writes.catch(() => {});
     await chrome.storage.session.remove(this.storageKey);

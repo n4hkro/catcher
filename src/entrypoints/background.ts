@@ -17,6 +17,7 @@ import {
   webOrigin,
 } from "../core/urls";
 import { captureAllows, captureIncludesTab, capturePatterns, forTab } from "../core/capture-scope";
+import { policyStopReason } from "../core/capture-policy";
 import {
   active,
   changeSession,
@@ -47,6 +48,41 @@ let networkWakePending = false;
 let lastNetworkWake = 0;
 let recoveryWindow = true, recoveryEvents = 0;
 const recoveryStarted = Date.now();
+const policyAlarm = "catcher-capture-policy";
+let policyTimer: ReturnType<typeof setInterval> | undefined;
+let policyCheck = false;
+async function recordPolicyStop(s: Session, reason: NonNullable<Session["stopReason"]>) {
+  await changeSession(s.id, (session) => { session.stopReason = reason; });
+  await writeBatch({ session: s.id, producer: "capture-policy", sequence: 0, items: [{ at: Date.now(), event: {
+    kind: "diagnostic", code: "capture-policy-stop", count: 1, outcome: "info",
+    detail: `User threshold reached: ${reason}. Accepted work drains before completion; this is not a physical disk quota.`,
+  } }] }, { source: "extension", tab: s.tab, frame: -1, document: "", page: null });
+}
+async function checkPolicy() {
+  if (policyCheck) return;
+  policyCheck = true;
+  try {
+    const s = await active();
+    const reason = s && policyStopReason(s);
+    if (!s || !reason) return;
+    await serial(async () => {
+      const current = await active();
+      if (!current || current.id !== s.id || !policyStopReason(current)) return;
+      await recordPolicyStop(s, reason);
+      await end(current);
+    });
+  } finally { policyCheck = false; }
+}
+async function watchPolicy(s: Session) {
+  clearInterval(policyTimer);
+  await chrome.alarms.clear(policyAlarm);
+  if (s.policy?.maxBytes == null && s.policy?.maxDurationMs == null) return;
+  policyTimer = setInterval(() => { void checkPolicy().catch(noteStorageFailure); }, 1000);
+  await chrome.alarms.create(policyAlarm, {
+    when: Math.max(Date.now() + 1000, s.policy?.maxDurationMs == null ? Date.now() + 30_000 : s.created + s.policy.maxDurationMs),
+    periodInMinutes: .5,
+  });
+}
 function timed<T>(promise: Promise<T>, milliseconds: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
@@ -395,6 +431,7 @@ async function eachTab<T>(items: T[], action: (item: T) => Promise<void>) {
 }
 async function beginSession(s: Session, recover = false) {
   liveSession = s;
+  await watchPolicy(s);
   recoveringTabs = recover;
   try {
     attachSessionNetwork(s);
@@ -433,10 +470,12 @@ function closeTab(id: number) {
   })());
 }
 async function end(s: Session) {
+  clearInterval(policyTimer);
   if (liveSession?.id === s.id) liveSession.status = "stopping";
   // Stop admission in every attached tab immediately, including tabs whose
   // content world no longer answers. Do not leave later tab groups recording.
   const drains = [...captures.values()].map((capture) => capture.stop().catch(() => loss(s.id, "cdp-stop-error")));
+  await chrome.alarms.clear(policyAlarm);
   await changeSession(s.id, (x) => { x.status = "stopping"; });
   detachSessionNetwork();
   await chrome.scripting.unregisterContentScripts({ ids: [scriptId] }).catch(() => {});
@@ -539,6 +578,7 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
           msg.staticContent,
           msg.deepCapture,
           msg.scope,
+          msg.policy,
         );
         try {
           await beginSession(s);
@@ -605,6 +645,9 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
     throw Error("Sessiya bitib.");
 }
 export default defineBackground(() => {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === policyAlarm) void checkPolicy().catch(noteStorageFailure);
+  });
   // MV3 listeners must be installed synchronously to wake the worker. These
   // callbacks only restore an active session's narrowly filtered listeners.
   const wake = () => {
@@ -711,8 +754,11 @@ export default defineBackground(() => {
     const s = await active();
     if (!s) { recoveryWindow = false; return; }
     await recoverWrites(s.id);
+    const stopReason = policyStopReason((await active()) ?? s);
+    if (stopReason) await recordPolicyStop(s, stopReason);
     if (
       s.status === "stopping" ||
+      stopReason ||
       !(await chrome.permissions.contains({
         origins: capturePatterns(s),
       }))

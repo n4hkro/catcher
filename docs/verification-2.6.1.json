@@ -1,0 +1,59 @@
+{
+  "version": "2.6.1",
+  "verifiedAt": "2026-12-09T16:38:49.2460532Z",
+  "scope": "Durable writer/recovery ownership, permission commit fences, graceful capture policy, paged deletion/search, native teardown and export temporary ownership.",
+  "environment": {
+    "npm": "11.20.0",
+    "os": "Windows",
+    "currentStableChrome": "159.0.8154.59",
+    "minimumTestedChrome": "158.0.8127.107",
+    "node": "26.13.1"
+  },
+  "checks": {
+    "install": "passed: npm ci",
+    "lint": "passed: npm run lint",
+    "typecheck": "passed: npm run typecheck",
+    "unitTests": "passed: 88/88",
+    "browserTests": "passed: 11/11 on current Stable Chrome 159.0.8154.59; 11/11 on minimum Chrome 158.0.8127.107",
+    "storageStress": "passed: fresh ingestion of 10,000 assets, 1,010,000 records, 1,074,343,216 distinct payload bytes; all durable bytes and 1,092,970,752-byte ZIP independently verified by SHA-256/CRC; zero storage-layer losses",
+    "soak": "passed with overload gaps: 20 tabs, 600 seconds, 15,500 requests, 12,458 HTTP observations, 12 MiB persisted body SHA-256 verified, endless response partial, Stop 11.608 seconds",
+    "exportBenchmark": "passed: 128 entries, 134,348,518 bytes, 27.10 MiB/s, synthetic Node HAR benchmark (1 MiB unique stored body), peak RSS 249,090,048 bytes",
+    "securityAudit": "passed: npm audit --audit-level=high, zero vulnerabilities",
+    "releasePackage": "passed: npm run zip + npm run verify:release -- --update + npm run verify:release; 17 files, 202,297 bytes, SHA-256 64399d0431808fbded377bed997770f8f5c28331e3640b36A477DE641DE9AF89",
+    "workflowValidation": "CI now configures Windows and Ubuntu. Not executed remotely; local YAML parser was unavailable (no dependency added solely for parsing).",
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "releaseSourceFingerprintSha256": "e1929daa1a619a644379b3a736aa925f81f3a7751489882bbe8b2fedf72ade8a",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
+  },
+  "limitations": [
+    "20-tab soak recorded overload losses: total fixture requests differ from captured HTTP observations. This is not a lossless-capture claim.",
+    "600-second soak used a 2.6.1 candidate before final permission, deletion and native teardown refinements; built candidate is retained under its report directory.",
+    "Storage stress uses final storage code but predates later UI/native teardown changes; fixture excludes production background capture.",
+    "Physical disk full, OS power loss and exhaustive browser-lifecycle matrix were not run. Abort and worker-kill fault injection are narrower evidence.",
+    "Linux CI, universal site capture, GPU command buffers, Storage Buckets, WebRTC/WebTransport payloads, resumable/multipart ZIP and all master-prompt acceptance items are not claimed complete.",
+    "Automatic approval review blocked recursive deletion of the disposable stress profile (reason: blocked by policy); the profile is retained. Only the independently verified extra stress.zip disk copy was removed successfully."
+  ],
+  "evidence": {
+    "baseline": ".local/verification-2.6.1/baseline.json",
+    "storageReadbackLog": ".local/verification-2.6.1/stress-readback.log",
+    "auditJson": ".local/verification-2.6.1/audit-final.json",
+    "minimumUiRerun": ".local/verification-2.6.1/browser-minimum-ui-final.log",
+    "browserLog": ".local/verification-2.6.1/browser-current-stable.log",
+    "soakReport": "docs/soak-600s-2.6.1.json",
+    "benchmarkLog": ".local/verification-2.6.1/bench-final.log",
+    "unitLog": ".local/verification-2.6.1/unit-final.log",
+    "storageStressLog": ".local/verification-2.6.1/stress-final.log",
+    "initialBrowserFailures": ".local/verification-2.6.1/browser-final-stable.log",
+    "independentReadbackLog": ".local/verification-2.6.1/stress-readback-independent.log",
+    "minimumBrowserLog": ".local/verification-2.6.1/browser-minimum-final.log"
+  },
+  "extension": {
+    "file": "dist/catcher-2.6.1-chrome.zip",
+    "bytes": 202297,
+    "files": 17,
+    "sha256": "64399d0431808fbded377bed997770f8f5c28331e3640b36a477de641de9af89"
+  }
+}

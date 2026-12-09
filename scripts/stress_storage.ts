@@ -1,3 +1,4 @@
+import { VERSION } from "../src/core/protocol";
 import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -53,7 +54,7 @@ try {
   if (failure) throw Error(failure);
   const result = await page.evaluate(() => (globalThis as unknown as { stressResult: Record<string, unknown> }).stressResult);
   assert.equal(result.assets, 10_000); assert.equal(result.events, 1_010_000); assert(Number(result.uniquePayloadBytes) >= 1024 ** 3);
-  await writeFile("docs/stress-2.6.0.json", JSON.stringify({ ...result, processSamples, date: new Date().toISOString(), directory: dir,
+  await writeFile(`docs/stress-${VERSION}.json`, JSON.stringify({ ...result, processSamples, date: new Date().toISOString(), directory: dir,
     manifest: JSON.parse(await readFile(path.join(ext, "manifest.json"), "utf8")) }, null, 2));
   // Transfer the completed disk-backed File without Playwright's temporary
   // download copy (which can disappear on Windows for >1 GiB downloads).

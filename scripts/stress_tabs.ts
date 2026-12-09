@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { createHash } from "node:crypto";
-import type { Session, StoredSample } from "../src/core/protocol";
+import { VERSION, type Asset, type Session, type StoredSample, type HttpExchange } from "../src/core/protocol";
 import { installAssetReader } from "../tests/browser/asset-reader";
 import { browserProcesses } from "./process_metrics";
 
@@ -116,25 +116,49 @@ try {
   // worker/page lifecycle event after a long soak.
   await writeFile(path.join(dir, "stop-result.json"), JSON.stringify({ session: stopped.value, stopMs,
     fixtureRequests: requests, rounds, processSamples }, null, 2));
-  let rows: StoredSample[] = [];
-  try {
-    rows = await panel.evaluate(async (id) => {
+  // Inspect bounded pages in the extension. Do not serialize an entire soak
+  // history through Playwright; failure here must fail acceptance, never skip it.
+  const observation = await panel.evaluate(async (id) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open("catcher-inventory-v2"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-      return new Promise<StoredSample[]>((resolve, reject) => {
-        const tx = db.transaction("events"); const r = tx.objectStore("events").index("session").getAll(id);
-        r.onsuccess = () => { db.close(); resolve(r.result); }; r.onerror = () => { db.close(); reject(r.error); };
-      });
+      const result = { records: 0, http: 0, large: null as HttpExchange | null, stream: null as HttpExchange | null,
+        bodyStates: {} as Record<string, number>, diagnostics: {} as Record<string, number> };
+      let after = -1;
+      try { for (;;) {
+        const rows = await new Promise<StoredSample[]>((resolve, reject) => {
+          const r = db.transaction("events").objectStore("events").index("ordered")
+            .getAll(IDBKeyRange.bound([id, after], [id, Number.MAX_SAFE_INTEGER], true), 256);
+          r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+        });
+        if (!rows.length) break;
+        result.records += rows.length; after = rows.at(-1)!.id!;
+        for (const { event: e } of rows) {
+          if (e.kind === "diagnostic") result.diagnostics[e.code] = (result.diagnostics[e.code] ?? 0) + e.count;
+          if (e.kind !== "http") continue;
+          result.http++;
+          result.bodyStates[e.responseBodyState] = (result.bodyStates[e.responseBodyState] ?? 0) + 1;
+          if (e.rawUrl.endsWith("/large")) result.large = e;
+          if (e.rawUrl.endsWith("/endless")) result.stream = e;
+        }
+      } return result; } finally { db.close(); }
     }, s.id);
-  } catch (error) { console.log("SOAK event readback unavailable", String(error)); }
-  const http = rows.map((r) => r.event).filter((e) => e.kind === "http");
   await writeFile(path.join(dir, "observations.json"), JSON.stringify({ session: stopped.value, stopMs,
-    http: http.length, endless: rows.filter((r) => JSON.stringify(r.event).includes("/endless")),
-    diagnostics: rows.filter((r) => r.event.kind === "diagnostic") }, null, 2));
+    ...observation }, null, 2));
   console.log("SOAK finalized", { stopMs, losses: stopped.value.losses });
-  const large = http.find((e) => e.rawUrl.endsWith("/large"));
-  if (rows.length) { assert(large); assert.equal(large.responseBody, expected); assert.equal(large.responseBodyState, "captured"); }
-  const stream = http.find((e) => e.rawUrl.endsWith("/endless"));
-  if (rows.length) assert.equal(stream?.responseBodyState, "partial");
+  const { large, stream } = observation;
+  assert.equal(observation.records, stopped.value.count);
+  assert(large); assert.equal(large.responseBody, expected); assert.equal(large.responseBodyState, "captured");
+  assert.equal(stream?.responseBodyState, "partial");
+  // Independently hash persisted bytes, not just the event's claimed hash.
+  const actual = await panel.evaluate(async ({ session, hash }) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open("catcher-inventory-v2"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+    try {
+      const asset = await new Promise<Asset>((resolve, reject) => { const r = db.transaction("assets").objectStore("assets").get([session, hash]);
+        r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      const data = await window.catcherAssetBlob(db, asset);
+      return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await data.arrayBuffer())), (v) => v.toString(16).padStart(2, "0")).join("");
+    } finally { db.close(); }
+  }, { session: s.id, hash: expected });
+  assert.equal(actual, expected);
   let writeMetrics: unknown = null;
   try { writeMetrics = await sw.evaluate(() => {
     const { writeLagMs, ...rest } = (globalThis as unknown as { fixtureMetrics: { completedWrites: number; failedWrites: number; maxPending: number; writeLagMs: number[] } }).fixtureMetrics;
@@ -144,11 +168,11 @@ try {
   }); } catch (error) { console.log("SOAK transaction metric readback unavailable", String(error)); }
   let storage: unknown = null;
   try { storage = await panel.evaluate(() => navigator.storage.estimate()); } catch { /* extension page may close after stop */ }
-  const result = { version: "2.6.0", date: new Date().toISOString(), browser: ctx.browser()?.version(), tabs: count, durationSeconds: duration,
-    rounds, requests, observedHttp: rows.length ? http.length : null, startMs, attachedMs, stopMs,
+  const result = { version: VERSION, date: new Date().toISOString(), browser: ctx.browser()?.version(), tabs: count, durationSeconds: duration,
+    rounds, requests, observedHttp: observation.http, startMs, attachedMs, stopMs,
     largeBodyBytes: large ? payload.length : null, largeBodySha256: expected,
-    bodyStates: Object.fromEntries(["captured", "partial", "unavailable", "oversize", "budget"].map((state) => [state, http.filter((e) => e.responseBodyState === state).length])),
-    processSamples, writeMetrics, storage, eventReadback: rows.length ? "passed" : "unavailable-after-stop",
-    responseBodyAssertions: rows.length ? "passed" : "not-run", session: stopped.value, directory: dir };
-  await writeFile(`docs/soak-${duration}s-2.6.0.json`, JSON.stringify(result, null, 2)); console.log(JSON.stringify(result));
+    bodyStates: observation.bodyStates,
+    processSamples, writeMetrics, storage, eventReadback: "passed",
+    responseBodyAssertions: "passed", session: stopped.value, directory: dir };
+  await writeFile(`docs/soak-${duration}s-${VERSION}.json`, JSON.stringify(result, null, 2)); console.log(JSON.stringify(result));
 } finally { await ctx.close().catch(() => {}); server.closeAllConnections(); server.close(); }

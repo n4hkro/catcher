@@ -1,4 +1,5 @@
 import { openDB, deleteDB, type DBSchema, type IDBPDatabase } from "idb";
+import { holdTemporary, temporaryName } from "./temporary";
 type Key = [string, string, number, number];
 interface ScratchDB extends DBSchema {
   rows: { key: Key; value: { key: Key; value: unknown } };
@@ -6,13 +7,16 @@ interface ScratchDB extends DBSchema {
 }
 /** Disposable export indexes. No original capture bytes are stored here. */
 export class ExportScratch {
-  private constructor(private name: string, private db: IDBPDatabase<ScratchDB>) {}
+  private constructor(private name: string, private db: IDBPDatabase<ScratchDB>, private release: () => Promise<void>) {}
   static async create() {
-    const name = "catcher-export-index-" + Date.now() + "-" + crypto.randomUUID();
+    const name = temporaryName("index");
+    const release = await holdTemporary(name);
+    try {
     const db = await openDB<ScratchDB>(name, 1, { upgrade(db) {
       db.createObjectStore("rows", { keyPath: "key" }); db.createObjectStore("flags");
     } });
-    return new ExportScratch(name, db);
+    return new ExportScratch(name, db, release);
+    } catch (error) { await release(); throw error; }
   }
   async put(kind: string, group: string, order: number, id: number, value: unknown) {
     await this.db.put("rows", { key: [kind, group, order, id], value });
@@ -44,5 +48,5 @@ export class ExportScratch {
     return !!seen;
   }
   async has(key: string) { return !!await this.db.get("flags", key); }
-  async close() { this.db.close(); await deleteDB(this.name); }
+  async close() { this.db.close(); try { await deleteDB(this.name); } finally { await this.release(); } }
 }

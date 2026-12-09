@@ -1,5 +1,6 @@
 import { command, type Session } from "../../core/protocol";
 import { exportTo } from "../../export/archive";
+import { holdTemporary, temporaryName } from "../../export/temporary";
 const params = new URLSearchParams(location.search),
   kind = params.get("format") === "zip" ? "zip" : "json";
 const button = document.querySelector("button")!,
@@ -16,7 +17,7 @@ async function init() {
   const s = sessions.find(
     (s) => s.id === params.get("session") && s.status === "completed",
   );
-  if (!s) throw Error("Bitmiş sessiya tapılmadı.");
+  if (!s || s.deleteRequested) throw Error("Bitmiş və silinməyən sessiya tapılmadı.");
   status.textContent =
     (s.scope === "all-tabs" ? "Bütün tablar · " + (s.tabs?.length ?? 0) + " tab" : s.origin) + " · " + s.count + " qeyd · " + kind.toUpperCase();
   document.getElementById("session-mode")!.textContent =
@@ -58,7 +59,9 @@ async function init() {
       } else {
         // OPFS is the extension's origin, separate from a captured site's filesystem.
         const root = await navigator.storage.getDirectory();
-        const temporary = "catcher-export-" + crypto.randomUUID();
+        const temporary = temporaryName("file");
+        const release = await holdTemporary(temporary);
+        try {
         const handle = await root.getFileHandle(temporary, { create: true });
         const sink = await handle.createWritable();
         try {
@@ -66,14 +69,17 @@ async function init() {
           const file = await handle.getFile();
           const url = URL.createObjectURL(file), a = document.createElement("a");
           a.href = url; a.download = name; a.click();
-          setTimeout(() => { URL.revokeObjectURL(url); void root.removeEntry(temporary); }, 60_000);
+          // Anchor download has no reliable completion callback. Keep the file
+          // until explicit cleanup; a timer could delete a slow download.
+          window.addEventListener("pagehide", () => { URL.revokeObjectURL(url); void release(); }, { once: true });
         } catch (error) {
           await sink.abort().catch(() => {});
           await root.removeEntry(temporary).catch(() => {});
           throw error;
         }
+        } catch (error) { await release(); throw error; }
       }
-      status.textContent = "İxrac tamamlandı.";
+      status.textContent = picker ? "İxrac tamamlandı." : "Arxiv hazırdır; yükləmə başladıldı. Faylı saxladıqdan sonra bu səhifəni bağlayın. Müvəqqəti nüsxəni Qeydlər səhifəsində təmizləyə bilərsiniz.";
     } catch (e) {
       const canceled = e instanceof DOMException && e.name === "AbortError";
       status.dataset.kind = canceled ? "idle" : "error";

@@ -40,6 +40,7 @@ export async function exportTo(
   options: { profile?: "compact" | "compatibility"; signal?: AbortSignal; progress?: (file: string, files: number) => void } = {},
 ) {
   if (s.status !== "completed") throw Error("Əvvəl sessiyanı dayandırın.");
+  if (s.deleteRequested) throw Error("Sessiyanın silinməsi başlayıb. Silinməni idarəetmə panelində tamamlayın.");
   if (kind === "json") {
     await jsonStream(s).pipeTo(sink, { signal: options.signal });
     return;

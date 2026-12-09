@@ -1,5 +1,7 @@
 # Capability and guard matrix (2.6.0)
 
+2.6.1 addendum: the collector/API rows below remain the capture contract. Recovery freezes durable intents and fences late writes; save transactions recheck permission before commit. Popup adds optional duration/content thresholds and disk-stream/bounded-response policy. Inspector searches the whole journal in pages and cleans only unlocked temporary exports. Large deletion commits bounded pages and can resume. New evidence is in `AUDIT-2.6.1.md`; 2.6.0 results remain historical.
+
 States describe evidence per observation: captured / partial / not-observed / not-supported / not-permitted / failed. An absent feature is not a loss. All deep APIs require user-started capture, optional host permission and debugger permission. Minimum declared Chrome 158 (125 attach/inherited-frame experiments failed); browser version results are in verification. Source URL labels never establish permission.
 
 | Surface | Collector / API | Availability and representation | 2.6 change / evidence / remaining gap |
@@ -38,6 +40,8 @@ Machine inventory: `.local/verification-2.6.0/limits-inventory.txt` (regex searc
 | Runtime depth8/512 objects/8192 props; 4096 listeners | Getter-free descriptor traversal CPU | partial markers, no automatic heap/closure traversal |
 | Parser 32 MiB input, 256 MiB child heap, 20 seconds; decompression budgets | Untrusted offline parsing | Every original still streamed/hashed; too large parser returns explicit budget result. The library inspect helper remains available for trusted callers; the CLI uses the bounded child process |
 | Legacy inventory JSON 384 MiB | Whole JSON.parse | New archive directory/JSONL path streams all rows; users must choose that path for large sessions |
-| 100 inspector rows / 64 asset DB rows / 256 event DB rows | DOM and memory | Next page / sequential generator; filter only loaded page |
+| 100 inspector results / 64 asset DB rows / 256 event DB rows | DOM and memory | Next page / sequential generator; 2.6.1 searches all records with cancellation and progress |
+| Optional positive duration/content threshold; null = absent | User-selected graceful stopping | No default total; unfinished committed bytes included; accepted work can overshoot. Metadata/export overhead excluded. Alarms/recovery cover a closed popup |
+| 128 deleted rows per transaction | Transaction deadline and restartability | Durable deletion intent blocks export; retry continues until rows/chunks are removed |
 
 Standard and research references are recorded in the integration decision. Protected browser surfaces and opaque origins are not bypassed.

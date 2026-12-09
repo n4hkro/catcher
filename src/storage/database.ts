@@ -1,4 +1,4 @@
-import { openDB, unwrap, type DBSchema, type IDBPDatabase } from "idb";
+import { openDB, unwrap, wrap, type DBSchema, type IDBPDatabase } from "idb";
 import { createSHA256 } from "hash-wasm";
 import {
   LIMITS,
@@ -6,6 +6,7 @@ import {
   type Asset,
   type ArtifactPurpose,
   type Batch,
+  type CapturePolicy,
   type Session,
   type SourceContext,
   type StoredSample,
@@ -97,6 +98,9 @@ export function database() {
         void noteStorageFailure(error); throw error;
       }
       const tx = original(...args);
+      // A request can reject before callers reach `await tx.done`. Observe the
+      // completion promise immediately; awaiting it still rejects normally.
+      void wrap(tx).done.catch(() => {});
       pending++;
       const timer = setTimeout(() => {
         try { tx.abort(); } catch { /* already committed/aborted */ }
@@ -127,6 +131,7 @@ export async function startSession(
   staticContent: boolean,
   deepCapture = false,
   scope: Session["scope"] = "tab",
+  policy?: CapturePolicy,
 ): Promise<Session> {
   const db = await database(),
     tx = db.transaction(["config", "sessions"], "readwrite");
@@ -136,6 +141,7 @@ export async function startSession(
     id: crypto.randomUUID(),
     tab,
     scope,
+    ...(policy ? { policy } : {}),
     tabs: [],
     origin,
     origins: [origin],
@@ -147,6 +153,7 @@ export async function startSession(
     count: 0,
     assetBytes: 0,
     assetCount: 0,
+    pendingBytes: 0,
     losses: {},
   };
   await tx.objectStore("sessions").add(s);
@@ -280,7 +287,7 @@ export async function saveAsset(
         mime,
         // Structured binary avoids a separate browser Blob-file commit for
         // every tiny live event. Legacy Blob rows remain readable.
-        data: bytes,
+        data: bytes.slice(),
         complete: details?.complete !== false,
         originalUrl: url, purpose: details?.purpose,
       });
@@ -317,6 +324,7 @@ export async function saveAsset(
     s.count++;
   }
   await ss.put(s);
+  if (!guard()) { tx.abort(); await tx.done.catch(() => {}); return null; }
   await tx.done;
   return saved;
 }
@@ -355,6 +363,11 @@ function accepts(s: Session | undefined, intent: Pick<AssetIntent, "tab" | "sour
     (s.status !== "stopping" || ["debugger", "extension"].includes(intent.source));
 }
 
+function sameIntent(current: AssetIntent | undefined, expected: AssetIntent) {
+  return current?.session === expected.session && current.state === expected.state &&
+    current.chunks === expected.chunks && current.bytes === expected.bytes;
+}
+
 /** Intent and every chunk commit share the metadata database. No cross-backend transaction. */
 export async function createAssetWriter(session: string, url: string, mime: string, tab: number,
   source: SourceContext["source"] = "debugger", details?: AssetDetails, guard: () => boolean = () => true) {
@@ -388,12 +401,22 @@ async function writerFor(intent: AssetIntent, guard: () => boolean) {
           const part = bytes.slice(offset, offset + LIMITS.storageChunk);
           const tx = db.transaction(["sessions", "journal", "chunks"], "readwrite");
           const current = await tx.objectStore("sessions").get(intent.session);
+          const durable = await tx.objectStore("journal").get(intent.id);
+          if (!sameIntent(durable, intent) || durable?.state !== "writing") {
+            await tx.done; throw Error("Asset writer interrupted or recovered");
+          }
           if (!guard() || !accepts(current, intent)) {
             await tx.done; throw Error("Capture closed or origin revoked during write");
           }
           const next = { ...intent, chunks: intent.chunks + 1, bytes: intent.bytes + part.length };
           await tx.objectStore("chunks").add({ owner: intent.id, part: intent.chunks, data: part });
           await tx.objectStore("journal").put(next);
+          current!.pendingBytes = (current!.pendingBytes ?? 0) + part.length;
+          await tx.objectStore("sessions").put(current!);
+          if (!guard()) {
+            tx.abort(); await tx.done.catch(() => {});
+            throw Error("Capture closed or origin revoked during write");
+          }
           await tx.done;
           digest.update(part);
           Object.assign(intent, next);
@@ -415,6 +438,10 @@ async function commitIntent(intent: AssetIntent, hash: string, complete: boolean
   const db = await database();
   const tx = db.transaction(["sessions", "journal", "assets", "events", "chunks"], "readwrite");
   const store = tx.objectStore("sessions"), s = await store.get(intent.session);
+  const durable = await tx.objectStore("journal").get(intent.id);
+  // Recovery owns a frozen prefix. A late writer or second recovery may not
+  // recreate its intent, count another observation, or delete adopted chunks.
+  if (!sameIntent(durable, intent)) { await tx.done; return null; }
   if (!guard() || !accepts(s, intent)) { await tx.done; return null; }
   const files = tx.objectStore("assets");
   const exists = await files.get([intent.session, hash]);
@@ -422,7 +449,7 @@ async function commitIntent(intent: AssetIntent, hash: string, complete: boolean
     await files.add({ session: intent.session, hash, mime: intent.mime, bytes: intent.bytes,
       chunkId: intent.id, chunks: intent.chunks, complete, originalUrl: intent.url, purpose: intent.details?.purpose });
     s!.assetCount++; s!.assetBytes += intent.bytes;
-  } else {
+  } else if (exists.chunkId !== intent.id) {
     // Duplicate bytes need no second chunk set; the new observation still has its own completeness.
     await tx.objectStore("chunks").delete(IDBKeyRange.bound([intent.id, 0], [intent.id, Number.MAX_SAFE_INTEGER]));
   }
@@ -432,9 +459,11 @@ async function commitIntent(intent: AssetIntent, hash: string, complete: boolean
       mime: intent.mime, purpose: intent.details?.purpose ?? "resource", requestId: intent.details?.requestId,
       label: intent.details?.label, originalUrl: intent.details?.originalUrl, complete, observedBytes: intent.bytes } });
   s!.count++;
+  s!.pendingBytes = Math.max(0, (s!.pendingBytes ?? 0) - intent.bytes);
   if (!complete) countLoss(s!, "asset-interrupted");
   await store.put(s!);
   await tx.objectStore("journal").delete(intent.id);
+  if (!guard()) { tx.abort(); await tx.done.catch(() => {}); return null; }
   await tx.done;
   return hash;
 }
@@ -453,7 +482,16 @@ export async function* journals(session: string) {
 /** Invoke once on worker startup, before producers resume. Abandoned bytes stay visible. */
 export async function recoverWrites(session: string) {
   let recovered = 0;
-  for await (const intent of journals(session)) {
+  for await (const candidate of journals(session)) {
+    const db = await database();
+    const tx = db.transaction("journal", "readwrite");
+    const intent = await tx.store.get(candidate.id);
+    if (!intent) { await tx.done; continue; }
+    // Claim the durable prefix before hashing. This transaction serializes with
+    // append, fencing writers even when a stop deadline leaves promises alive.
+    intent.state = "interrupted";
+    await tx.store.put(intent);
+    await tx.done;
     const digest = await createSHA256();
     for await (const bytes of assetChunks({ session, hash: "", bytes: intent.bytes, mime: intent.mime,
       chunkId: intent.id, chunks: intent.chunks })) digest.update(bytes);
@@ -494,24 +532,29 @@ export async function assetBlob(asset: Asset) {
   return new Blob(parts, { type: asset.mime });
 }
 export async function eraseSession(id: string) {
-  const db = await database(),
-    tx = db.transaction(
-      ["sessions", "assets", "events", "receipts", "journal", "chunks"],
-      "readwrite",
-    );
-  const s = await tx.objectStore("sessions").get(id);
-  if (!s || s.status !== "completed")
-    throw Error("Yalnız bitmiş sessiya silinə bilər.");
+  const db = await database();
+  await changeSession(id, (s) => {
+    if (s.status !== "completed") throw Error("Yalnız bitmiş sessiya silinə bilər.");
+    s.deleteRequested ??= Date.now();
+  });
+  // A million cursor deletions cannot share the normal 20-second transaction
+  // deadline. Persist intent, delete bounded pages, remove metadata last. A
+  // crashed deletion remains visible and can be retried without an orphan DB.
   for (const table of ["assets", "events", "receipts", "journal"] as const) {
-    let cursor = await tx.objectStore(table).index("session").openCursor(id);
-    while (cursor) {
-      const value = cursor.value;
-      const owner = "chunkId" in value ? value.chunkId : table === "journal" ? (value as AssetIntent).id : undefined;
-      if (owner) await tx.objectStore("chunks").delete(IDBKeyRange.bound([owner, 0], [owner, Number.MAX_SAFE_INTEGER]));
-      await cursor.delete();
-      cursor = await cursor.continue();
+    for (;;) {
+      const tx = db.transaction([table, "chunks"], "readwrite");
+      const store = tx.objectStore(table);
+      let cursor = await store.index("session").openCursor(id), count = 0;
+      while (cursor && count++ < 128) {
+        const value = cursor.value;
+        const owner = "chunkId" in value ? value.chunkId : table === "journal" ? (value as AssetIntent).id : undefined;
+        if (owner) await tx.objectStore("chunks").delete(IDBKeyRange.bound([owner, 0], [owner, Number.MAX_SAFE_INTEGER]));
+        await cursor.delete();
+        cursor = await cursor.continue();
+      }
+      await tx.done;
+      if (!cursor) break;
     }
   }
-  await tx.objectStore("sessions").delete(id);
-  await tx.done;
+  await db.delete("sessions", id);
 }
