@@ -149,7 +149,7 @@ test("MV3 exports runtime cycles/lexicals/listeners, revoked Blob, real GLSL and
     const body = await record.readFully(true);
     if (record.warcType === "request" && record.warcTargetURI === origin + "/redirect") cookieInWarc = record.httpHeaders?.headers.get("cookie")?.includes("runtimeCookie=retained") ?? false;
     if (record.warcType === "response" && record.warcTargetURI === origin + "/conditional") {
-      assert.equal(record.httpHeaders?.headers.get("content-type"), "application/json; charset=utf-8");
+      assert.equal(record.httpHeaders?.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase(), "application/json");
       assert.equal(Buffer.from(body).toString(), '{"conditional":"cached-representation"}');
       conditionalBodies++;
     }

@@ -2,6 +2,7 @@ import { ZipWriter } from "@zip.js/zip.js";
 import { createSHA256 } from "hash-wasm";
 import type { Session } from "../core/protocol";
 import { assetChunks, database, recordPage } from "../storage/database";
+import { withSessionLock } from "../storage/session-lock";
 
 export interface VolumeCursor { phase: "records" | "assets" | "journal" | "done"; record: number; asset: string; offset: number; journal: string }
 interface Checkpoint { format: "CATCHER_VOLUMES_V1"; session: string; count: number; assetCount: number; assetBytes: number; ended: number | null;
@@ -34,7 +35,14 @@ function stream(iterator: AsyncGenerator<Uint8Array>): ReadableStream<Uint8Array
   return new ReadableStream({ async pull(c) { try { const next = await iterator.next(); if (next.done) c.close(); else c.enqueue(next.value); } catch (e) { c.error(e); } },
     async cancel() { await iterator.return(undefined); } });
 }
-export async function exportVolumes(s: Session, store: VolumeStore, options: {
+export function exportVolumes(s: Session, store: VolumeStore, options: Parameters<typeof exportVolumesUnlocked>[2] = {}) {
+  return withSessionLock(s.id, "shared", async () => {
+    const current = await (await database()).get("sessions", s.id);
+    if (!current || current.deleteRequested) throw Error("Sessiya silinib və ya silinməsi başlayıb.");
+    return exportVolumesUnlocked(current, store, options);
+  });
+}
+async function exportVolumesUnlocked(s: Session, store: VolumeStore, options: {
   partBytes?: number; signal?: AbortSignal; progress?: (part: number, bytes: number, resumed: boolean) => void;
 } = {}) {
   if (s.status !== "completed" || s.deleteRequested) throw Error("Yalnız bitmiş və silinməyən sessiya ixrac edilə bilər.");

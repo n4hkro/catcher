@@ -303,6 +303,8 @@ export class NetworkCapture {
         }
         if (finalState === "captured" && response.state === "unavailable")
           await this.io.loss("cdp-response-body-unavailable");
+        // A terminal exchange cannot keep waiting after the collector stops.
+        if (response.state === "pending") response = none("unavailable");
         const requestBody = await r.post;
         if (!this.io.allows(r.request.url)) return;
         const url = endpoint(r.request.url);
@@ -587,6 +589,7 @@ export class NetworkCapture {
         r.timestamp + Math.max(0, Date.now() - r.started) / 1000,
         "pending",
         null,
+        "Capture stopped before request completed",
       );
     while (this.tasks.size) await Promise.allSettled([...this.tasks]);
     const missing = this.extra.clear();

@@ -26,6 +26,7 @@ export class DebuggerCapture {
   private frameUrls = new Map<string, string>();
   private frameTargets = new Map<string, string>();
   private frames = new Map<string, BrowserFrame>();
+  private frameRevision = 0;
   private sheets = new Map<
     string,
     { target: string; header: Protocol.CSS.CSSStyleSheetHeader }
@@ -35,7 +36,7 @@ export class DebuggerCapture {
     { target: string; event: Protocol.Debugger.ScriptParsedEvent }
   >();
   private tasks = new Set<Promise<void>>();
-  private jobs: Array<{ code: string; run: () => Promise<void> }> = [];
+  private jobs: Array<{ code: string; run: () => Promise<void>; current: () => boolean }> = [];
   private network: NetworkCapture;
   private resources: BrowserResources;
   private buckets: StorageBuckets;
@@ -139,19 +140,21 @@ export class DebuggerCapture {
       this.drainJobs();
     });
   }
-  private schedule(code: string, run: () => Promise<void>) {
-    if (this.stopping) return;
+  private schedule(code: string, run: () => Promise<void>, current: () => boolean = () => true) {
+    if (this.stopping || !current()) return;
     if (this.jobs.length >= LIMITS.captureTasks * 16) {
-      this.track(this.io.loss("cdp-" + code + "-queue-limit"));
+      if (current()) this.track(this.io.loss("cdp-" + code + "-queue-limit"));
       return;
     }
-    this.jobs.push({ code, run });
+    this.jobs.push({ code, run, current });
     this.drainJobs();
   }
   private drainJobs() {
     while (!this.closed && this.tasks.size < LIMITS.captureTasks && this.jobs.length) {
       const job = this.jobs.shift()!;
-      this.track(captureScheduler.run(this.session.tab, async () => { if (!this.closed) await job.run(); }).catch(async (error) => {
+      if (!job.current()) continue;
+      this.track(captureScheduler.run(this.session.tab, async () => { if (!this.closed && job.current()) await job.run(); }).catch(async (error) => {
+        if (!job.current()) return;
         await this.io.emit({
           kind: "diagnostic",
           code: "cdp-" + job.code + "-unavailable",
@@ -348,21 +351,25 @@ export class DebuggerCapture {
     return { ...frame, securityOrigin: "null" };
   }
   private captureStylesheet(target: string, header: Protocol.CSS.CSSStyleSheetHeader) {
-    const context = [...this.contexts.entries()].find(([key, value]) =>
-      key.startsWith(target + "\0") && value.frame === header.frameId && value.default && !value.internal)?.[1];
+    const contextEntry = [...this.contexts.entries()].find(([key, value]) =>
+      key.startsWith(target + "\0") && value.frame === header.frameId && value.default && !value.internal);
+    const context = contextEntry?.[1];
     if (!context || !this.io.allows(context.url)) return;
     const url = header.sourceURL || this.frameUrls.get(header.frameId) || context.url;
     if (!this.io.allows(url)) return;
+    const current = () => this.attached && this.contexts.get(contextEntry![0]) === context &&
+      this.sheets.get(target + "\0" + header.styleSheetId)?.header === header && this.io.allows(context.url);
     this.schedule("stylesheet", async () => {
+      if (!current()) return;
       if (!this.io.allows(context.url)) return;
       const { text } = await this.send<Protocol.CSS.GetStyleSheetTextResponse>(
         "CSS.getStyleSheetText", { styleSheetId: header.styleSheetId }, target,
       );
-      if (!this.io.allows(context.url)) return;
+      if (!current()) return;
       await this.save(url, "text/css", new TextEncoder().encode(text), "stylesheet",
         header.styleSheetId, header.isConstructed ? "Constructed stylesheet" : "CSSOM stylesheet");
-      if (header.sourceMapURL) this.schedule("source-map", () => this.sourceMaps.capture(header.sourceMapURL!, url));
-    });
+      if (header.sourceMapURL && current()) this.schedule("source-map", () => this.sourceMaps.capture(header.sourceMapURL!, url), current);
+    }, current);
   }
   private captureScript(target: string, event: Protocol.Debugger.ScriptParsedEvent) {
     const context = this.contexts.get(target + "\0" + event.executionContextId);
@@ -371,8 +378,10 @@ export class DebuggerCapture {
       ? context?.url || this.frameUrls.get(context?.frame ?? "") || this.targets.get(target)?.url || ""
       : event.url;
     if (!this.io.allows(url)) return;
+    const current = () => this.attached && this.contexts.get(target + "\0" + event.executionContextId) === context &&
+      this.targets.has(target) && this.io.allows(context.url);
     this.schedule("script", async () => {
-      if (!this.io.allows(context.url)) return;
+      if (!current()) return;
       const { scriptSource, bytecode } = await this.send<Protocol.Debugger.GetScriptSourceResponse>(
         "Debugger.getScriptSource", { scriptId: event.scriptId }, target,
       );
@@ -384,13 +393,13 @@ export class DebuggerCapture {
         : new TextEncoder().encode(scriptSource);
       if (!bytes || (wasm && !bytecode))
         throw Error("Script source unavailable or exceeds asset budget: " + event.scriptId);
-      if (!this.io.allows(context.url)) return;
+      if (!current()) return;
       await this.save(url, wasm ? "application/wasm" : "application/javascript", bytes,
         "script", event.scriptId, JSON.stringify({
           inline: !event.url, originalURL: event.url, sourceMapURL: event.sourceMapURL ?? "",
         }));
-      if (event.sourceMapURL) this.schedule("source-map", () => this.sourceMaps.capture(event.sourceMapURL!, url));
-    });
+      if (event.sourceMapURL && current()) this.schedule("source-map", () => this.sourceMaps.capture(event.sourceMapURL!, url), current);
+    }, current);
   }
   private frameDiagnostic(code: string, frame: BrowserFrame, target: string, detail: string) {
     return this.io.emit({
@@ -480,6 +489,7 @@ export class DebuggerCapture {
       return;
     }
     if (method === "Target.detachedFromTarget") {
+      this.frameRevision++;
       const id = (raw as Protocol.Target.DetachedFromTargetEvent).sessionId;
       this.network.detach(id);
       this.track(this.buckets.detach(id));
@@ -499,12 +509,14 @@ export class DebuggerCapture {
     if (!this.targets.get(target)?.initialized) return;
     this.network.handle(method, raw, target);
     if (method === "Page.frameDetached") {
+      this.frameRevision++;
       const id = (raw as Protocol.Page.FrameDetachedEvent).frameId;
       this.frameUrls.delete(id);
       this.frameTargets.delete(id);
       this.frames.delete(id);
     }
     if (method === "Page.frameNavigated") {
+      this.frameRevision++;
       const frame = (raw as Protocol.Page.FrameNavigatedEvent).frame;
       this.rememberFrame(frame, target);
       // Stylesheet IDs are renderer-specific and become invalid after document navigation.
@@ -518,7 +530,7 @@ export class DebuggerCapture {
       this.contexts.set(target + "\0" + c.id, {
         url: c.origin,
         frame: aux?.frameId ?? "",
-        internal: c.name === "catcher-storage",
+        internal: c.name === "catcher-storage" || c.name === "catcher-origin-proof",
         default: aux?.isDefault ?? workerTarget(this.targets.get(target)?.type ?? "page"),
       });
       if (aux?.isDefault && this.io.allows(c.origin) && !workerTarget(this.targets.get(target)!.type))
@@ -628,10 +640,11 @@ export class DebuggerCapture {
     if (this.snapshotTask) await this.snapshotTask;
     await this.snapshot();
   }
-  private async attempt(code: string, action: () => Promise<void>) {
+  private async attempt(code: string, action: () => Promise<void>, current: () => boolean = () => true) {
     try {
       await action();
     } catch (error) {
+      if (!current()) return;
       await this.io.emit({
         kind: "diagnostic",
         code,
@@ -645,11 +658,14 @@ export class DebuggerCapture {
     if (!this.attached) return;
     for (const [target, entry] of this.targets) {
       if (!entry.initialized || workerTarget(entry.type)) continue;
+      const revision = this.frameRevision;
+      const snapshotCurrent = () => this.attached && this.frameRevision === revision;
       let pageUrl: string | null = null;
       const snapshotFrames = new Map<string, BrowserFrame>();
       const excludedFrames = new Map<string, { frame: BrowserFrame; target: string }>();
       const rememberTree = async (tree: Protocol.Page.FrameTree, owner: string) => {
         const frame = await this.proveLocalFrame(tree.frame, owner).catch(() => ({ ...tree.frame, securityOrigin: "null" }));
+        if (this.frameRevision !== revision || !this.attached) return;
         this.rememberFrame(frame, owner);
         snapshotFrames.set(frame.id, frame);
         if (!frameAccessUrl(frame, (url) => this.io.allows(url)))
@@ -664,8 +680,18 @@ export class DebuggerCapture {
         );
         entry.url = result.frameTree.frame.url;
         await rememberTree(result.frameTree, target);
-        pageUrl = frameAccessUrl(snapshotFrames.get(result.frameTree.frame.id)!, (url) => this.io.allows(url));
-      });
+        if (this.frameRevision !== revision || !this.attached) {
+          await this.io.emit({ kind: "diagnostic", code: "snapshot-document-changed", count: 1, outcome: "partial",
+            detail: "Frame tree changed while its origins were being verified; stale frames were discarded." });
+          return;
+        }
+        // Navigation can replace a renderer without an individual detach for every old frame.
+        for (const [id, owner] of this.frameTargets) if (owner === target && !snapshotFrames.has(id)) {
+          this.frameTargets.delete(id); this.frameUrls.delete(id); this.frames.delete(id);
+        }
+        const root = snapshotFrames.get(result.frameTree.frame.id);
+        pageUrl = root ? frameAccessUrl(root, (url) => this.io.allows(url)) : null;
+      }, snapshotCurrent);
       if (!pageUrl) continue;
       if (!target) {
         // Page.getFrameTree omits out-of-process frames. MHTML includes them,
@@ -761,7 +787,7 @@ export class DebuggerCapture {
           "dom",
           "DOM, text, shadow trees, layout and computed styles",
         );
-      });
+      }, snapshotCurrent);
       await this.attempt("renderer-resource-tree-unavailable", () => this.resources.renderer(target));
     }
     // Limit concurrency so large styles/source bundles cannot flood the worker.
@@ -771,9 +797,10 @@ export class DebuggerCapture {
       const url = frame && frameAccessUrl(frame, (raw) => this.io.allows(raw));
       if (!frame || !url) continue;
       const target = this.frameTargets.get(frameId) ?? "";
-      const stillCurrent = () => this.frames.get(frameId) === frame && !!frameAccessUrl(frame, (raw) => this.io.allows(raw)) && !this.closed;
+      const stillCurrent = () => this.attached && this.frames.get(frameId) === frame && !!frameAccessUrl(frame, (raw) => this.io.allows(raw)) && !this.closed;
       jobs.push(() =>
         this.attempt("cdp-accessibility-unavailable", async () => {
+          if (!stillCurrent()) return;
           const tree =
             await this.send<Protocol.Accessibility.GetFullAXTreeResponse>(
               "Accessibility.getFullAXTree",
@@ -787,10 +814,11 @@ export class DebuggerCapture {
             "accessibility",
             "Browser accessibility tree",
           );
-        }),
+        }, stillCurrent),
       );
       jobs.push(() =>
         this.attempt("cdp-storage-unavailable", async () => {
+          if (!stillCurrent()) return;
           const world =
             await this.send<Protocol.Page.CreateIsolatedWorldResponse>(
               "Page.createIsolatedWorld",
@@ -801,6 +829,7 @@ export class DebuggerCapture {
               },
               target,
             );
+          if (!stillCurrent()) return;
           const defaultContext = [...this.contexts.entries()].find(([key, c]) =>
             key.startsWith(target + "\0") && c.frame === frameId && c.default && this.io.allows(c.url));
           if (defaultContext) {
@@ -822,6 +851,7 @@ export class DebuggerCapture {
           await this.attempt("cdp-generated-unavailable", () =>
             this.frameArtifacts.generated(world.executionContextId, target, { frame, url, current: stillCurrent }));
           await this.attempt("storage-buckets-unavailable", () => this.buckets.snapshot(frameId, url, target, stillCurrent));
+          if (!stillCurrent()) return;
           const response = await this.send<Protocol.Runtime.EvaluateResponse>(
             "Runtime.evaluate",
             {
@@ -853,7 +883,7 @@ export class DebuggerCapture {
             "storage",
             "Web storage values, IndexedDB schemas and records",
           );
-        }),
+        }, stillCurrent),
       );
     }
     for (const [key, context] of this.contexts) {

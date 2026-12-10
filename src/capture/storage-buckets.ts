@@ -22,6 +22,7 @@ export class StorageBuckets {
     const info = (raw as Protocol.Storage.StorageBucketCreatedOrUpdatedEvent).bucketInfo;
     const value = this.tracking.get(this.key(target, info.bucket.storageKey));
     if (!value || !value.current() || !this.io.allows(value.url) || value.buckets.size >= 128 && !value.buckets.has(info.id)) return;
+    if (JSON.stringify(value.buckets.get(info.id)) === JSON.stringify(info)) return;
     value.buckets.set(info.id, info);
     await this.save(value, [info], "created-or-updated");
     if (info.bucket.name !== undefined && value.current() && this.io.allows(value.url))
@@ -42,18 +43,21 @@ export class StorageBuckets {
     if (started) return started;
     const operation = this.start(frame, url, target, current);
     this.starts.set(target + "\0" + frame, operation);
-    try { await operation; } catch (error) { this.starts.delete(target + "\0" + frame); throw error; }
+    try { await operation; } finally { this.starts.delete(target + "\0" + frame); }
   }
   private async start(frame: string, url: string, target: string, current: () => boolean) {
     const { storageKey } = await this.io.send<Protocol.Storage.GetStorageKeyForFrameResponse>(
       "Storage.getStorageKeyForFrame", { frameId: frame }, target);
+    if (!current() || !this.io.allows(url)) return;
     const key = this.key(target, storageKey);
-    const value: Tracking = { frame, url, target, storageKey, current, buckets: this.tracking.get(key)?.buckets ?? new Map() };
+    const previous = this.tracking.get(key);
+    const value: Tracking = { frame, url, target, storageKey, current, buckets: previous?.buckets ?? new Map() };
     this.tracking.set(key, value);
+    if (previous) return; // Refresh document ownership without retriggering all bucket events.
     await this.io.send("Storage.setStorageBucketTracking", { storageKey, enable: true }, target);
     // Wait for queued storage events on this flattened CDP session before
     // reporting that only future changes (not an inventory) are observable.
-    await this.io.send("Runtime.evaluate", { expression: "0", returnByValue: true }, target);
+    await this.io.send("Runtime.evaluate", { expression: "0\n//# sourceURL=catcher://storage-buckets", returnByValue: true }, target);
     if (current() && this.io.allows(url)) await this.save(value, [], "tracking-started");
   }
   async stop() {

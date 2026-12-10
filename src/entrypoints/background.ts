@@ -21,7 +21,6 @@ import { policyStopReason } from "../core/capture-policy";
 import {
   active,
   changeSession,
-  eraseSession,
   finishSession,
   loss,
   saveAsset,
@@ -32,6 +31,7 @@ import {
   recoverWrites,
   noteStorageFailure,
 } from "../storage/database";
+import { beginDeletion, deletionAlarm, resumeDeletions } from "../storage/deletion";
 
 const scriptId = "inventory-capture-v2";
 const captures = new Map<number, DebuggerCapture>();
@@ -531,6 +531,10 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
         ? s.id
         : null;
     }
+    if (msg.type === "delete") {
+      await beginDeletion(msg.session);
+      return;
+    }
     if (msg.type === "asset" || msg.type === "asset-loss") {
       const s = await active();
       if (
@@ -588,10 +592,6 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
         }
         return (await active()) ?? s;
       }
-      if (msg.type === "delete") {
-        await eraseSession(msg.session);
-        return;
-      }
       const s = msg.type === "stop" && liveSession ? liveSession : await active();
       if (!s || msg.session !== s.id) throw Error("Aktiv sessiya tapılmadı.");
       if (msg.type === "stop") return end(s);
@@ -647,7 +647,9 @@ async function handle(raw: unknown, sender: chrome.runtime.MessageSender) {
 export default defineBackground(() => {
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === policyAlarm) void checkPolicy().catch(noteStorageFailure);
+    if (alarm.name === deletionAlarm) return resumeDeletions().catch(console.error);
   });
+  void resumeDeletions().catch(console.error);
   // MV3 listeners must be installed synchronously to wake the worker. These
   // callbacks only restore an active session's narrowly filtered listeners.
   const wake = () => {

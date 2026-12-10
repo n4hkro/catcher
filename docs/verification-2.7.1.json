@@ -1,0 +1,42 @@
+{
+  "version": "2.7.1",
+  "verifiedAt": "2026-12-10T18:38:36Z",
+  "scope": "Deep audit of the supplied 2.7.0 session export and fixes for durable session deletion, capture lifecycle, record completeness, export coordination and diagnostics.",
+  "environment": {
+    "os": "Windows",
+    "node": "26.13.1",
+    "npm": "11.20.0",
+    "bundledChromium": "159.0.8154.6"
+  },
+  "checks": {
+    "lint": "passed: npm run lint",
+    "typecheck": "passed: npm run typecheck",
+    "unitTests": "passed: 93/93",
+    "browserTests": "passed: 12/12 on bundled Chromium 159.0.8154.6",
+    "deletionRestartRegression": "passed: 6,001 records and 300 binary chunks; popup and worker closed; deletion resumed and removed only the selected session",
+    "securityAudit": "passed: npm audit --audit-level=high, zero vulnerabilities",
+    "productionBuild": "passed: npm run build",
+    "zipBuild": "passed: npm run zip",
+    "zipCrcAndManifest": "passed",
+    "zipMatchesBuiltFiles": "passed",
+    "packageAndLockVersionsMatch": "passed",
+    "noPermanentHostPermissionsOrContentScripts": "passed",
+    "releaseSourceFingerprintSha256": "caeb8342444a1049b5c1c4123a74270888da0e08c33d79a3964b30c9f2dc3d90",
+    "releaseSourceFingerprintScope": "Sorted POSIX paths to raw-file SHA-256, hashed as compact JSON; src, cli, public, scripts, tests, .github and package/lock/TypeScript/WXT/Oxlint config files; excludes reports, __pycache__, .pyc and generated build/test artifacts."
+  },
+  "limitations": [
+    "Physical disk-full, power-loss, extended stress and long-duration soak runs were not performed for 2.7.1.",
+    "The supplied historical session is structurally intact but contains explicitly unavailable, failed, partial and interrupted captures; bytes never saved in that session cannot be reconstructed from its ZIP.",
+    "The release fixes improve future capture diagnostics and deletion recovery; browser quotas, inaccessible resources, closed documents and capture budgets can still limit what a new session records."
+  ],
+  "evidence": {
+    "archiveAudit": "docs/AUDIT-2.7.1.md",
+    "deletionRegression": "tests/browser/deletion.test.ts"
+  },
+  "extension": {
+    "file": "dist/catcher-2.7.1-chrome.zip",
+    "bytes": 208083,
+    "files": 17,
+    "sha256": "c3fff7bbf2664ca0c7ce10906a3942c2c103411d64d376a3be6253ca7f246ead"
+  }
+}

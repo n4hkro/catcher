@@ -8,6 +8,7 @@ import { artifactIndex, coverage, streamHistory } from "./report";
 import { archiveReadme, siteManifest, sitePath } from "./site";
 import { representationExtension } from "../core/urls";
 import { originalSources } from "./sources";
+import { withSessionLock } from "../storage/session-lock";
 
 async function* inventory(s: Session) {
   yield '{"format":' +
@@ -34,6 +35,17 @@ export function jsonStream(s: Session) {
   return textStream(inventory(s));
 }
 export async function exportTo(
+  s: Session, kind: "json" | "zip", sink: WritableStream<Uint8Array>, options: Parameters<typeof exportUnlocked>[3] = {},
+) {
+  try {
+    return await withSessionLock(s.id, "shared", async () => {
+      const current = await (await database()).get("sessions", s.id);
+      if (!current) throw Error("Sessiya artıq silinib.");
+      return exportUnlocked(current, kind, sink, options);
+    });
+  } catch (error) { await sink.abort(error).catch(() => {}); throw error; }
+}
+async function exportUnlocked(
   s: Session,
   kind: "json" | "zip",
   sink: WritableStream<Uint8Array>,

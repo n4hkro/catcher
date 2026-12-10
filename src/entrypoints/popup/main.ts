@@ -116,7 +116,7 @@ function renderCapture() {
   const tabSignature = JSON.stringify([coverage?.status, tabs]);
   if ($("tab-list").dataset.signature !== tabSignature) {
     $("tab-list").dataset.signature = tabSignature;
-    const labels = { starting: "Qoşulur", waiting: "Sayt açılması gözlənilir", capturing: coverage?.status === "completed" ? "Saxlanıb" : "İzlənir", unavailable: "Əlçatmaz", closed: "Bağlanıb · qeydlər saxlanıb" };
+    const labels = { starting: "Qoşulur", waiting: "Sayt açılması gözlənilir", capturing: coverage?.status === "completed" ? "Saxlanıb" : "İzlənir", completed: "Saxlanıb", unavailable: "Əlçatmaz", closed: "Bağlanıb · qeydlər saxlanıb" };
     $("tab-list").replaceChildren(...tabs.map((t) => {
       const item = document.createElement("li");
       item.dataset.state = t.status;
@@ -145,12 +145,12 @@ function renderSessions() {
   if (!state.sessions.some((s) => s.id === selectedSession))
     selectedSession = state.active?.id ?? state.sessions[0]?.id ?? "";
   // Replacing options on each live counter update closes an open native select.
-  const signature = JSON.stringify(state.sessions.map((s) => [s.id, s.status]));
+  const signature = JSON.stringify(state.sessions.map((s) => [s.id, s.status, !!s.deleteRequested]));
   if (signature !== optionSignature) {
     optionSignature = signature;
     select.replaceChildren(...(state.sessions.length ? state.sessions.map((s) => new Option(
       (s.scope === "all-tabs" ? "Bütün tablar" : siteName(s.origin)) + " · " + sessionTime(s.created) +
-      (s.status !== "completed" ? " · " + statuses[s.status] : ""), s.id,
+      (s.deleteRequested ? " · Silinir" : s.status !== "completed" ? " · " + statuses[s.status] : ""), s.id,
     )) : [new Option("Saxlanmış sessiya yoxdur", "")]));
   }
   select.value = selectedSession;
@@ -167,8 +167,13 @@ function renderSessions() {
   $("byte-count").textContent = bytes(s?.assetBytes ?? 0);
   for (const id of ["json", "zip", "delete"])
     button(id).disabled = !ready || !fresh || Boolean(busy) || s?.status !== "completed" || (id !== "delete" && !!s?.deleteRequested);
-  button("delete").textContent = s?.deleteRequested ? "Silinməni tamamla" : "Sil";
-  if (s?.deleteRequested) $("stats").textContent = "Silinmə yarımçıqdır; davam etdirə bilərsiniz.";
+  button("delete").textContent = s?.deleteRequested ? s.deletion?.error ? "Silinməni davam et" : "Silinir…" : "Sil";
+  if (s?.deleteRequested) {
+    button("delete").disabled = Boolean(!s.deletion?.error || !ready || !fresh || busy);
+    $("stats").textContent = s.deletion?.error
+      ? "Silinmə dayandı: " + s.deletion.error + ". Yenidən davam etdirə bilərsiniz."
+      : `Silinir: ${number.format(s.deletion?.records ?? 0)} qeyd · ${number.format(s.deletion?.files ?? 0)} fayl. Paneli bağlaya bilərsiniz.`;
+  }
   $("export-hint").hidden = !s || s.status === "completed";
   const losses = Object.entries(s?.losses ?? {}).filter(([, count]) => count > 0);
   const diagnostics = JSON.stringify([s?.id, losses]);
@@ -306,8 +311,10 @@ click("stop", async () => {
 });
 click("delete", async () => {
   const s = current();
-  if (s && confirm("Bu sessiya və saxlanmış faylları silinsin?"))
+  if (s && (s.deleteRequested || confirm("Bu sessiya və əlavədə saxlanmış faylları silinsin? Yüklədiyiniz ZIP/JSON faylları kompüterdə qalacaq."))) {
     await command({ type: "delete", session: s.id });
+    message("Silinmə başladıldı. Paneli bağlasanız da davam edəcək.");
+  }
 });
 for (const kind of ["json", "zip"] as const) click(kind, async () => {
   const s = current();

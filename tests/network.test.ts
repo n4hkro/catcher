@@ -215,7 +215,7 @@ test("named SSE and both WebSocket directions persist before an unfinished strea
   assert.deepEqual([...f.files.get(binary.body!)!], [0, 255]);
   assert(
     f.events.some(
-      (e) => e.kind === "http" && e.responseBodyState === "pending",
+      (e) => e.kind === "http" && e.responseBodyState === "unavailable",
     ),
   );
   assert(f.losses.includes("cdp-request-unfinished"));

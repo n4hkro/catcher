@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
 export const FORMAT = "CATCHER" as const;
-export const VERSION = "2.7.0" as const;
+export const VERSION = "2.7.1" as const;
 export const STORAGE_VERSION = 2;
 export const EXPORT_VERSION = 2;
 export const LIMITS = {
@@ -353,7 +353,7 @@ export interface Session {
     window?: number;
     opened: number;
     closed?: number;
-    status: "starting" | "waiting" | "capturing" | "unavailable" | "closed";
+    status: "starting" | "waiting" | "capturing" | "unavailable" | "closed" | "completed";
     error?: string;
   }>;
   origin: string;
@@ -370,6 +370,7 @@ export interface Session {
   policy?: CapturePolicy;
   stopReason?: "duration" | "content-budget";
   deleteRequested?: number;
+  deletion?: { phase: "events" | "receipts" | "assets" | "journal"; records: number; files: number; error?: string };
   losses: Record<string, number>;
   diagnostics?: Record<string, number>;
 }

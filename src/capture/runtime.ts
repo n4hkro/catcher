@@ -26,8 +26,8 @@ export function metrics(emit: Sink) {
   };
 }
 export async function browserState(emit: Sink) {
-  function failure(code: string) {
-    emit({ kind: "diagnostic", code, count: 1 });
+  function failure(code: string, error?: unknown) {
+    emit({ kind: "diagnostic", code, count: 1, ...(error ? { detail: String(error).slice(0, 360) } : {}) });
   }
   try {
     for (const store of ["localStorage", "sessionStorage"] as const) {
@@ -93,8 +93,8 @@ export async function browserState(emit: Sink) {
               state: sw.active?.state ?? null,
             },
           });
-      } catch {
-        failure("worker-metadata-unavailable");
+      } catch (error) {
+        failure("worker-metadata-unavailable", error);
       }
     })(),
   ]);

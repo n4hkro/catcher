@@ -19,19 +19,26 @@ export async function holdTemporary(name: string): Promise<() => Promise<void>> 
 export async function cleanTemporaryExports() {
   if (!navigator.locks || !indexedDB.databases) throw Error("Brauzer müvəqqəti ixracın təhlükəsiz təmizlənməsini dəstəkləmir.");
   let removed = 0, busy = 0;
+  const errors: string[] = [];
   const clean = async (name: string, remove: () => Promise<unknown>) => {
     if (!ownedName.test(name)) return;
     await navigator.locks.request(name, { ifAvailable: true }, async (lock) => {
       if (!lock) { busy++; return; }
       await remove(); removed++;
-    });
+    }).catch((error) => { errors.push(name + ": " + String(error)); });
   };
   for (const db of await indexedDB.databases()) if (db.name?.startsWith(prefix + "index-"))
-    await clean(db.name, () => deleteDB(db.name!));
-  const root = await navigator.storage.getDirectory();
-  for await (const [name, handle] of (root as FileSystemDirectoryHandle & {
-    entries(): AsyncIterableIterator<[string, FileSystemHandle]>;
-  }).entries()) if (handle.kind === "file" && name.startsWith(prefix + "file-"))
-    await clean(name, () => root.removeEntry(name));
-  return { removed, busy };
+    await clean(db.name, () => new Promise<void>((resolve, reject) => {
+      void deleteDB(db.name!, { blocked() { reject(Error("Müvəqqəti bazanı istifadə edən səhifə açıqdır.")); } }).then(resolve, reject);
+    }));
+  try {
+    const root = await navigator.storage.getDirectory();
+    // Snapshot names first; deleting entries while iterating can skip files.
+    const files: string[] = [];
+    for await (const [name, handle] of (root as FileSystemDirectoryHandle & {
+      entries(): AsyncIterableIterator<[string, FileSystemHandle]>;
+    }).entries()) if (handle.kind === "file" && ownedName.test(name)) files.push(name);
+    for (const name of files) await clean(name, () => root.removeEntry(name));
+  } catch (error) { errors.push(String(error)); }
+  return { removed, busy, errors };
 }

@@ -37,10 +37,12 @@ export class ResponseStreams {
     buffer.ready = this.io.send<{ bufferedData: string }>(
       "Network.streamResourceContent", { requestId }, target,
     ).then(async (result) => {
+      if (buffer.released) return;
       if (typeof result.bufferedData !== "string") throw Error("Streaming unsupported");
       buffer.enabled = true;
       if (this.io.openBody && observation) {
         buffer.writer = await this.io.openBody(observation.url, observation.mime, observation.id);
+        if (buffer.released) { await buffer.writer?.finish(false); return; }
         if (buffer.writer) {
           const pending = buffer.chunks;
           bufferedBytes -= buffer.bytes;
@@ -55,7 +57,9 @@ export class ResponseStreams {
     }).catch((error) => {
       // Completed responses still use getResponseBody on older browsers.
       buffer.enabled = false;
-      void this.io.emit({ kind: "diagnostic", code: "cdp-stream-capability-unavailable", outcome: "not-supported", count: 1,
+      const unsupported = /wasn't found|was not found|not supported|Unknown method|Method not found|Streaming unsupported/i.test(String(error));
+      void this.io.emit({ kind: "diagnostic", code: unsupported ? "cdp-stream-capability-unavailable" : "cdp-stream-start-unavailable",
+        outcome: unsupported ? "not-supported" : "info", count: 1,
         detail: String(error).slice(0, 360) }).catch(() => {});
     });
     return buffer;

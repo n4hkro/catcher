@@ -5,12 +5,20 @@ const get = <T extends HTMLElement>(id: string) => document.getElementById(id) a
 const select = get<HTMLSelectElement>("session"), status = get("status"), container = get("records");
 let after = -1, lastStart = -1, sessions: Session[] = [];
 let search: AbortController | undefined;
+async function storageUsage() {
+  const estimate = await navigator.storage.estimate();
+  get("storage").textContent = `Extension yaddaşı (təxmini): ${((estimate.usage ?? 0) / 1048576).toFixed(1)} MiB. Disk boşluğu bu göstəricidən müəyyən edilmir.`;
+}
 async function load(reset = false) {
   search?.abort();
   const controller = new AbortController(); search = controller;
   if (reset) after = -1;
   const id = select.value;
-  if (!id) return;
+  if (!id) {
+    container.replaceChildren(); get("metrics").textContent = "";
+    status.textContent = "Saxlanmış sessiya yoxdur.";
+    await storageUsage(); return;
+  }
   const buttons = [...document.querySelectorAll("button")]; buttons.forEach((b) => { b.disabled = true; });
   get<HTMLButtonElement>("cancel").disabled = false;
   try {
@@ -41,23 +49,28 @@ async function load(reset = false) {
     status.textContent = `${scanned} qeyd yoxlanıldı · ${shown} göstərilir. ${rows.length ? "Son baxılan qeyd: " + after : "Uyğun qeyd yoxdur."}`;
     const s = sessions.find((s) => s.id === id);
     get("metrics").textContent = s ? `${s.count.toLocaleString()} qeyd · ${s.assetCount.toLocaleString()} fayl · ${(s.assetBytes / 1048576).toFixed(1)} MiB · ${s.status === "completed" ? "Sessiya bitib; əhatə diagnostic qeydlərindədir" : "Toplama davam edir"}` : "";
-    const estimate = await navigator.storage.estimate();
-    get("storage").textContent = `Extension yaddaşı (təxmini): ${((estimate.usage ?? 0) / 1048576).toFixed(1)} MiB. Disk boşluğu bu göstəricidən müəyyən edilmir.`;
+    await storageUsage();
   } finally { if (search === controller) { buttons.forEach((b) => { b.disabled = false; }); get<HTMLButtonElement>("cancel").disabled = true; } }
 }
 async function refresh() {
   const selected = select.value;
   const state = await command<{ sessions: Session[] }>({ type: "state", includeObservedOrigins: false }); sessions = state.sessions;
-  select.replaceChildren(...sessions.map((s) => new Option(new Date(s.created).toLocaleString("az-AZ") + " · " + s.origin, s.id)));
+  select.replaceChildren(...sessions.map((s) => new Option(new Date(s.created).toLocaleString("az-AZ") + " · " +
+    (s.deleteRequested ? "Silinir · " : "") + s.origin, s.id)));
   if (sessions.some((s) => s.id === selected)) select.value = selected;
-  after = lastStart; await load();
+  after = select.value === selected ? lastStart : -1; await load();
 }
 function run(work: () => Promise<void>) { void work().catch((error) => { status.textContent = String(error); }); }
 get("first").onclick = () => run(() => load(true)); get("next").onclick = () => run(() => load());
-get("refresh").onclick = () => run(refresh); select.onchange = () => run(() => load(true));
+get("refresh").onclick = () => run(refresh); select.onchange = () => { lastStart = -1; run(() => load(true)); };
 get("cleanup").onclick = () => run(async () => {
-  const result = await cleanTemporaryExports();
-  status.textContent = `${result.removed} müvəqqəti ixrac silindi; ${result.busy} açıq ixrac saxlanıldı.`;
+  const button = get<HTMLButtonElement>("cleanup"); button.disabled = true;
+  try {
+    const result = await cleanTemporaryExports();
+    status.textContent = `${result.removed} müvəqqəti ixrac silindi; ${result.busy} açıq ixrac saxlanıldı.` +
+      (result.errors.length ? " Təmizlənmə tamamlanmadı: " + result.errors.join("; ") : "");
+    await storageUsage();
+  } finally { button.disabled = false; }
 });
 get("cancel").onclick = () => { search?.abort(); status.textContent = "Axtarış dayandırıldı; Növbəti düyməsi ilə davam edin."; };
 for (const id of ["query", "tab"]) get<HTMLInputElement>(id).onchange = () => run(() => load(true));

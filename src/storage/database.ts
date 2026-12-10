@@ -13,6 +13,7 @@ import {
 } from "../core/protocol";
 import { endpoint } from "../core/urls";
 import { captureAllows, captureIncludesTab } from "../core/capture-scope";
+import { withSessionLock } from "./session-lock";
 
 interface InventoryDB extends DBSchema {
   config: { key: string; value: string };
@@ -189,6 +190,7 @@ export async function finishSession(id: string) {
   if (s.status !== "completed") {
     s.status = "completed";
     s.ended = Date.now();
+    for (const tab of s.tabs ?? []) if (["starting", "waiting", "capturing"].includes(tab.status)) tab.status = "completed";
     await ss.put(s);
   }
   if ((await cfg.get("active")) === id) await cfg.delete("active");
@@ -531,30 +533,72 @@ export async function assetBlob(asset: Asset) {
   for await (const chunk of assetChunks(asset)) parts.push(chunk);
   return new Blob(parts, { type: asset.mime });
 }
-export async function eraseSession(id: string) {
-  const db = await database();
-  await changeSession(id, (s) => {
+export async function requestSessionDeletion(id: string) {
+  return withSessionLock(id, "exclusive", async () => {
+    const db = await database(), tx = db.transaction("sessions", "readwrite");
+    const s = await tx.store.get(id);
+    if (!s) { await tx.done; return; } // Retrying an acknowledged deletion is harmless.
     if (s.status !== "completed") throw Error("Yalnız bitmiş sessiya silinə bilər.");
     s.deleteRequested ??= Date.now();
+    s.deletion ??= { phase: "events", records: 0, files: 0 };
+    delete s.deletion.error;
+    await tx.store.put(s); await tx.done;
   });
-  // A million cursor deletions cannot share the normal 20-second transaction
-  // deadline. Persist intent, delete bounded pages, remove metadata last. A
-  // crashed deletion remains visible and can be retried without an orphan DB.
-  for (const table of ["assets", "events", "receipts", "journal"] as const) {
-    for (;;) {
-      const tx = db.transaction([table, "chunks"], "readwrite");
-      const store = tx.objectStore(table);
-      let cursor = await store.index("session").openCursor(id), count = 0;
-      while (cursor && count++ < 128) {
-        const value = cursor.value;
-        const owner = "chunkId" in value ? value.chunkId : table === "journal" ? (value as AssetIntent).id : undefined;
-        if (owner) await tx.objectStore("chunks").delete(IDBKeyRange.bound([owner, 0], [owner, Number.MAX_SAFE_INTEGER]));
-        await cursor.delete();
-        cursor = await cursor.continue();
+}
+
+/** One bounded atomic page. Progress and removals commit together, including chunks. */
+export async function deleteSessionPage(id: string): Promise<boolean> {
+  return withSessionLock(id, "exclusive", () => deleteSessionPageUnlocked(id));
+}
+
+async function deleteSessionPageUnlocked(id: string): Promise<boolean> {
+  const db = await database();
+  const tx = db.transaction(["sessions", "config", "events", "receipts", "assets", "journal", "chunks"], "readwrite");
+  const ss = tx.objectStore("sessions"), s = await ss.get(id);
+  if (!s) { await tx.done; return true; }
+  if (!s.deleteRequested || s.status !== "completed") throw Error("Sessiyanın silinməsi təsdiqlənməyib.");
+  const progress = s.deletion ??= { phase: "events", records: 0, files: 0 };
+  const table = progress.phase;
+  let empty = false;
+  if (table === "events" || table === "receipts") {
+    const store = tx.objectStore(table);
+    // Keys only: large DOM rows must not be cloned merely to delete them.
+    const keys = await store.index("session").getAllKeys(id, 512);
+    for (const key of keys) await store.delete(key);
+    if (table === "events") progress.records += keys.length;
+    empty = keys.length < 512;
+  } else {
+    const store = tx.objectStore(table), chunks = tx.objectStore("chunks");
+    let cursor = await store.index("session").openCursor(id), budget = 128;
+    while (cursor && budget > 0) {
+      const value = cursor.value;
+      const owner = "chunkId" in value ? value.chunkId : table === "journal" ? (value as AssetIntent).id : undefined;
+      if (owner) {
+        const keys = await chunks.getAllKeys(IDBKeyRange.bound([owner, 0], [owner, Number.MAX_SAFE_INTEGER]), budget);
+        for (const key of keys) await chunks.delete(key);
+        budget -= keys.length;
+        // Keep the owner until its last chunk is gone, even after a worker crash.
+        if (!budget) break;
       }
-      await tx.done;
-      if (!cursor) break;
+      await cursor.delete(); budget--;
+      if (table === "assets") progress.files++;
+      cursor = await cursor.continue();
     }
+    empty = !cursor;
   }
-  await db.delete("sessions", id);
+  if (empty) {
+    if (table === "journal") {
+      await ss.delete(id);
+      if (await tx.objectStore("config").get("active") === id) await tx.objectStore("config").delete("active");
+      await tx.done; return true;
+    }
+    progress.phase = table === "events" ? "receipts" : table === "receipts" ? "assets" : "journal";
+  }
+  await ss.put(s); await tx.done;
+  return false;
+}
+
+export async function eraseSession(id: string) {
+  await requestSessionDeletion(id);
+  while (!await deleteSessionPage(id)) { /* bounded, restartable pages */ }
 }

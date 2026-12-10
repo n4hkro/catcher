@@ -24,35 +24,46 @@ export default defineContentScript({
       sequence = 0,
       lost = 0,
       pending: Sample[] = [],
-      task: Promise<void> | undefined;
+      task: Promise<void> | undefined,
+      retryTimer: ReturnType<typeof setTimeout> | undefined;
     const producer = identifier();
     function flush(): Promise<void> {
       if (task) return task;
+      clearTimeout(retryTimer); retryTimer = undefined;
+      const batchSession = session;
       task = (async () => {
-        while (pending.length) {
+        while (pending.length && session === batchSession) {
           const items = pending.splice(0, LIMITS.batch),
-            seq = sequence++;
+            seq = sequence;
           let saved = false;
           for (let retry = 0; retry < 3 && !saved; retry++)
             try {
               const r: Reply = await chrome.runtime.sendMessage({
                 type: "batch",
-                session,
+                session: batchSession,
                 producer,
                 sequence: seq,
                 items,
               });
-              saved = r.ok;
+              saved = r?.ok === true;
+              if (!saved) await new Promise((r) => setTimeout(r, 80 * (retry + 1)));
             } catch {
               await new Promise((r) => setTimeout(r, 80 * (retry + 1)));
             }
+          if (session !== batchSession) return;
           if (!saved) {
-            lost += items.length;
+            // Retry the same receipt after a lost acknowledgement; never count
+            // a newer sequence as saved while silently discarding this batch.
+            pending.unshift(...items);
+            if (pending.length > LIMITS.queue) { lost += pending.length - LIMITS.queue; pending.length = LIMITS.queue; }
+            retryTimer = setTimeout(() => { void flush(); }, 250);
             break;
           }
+          sequence++;
         }
       })().finally(() => {
         task = undefined;
+        if (pending.length && session !== batchSession) void flush();
       });
       return task;
     }
@@ -70,6 +81,8 @@ export default defineContentScript({
       });
       if (r?.ok && r.value && session !== r.value) {
         recorder?.stop();
+        clearTimeout(retryTimer); retryTimer = undefined;
+        pending = [];
         session = r.value;
         sequence = 0;
         lost = 0;
@@ -101,6 +114,7 @@ export default defineContentScript({
           if (pending.length) await flush();
           reply({ lost: lost + pending.length });
           pending = [];
+          clearTimeout(retryTimer); retryTimer = undefined;
           lost = 0;
           session = "";
         })().catch(() => reply({ lost: 1 }));
